@@ -68,7 +68,6 @@ export function marketMaterials(m, textures) {
     cucumber: m.material({ map: skin, roughness: 0.44, bumpMap: skin, bumpScale: 0.00043, clearcoat: 0.20 }, true),
     root: m.paint(0xffffff, 0.62),
     radish: radishMaterials(m, textures),
-    pale: m.paint(0xf0e1bb, 0.83),
     tray: m.paint(0xbca882, 0.83),
     limeTray: m.paint(0xa3b34c, 0.64),
     clearTray: m.material({ color: 0xc8e2da, transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.42 }),

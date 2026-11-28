@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { atlasUV, ball, Model, tau, tubes } from '../model.js';
+import { atlasUV, ball, Model, tau } from '../model.js';
 import { randomFrom, surface } from '../christmas/geometry.js';
 import { crateShell } from '../carrot/crates.js';
 import { saladIds, saladTypes } from './layout.js';
 import { packet, rackCard } from './details.js';
 import { fillRadishCrate } from './radishes.js';
+import { fillSpringOnionCrate } from './springOnions.js';
 
 const varieties = {
   butter: { tile: 0, colors: [0x62a13c, 0x85ad48, 0xacc75f], width: 1.01, rise: 0.54, ruffle: 0.11, vein: 0.25, size: 0.103, rows: 3 },
@@ -164,33 +165,13 @@ function endives(model, m, type, random) {
   }
 }
 
-function scallions(model, m, random) {
-  const stems = [], roots = [];
-  for (let row = 0; row < 2; row++) for (const center of [-0.117, 0, 0.117]) {
-    const z = 0.24 - row * 0.24;
-    for (let i = 0; i < 6; i++) {
-      const x = center + (random() - 0.5) * 0.075, y = 0.073 + random() * 0.043;
-      const drift = (random() - 0.5) * 0.045, length = 0.18 + random() * 0.052;
-      model.put(m.bulb, m.pale, [x, y, z - 0.029], [0.0069, 0.0079, 0.041], [0.08, drift * 4, 0]);
-      stems.push([[x, y, z - 0.05], [x + drift, y + 0.017, z - length * 0.59], [x + drift * 1.25, y + 0.026, z - length]]);
-      for (let tip = 0; tip < 3; tip++) {
-        roots.push([[x, y, z + 0.010], [x + (random() - 0.5) * 0.019, y - 0.004, z + 0.030]]);
-      }
-    }
-  }
-  model.put(tubes(stems, 0.0047, 5), m.greenStem, [0, 0, 0]);
-  model.put(tubes(roots, 0.00078, 3), m.pale, [0, 0, 0]);
-}
-
 export function makeSaladCrates(m, materials) {
-  const bulb = new THREE.SphereGeometry(1, 11, 8);
   const assets = {
-    ...materials, bulb,
+    ...materials,
     plants: plantMeshes(),
     heads: Object.fromEntries(['iceberg', 'radicchio'].map((type) =>
       [type, atlasUV(ball.clone(), varieties[type].tile, 4, 3, 0.016, 0.018)])),
     cucumberMesh: cucumberMesh(6), snackCucumber: cucumberMesh(7),
-    greenStem: m.paint(0x729347, 0.76),
   };
   return saladTypes.map((type, index) => {
     const random = randomFrom(7437 + index * 609);
@@ -199,7 +180,7 @@ export function makeSaladCrates(m, materials) {
     if (['trio', 'little-gem', 'lamb'].includes(type)) greensPacks(model, assets, type, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
     else if (type.includes('endive')) endives(model, assets, type, random);
-    else if (type === 'spring-onion') scallions(model, assets, random);
+    else if (type === 'spring-onion') fillSpringOnionCrate(model, m, random);
     else if (type === 'radish') fillRadishCrate(model, assets.radish, random);
     else heads(model, assets, type, random);
     rackCard(model, assets, type, { y: 0.180, z: -0.263 });
