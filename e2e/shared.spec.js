@@ -3,7 +3,7 @@ import { parseEnv } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { test, expect } from '@playwright/test';
-import { todayInZurich } from '../src/app/calendar.js';
+import { isSunday, shiftDay, todayInZurich } from '../src/app/calendar.js';
 import { createSharedPlanStore } from '../src/features/herbs/data/sharedPlanStore.js';
 import { emptySlots } from '../src/features/herbs/data/plans.js';
 import { defaultVisitLayout } from '../src/features/visit/layoutStorage.js';
@@ -558,8 +558,129 @@ test('the virtual visit serves simulations to guests and queries product data af
   await page.getByRole('button', { name: 'Se placer près de la charrette' }).click();
   await avocado.click();
   await expect(page.getByRole('heading', { name: 'Avocat Hass' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '7 jours' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '30 jours' })).toHaveAttribute('aria-pressed', 'true');
   expect(requests).toEqual([['get_demo_product_hud', 'avocado'], ['get_cart_product_hud', 'avocado']]);
+});
+
+test.describe('walking with a product HUD on a touchscreen', () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 950 }, reducedMotion: 'reduce' });
+
+  for (const mode of ['guest', 'manager']) {
+    test(`${mode} can walk, change the history period and dismiss the card`, async ({ page }) => {
+      test.setTimeout(160_000);
+      const today = '2026-11-25';
+      const day = (offset) => shiftDay(today, offset);
+      const past = [-29, -27, -26, -20, -12, -7, -6, -2, -1];
+      const future = [1, 5];
+      const amounts = new Map([[-1, 20], [0, 20], [1, 50]]);
+      const orders = [...past, -30, -3, 0, ...future].flatMap((offset) => [
+        { day: day(offset), unit: 'PCE', quantity: amounts.get(offset) ?? 10, kind: 'ordered' },
+        ...(offset <= 0 ? [{ day: day(offset), unit: 'PCE', quantity: 8, kind: 'confirmed' }] : []),
+      ]);
+      const rpc = mode === 'guest' ? 'get_demo_product_hud' : 'get_cart_product_hud';
+      const requests = [];
+      await page.route(`**/rest/v1/rpc/${rpc}`, (route) => {
+        requests.push(route.request().postDataJSON().p_product);
+        return route.fulfill({ json: {
+          today, orders, waste: [{ day: day(-29), unit: 'PCE', quantity: 10 }], wasteUnit: 'PCE',
+          orderDays: [...past.map(day), today], wasteDays: [...past.slice(0, -1).map(day), today],
+        } });
+      });
+      // Record the actual rendered camera pose without adding a hook to the app.
+      await page.route(/\/visit\/christmas\/viewer\.js(\?|$)/, async (route) => {
+        const response = await route.fetch();
+        const original = await response.text();
+        const body = original.replace(/last\s*=\s*time;/, (statement) => `${statement}
+          window.walkCamera = { x: camera.position.x, z: camera.position.z, yaw: camera.rotation.y };`);
+        expect(body).not.toBe(original);
+        await route.fulfill({ response, body });
+      });
+
+      if (mode === 'manager') {
+        await page.goto('/');
+        await login(page);
+      }
+      await page.goto('/#/visit');
+      if (mode === 'guest') await confirm(page, 'Compris');
+      const stage = page.locator('.noel-stage');
+      const walk = page.getByRole('button', { name: 'À pied', exact: true });
+      const toggle = page.getByRole('button', { name: 'Mode HUD', exact: true });
+      const card = page.locator('.hud-card');
+      const period = (days) => card.getByRole('button', { name: `${days} jours`, exact: true });
+      const product = (name) => page.getByRole('button', { name: `Voir les données · ${name}`, exact: true });
+      const dates = (kind) => card.locator(`[data-source=${kind}] tbody time`).evaluateAll((nodes) => nodes.map((node) => node.dateTime));
+      const pose = () => page.evaluate(() => window.walkCamera);
+      async function moves(press, turn = false) {
+        const before = await pose();
+        await press();
+        await expect.poll(async () => {
+          const after = await pose();
+          return turn ? Math.abs(after.yaw - before.yaw) : Math.hypot(after.x - before.x, after.z - before.z);
+        }).toBeGreaterThan(0.02);
+      }
+      const key = (name, turn) => moves(() => page.keyboard.press(name), turn);
+
+      await expect(walk).toBeEnabled({ timeout: 60_000 });
+      await walk.click();
+      await expect.poll(async () => Math.abs((await pose())?.yaw - 0.055)).toBeLessThan(0.005);
+      await key('ArrowUp');
+      await key('ArrowDown');
+      await toggle.click();
+      await key('z');
+      await key('s');
+
+      // Turn from the aisle towards the baskets by the cart.
+      const frame = await stage.boundingBox();
+      const x = frame.x + frame.width * 0.75;
+      const y = frame.y + frame.height * 0.45;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 450, y + 45, { steps: 5 });
+      await page.mouse.up();
+      await product('Avocat Hass').click();
+      await expect(card).toBeVisible();
+      await key('w');
+      await key('s');
+      await key('ArrowLeft', true);
+      await key('ArrowRight', true);
+      await expect(stage).toHaveAttribute('data-hud-open', 'true');
+
+      await expect(period(30)).toHaveAttribute('aria-pressed', 'true');
+      expect(await dates('orders')).toEqual([...past, 0, ...future].map(day));
+      expect(await dates('waste')).toEqual(Array.from({ length: 30 }, (_, index) => day(index - 29)).filter((date) => !isSunday(date)));
+      await expect(card.locator('[data-source=orders] tr[data-phase=today] td')).toHaveText('8 pce');
+      await expect(card.locator('[data-source=orders] tr[data-phase=future] td').first()).toHaveText('50 pce');
+      await expect(card.locator('.hud-summary strong')).toHaveText(['10 pce', '120 pce', /10\s*%/]);
+      const orderList = card.locator('[data-source=orders] .hud-history-scroll');
+      await orderList.hover();
+      await page.mouse.wheel(0, 120);
+      await expect.poll(() => orderList.evaluate((list) => list.scrollTop)).toBeGreaterThan(0);
+      const wasteList = card.locator('[data-source=waste] .hud-history-scroll');
+      await wasteList.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect.poll(() => wasteList.evaluate((list) => list.scrollTop)).toBeGreaterThan(0);
+
+      await period(7).tap();
+      await expect(period(7)).toHaveAttribute('aria-pressed', 'true');
+      expect(await dates('orders')).toEqual([-6, -2, -1, 0, ...future].map(day));
+      expect(await dates('waste')).toEqual([-6, -5, -4, -2, -1, 0].map(day));
+      for (const name of ['a', 'd', 'q', 'd', 'ArrowUp', 'ArrowDown']) await key(name);
+      await key('ArrowLeft', true);
+      await key('ArrowRight', true);
+      for (const [name, turn] of [['Avancer', false], ['Reculer', false], ['Tourner à gauche', true], ['Tourner à droite', true]]) {
+        await moves(() => page.getByRole('button', { name, exact: true }).tap(), turn);
+        await expect(stage).toHaveAttribute('data-hud-open', 'true');
+      }
+
+      await page.keyboard.press('Escape');
+      await expect(card).toBeHidden();
+      await product('Ananas Extra Sweet').tap();
+      await expect(period(30)).toHaveAttribute('aria-pressed', 'true');
+      await card.getByRole('button', { name: 'Fermer la fiche produit' }).tap();
+      await expect(card).toBeHidden();
+      expect(requests).toEqual(['avocado', 'pineapple']);
+    });
+  }
 });
 
 test('the virtual visit protects a draft and publishes it for a new visitor', async ({ page, browser }) => {
@@ -726,7 +847,15 @@ test('guests browse several demo months and open a HUD for another catalog item'
   expect(response.ok()).toBe(true);
   expect(response.request().postDataJSON().p_product).toBe(String(id));
   await expect(page.locator('.hud-card').getByRole('heading', { name: product.name, exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.hud-card').locator('[data-source=waste] tbody tr')).toHaveCount(6);
+  const card = page.locator('.hud-card');
+  const wasteRows = card.locator('[data-source=waste] tbody tr');
+  const monthDays = Array.from({ length: 30 }, (_, index) => shiftDay(product.today, index - 29)).filter((day) => !isSunday(day));
+  await expect(card.getByRole('button', { name: '30 jours' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(wasteRows).toHaveCount(monthDays.length);
+  await card.getByRole('button', { name: '7 jours' }).click();
+  await expect(wasteRows).toHaveCount(6);
+  await card.getByRole('button', { name: '30 jours' }).click();
+  await expect(wasteRows).toHaveCount(monthDays.length);
 });
 
 test('an employee keeps restricted access to the working orders and waste', async ({ page }) => {

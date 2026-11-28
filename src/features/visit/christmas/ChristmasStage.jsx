@@ -297,6 +297,9 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
       setImportText(null);
     }
   }
+  function stopWalkingPointer(event) {
+    viewer.current?.stop(event.pointerId);
+  }
   function signOut() {
     changeEditing(false);
     setConfirmSignOut(false);
@@ -534,12 +537,13 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
                 {directions.map(([action, Icon, label]) => (
                   <IconAction key={action} icon={Icon} label={label} data-action={action}
                     onPointerDown={(e) => {
+                      if (e.button !== 0) return;
                       e.currentTarget.setPointerCapture(e.pointerId);
-                      viewer.current?.start(action);
+                      viewer.current?.start(action, e.pointerId);
                     }}
-                    onPointerUp={() => viewer.current?.stop(action)}
-                    onPointerCancel={() => viewer.current?.stop(action)}
-                    onLostPointerCapture={() => viewer.current?.stop(action)}
+                    onPointerUp={stopWalkingPointer}
+                    onPointerCancel={stopWalkingPointer}
+                    onLostPointerCapture={stopWalkingPointer}
                     onClick={(e) => {
                       if (e.detail === 0) { viewer.current?.start(action); viewer.current?.stop(action); }
                     }} />
