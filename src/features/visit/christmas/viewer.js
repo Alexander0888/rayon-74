@@ -925,15 +925,21 @@ export async function openChristmasViewer(canvas, {
     }
   }
 
+  function isMovementTarget(target) {
+    // Hiding a HUD hotspot or face can return focus to the document during a walk.
+    if (mode === 'walk' && (!target || target === document.body)) return true;
+    return controls.contains(target) && !target.closest(editingFields);
+  }
+
   function walkKeyAction(event) {
-    if (mode === 'top' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-      event.target.closest?.(editingFields)) return;
+    if (mode === 'top' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const { target } = event;
     const key = event.key.length === 1 ? `Key${event.key.toUpperCase()}` : event.key;
     const action = walkingKeys[event.code] ?? walkingKeys[key];
-    if (action && (mode === 'walk' || !key.startsWith('Arrow'))) {
-      event.preventDefault();
-      start(action, event.code || key);
-    }
+    if (!action || !isMovementTarget(target) || document.querySelector('dialog[open]')) return;
+    if (key.startsWith('Arrow') && (mode !== 'walk' || target.closest?.('.hud-history-scroll'))) return;
+    event.preventDefault();
+    start(action, event.code || key);
   }
 
   function listen(target,type,handler,options) {
@@ -1037,10 +1043,13 @@ export async function openChristmasViewer(canvas, {
     listen(canvas,'pointerleave',()=>{ if (!gesture && proposed) cancelGesture(); });
     listen(canvas,'contextmenu',(e)=>e.preventDefault());
     listen(controls, 'keydown', editKeyAction);
-    listen(controls, 'keydown', walkKeyAction);
+    listen(document, 'keydown', walkKeyAction);
     listen(window, 'keyup', (event) => stop(event.code || (event.key.length === 1 ? `Key${event.key.toUpperCase()}` : event.key)));
     listen(controls, 'focusout', (event) => {
-      if (!controls.contains(event.relatedTarget) || event.relatedTarget?.closest?.(editingFields)) held.clear();
+      if (!isMovementTarget(event.relatedTarget)) held.clear();
+    });
+    listen(document, 'focusin', (event) => {
+      if (!isMovementTarget(event.target)) held.clear();
     });
     listen(document, 'visibilitychange', () => { if (document.hidden) held.clear(); });
     listen(window,'blur',()=>{ held.clear(); cancelGesture(); });

@@ -173,7 +173,7 @@ export const productHud = {
   snapshot: (day) => `Données simulées au ${day}`,
   sources: 'Klarys et relevés de déchets',
   close: 'Fermer la fiche produit',
-  period: 'Période des totaux',
+  period: 'Période',
   days: (count) => `${count} jours`,
   range: (count) => `${count} derniers jours`,
   waste: 'Déchets',

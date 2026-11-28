@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, CalendarDays, ChartNoAxesColumn, ScanLine, Trash2, X } from 'lucide-react';
-import { shiftDay } from '../../../app/calendar.js';
 import { fr, productHud as copy } from '../../../content/fr.js';
 import { supabase } from '../../../services/supabase.js';
 import { summarizeProduct } from './productData.js';
@@ -98,7 +97,7 @@ function History({ kind, title, detail, icon: Icon, rows }) {
 }
 
 function ProductHudCard({ product, label, onClose, account }) {
-  const [period, setPeriod] = useState(7);
+  const [period, setPeriod] = useState(30);
   const [response, setResponse] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const demo = account?.isDemo;
@@ -144,7 +143,7 @@ function ProductHudCard({ product, label, onClose, account }) {
           <div className="hud-timeline">
             <div className="hud-range">
               <CalendarDays size={13} aria-hidden="true" />
-              <span>{copy.range(period)} <small>· {dateLabel.format(dateOf(shiftDay(data.today, 1 - period)))} – {dateLabel.format(dateOf(data.today))}</small></span>
+              <span>{copy.range(period)} <small>· {dateLabel.format(dateOf(data.start))} – {dateLabel.format(dateOf(data.today))}</small></span>
             </div>
             <div className="hud-period" role="group" aria-label={copy.period}>
               {[7, 30].map((days) => (

@@ -8,32 +8,78 @@ const day = (offset) => shiftDay(today, offset);
 const order = (offset, kind, quantity, unit = 'PCE') => ({ day: day(offset), kind, quantity, unit });
 const waste = (offset, quantity, unit = 'PCE') => ({ day: day(offset), quantity, unit });
 
-test('the product HUD shows sparse historical deliveries and compares dates with both sources', () => {
+test('the product HUD uses inclusive calendar periods for history and totals', () => {
+  const past = [-29, -21, -12, -7, -6];
   const snapshot = {
     today, wasteUnit: 'PCE',
     orders: [
-      order(-6, 'confirmed', 32), order(-4, 'confirmed', 48), order(-1, 'confirmed', 16),
-      order(-6, 'ordered', 32), order(-4, 'ordered', 48), order(-1, 'ordered', 16),
-      order(0, 'ordered', 32), order(1, 'ordered', 16), order(-20, 'ordered', 96),
+      order(1, 'ordered', 50), order(4, 'ordered', 100),
+      ...past.flatMap((offset) => [order(offset, 'confirmed', 16), order(offset, 'ordered', 20)]).reverse(),
+      order(0, 'ordered', 20), order(0, 'confirmed', 12),
+      order(-30, 'confirmed', 200), order(-30, 'ordered', 200),
+      order(-3, 'confirmed', 200), order(-3, 'ordered', 200),
     ],
-    waste: [waste(-4, 5), waste(-2, 2), waste(-3, 200), waste(-20, 3)],
-    orderDays: [day(-20), day(-6), day(-4), day(-1), today],
-    wasteDays: [day(-20), day(-4), day(-2), day(-3)],
+    waste: [waste(-29, 6), waste(-7, 4), waste(-2, 5), waste(-3, 200), waste(-30, 200), waste(1, 200)],
+    orderDays: [...past.map(day), day(-30), day(-3), today, day(1)],
+    wasteDays: [-30, -29, -21, -12, -7, -3, -2, 0, 1].map(day),
   };
-  const week = summarizeProduct(snapshot, 7);
-  assert.deepEqual(week.orderRows.map(({ day, phase }) => [day, phase]), [
-    [day(-6), 'past'], [day(-4), 'past'], [day(-1), 'past'], [today, 'today'], [day(1), 'future'],
-  ]);
-  assert.equal(week.percentage, 5 / 48);
-  assert.equal(week.comparedDays, 1);
-  assert.equal(week.workingDays, 6);
-  assert.ok(!week.wasteRows.some(({ day: reading }) => reading === day(-3)));
-  assert.equal(week.totalWaste[0].quantity, 7);
-  assert.equal(week.totalOrders[0].quantity, 128);
-  assert.deepEqual(week.wasteRows.at(-1).values, []);
   const month = summarizeProduct(snapshot, 30);
-  assert.equal(month.percentage, 8 / 144);
-  assert.equal(month.totalOrders[0].quantity, 224);
+  assert.equal(month.start, day(-29));
+  assert.equal(month.wasteRows[0].day, day(-29));
+  assert.equal(month.wasteRows.at(-1).day, today);
+  assert.deepEqual(month.orderRows.map(({ day, phase }) => [day, phase]), [
+    ...past.map((offset) => [day(offset), 'past']), [today, 'today'], [day(1), 'future'],
+  ]);
+  assert.equal(month.orderRows.at(-1).values[0].quantity, 50);
+  assert.equal(month.orderRows.at(-2).values[0].quantity, 12);
+  assert.equal(month.totalOrders[0].quantity, 120);
+  assert.equal(month.totalWaste[0].quantity, 15);
+  assert.equal(month.percentage, 0.1);
+  assert.equal(month.comparedDays, 5);
+  assert.deepEqual(month.wasteRows.find((row) => row.day === day(-21)).values, [{ unit: 'PCE', quantity: 0 }]);
+  assert.deepEqual(month.wasteRows.find((row) => row.day === day(-6)).values, []);
+
+  const week = summarizeProduct(snapshot, 7);
+  assert.equal(week.start, day(-6));
+  assert.deepEqual(week.orderRows.map(({ day, phase }) => [day, phase]), [
+    [day(-6), 'past'], [today, 'today'], [day(1), 'future'],
+  ]);
+  assert.deepEqual(week.wasteRows.map((row) => row.day), [-6, -5, -4, -2, -1, 0].map(day));
+  assert.equal(week.percentage, 0);
+  assert.equal(week.comparedDays, 1);
+  assert.equal(week.totalWaste[0].quantity, 5);
+  assert.equal(week.totalOrders[0].quantity, 40);
+});
+
+test('the HUD prefers today’s confirmation, including zero, over an unconfirmed quantity', () => {
+  const snapshot = {
+    today, wasteUnit: 'PCE', waste: [], wasteDays: [], orderDays: [day(-1), today],
+    orders: [order(-1, 'ordered', 8), order(0, 'ordered', 32)],
+  };
+  const pending = summarizeProduct(snapshot, 7);
+  assert.deepEqual(pending.orderRows, [{ day: today, phase: 'today', values: [{ unit: 'PCE', quantity: 32 }] }]);
+  assert.equal(pending.totalOrders[0].quantity, 40);
+  assert.equal(pending.percentage, null);
+
+  snapshot.orders.push(order(0, 'confirmed', 0));
+  assert.deepEqual(summarizeProduct(snapshot, 7).orderRows, [
+    { day: today, phase: 'today', values: [{ unit: 'PCE', quantity: 0 }] },
+  ]);
+});
+
+test('a Sunday snapshot keeps the calendar end date and omits Sunday deliveries and waste', () => {
+  const snapshot = {
+    today: day(-3), wasteUnit: 'PCE', waste: [waste(-3, 8)], wasteDays: [day(-3)],
+    orders: [order(-9, 'confirmed', 8), order(-3, 'ordered', 32), order(-2, 'ordered', 16)],
+    orderDays: [day(-9), day(-3), day(-2)],
+  };
+  const data = summarizeProduct(snapshot, 7);
+  assert.equal(data.today, day(-3));
+  assert.equal(data.start, day(-9));
+  assert.deepEqual(data.orderRows.map(({ day, phase }) => [day, phase]), [[day(-9), 'past'], [day(-2), 'future']]);
+  assert.equal(data.wasteRows.at(-1).day, day(-4));
+  assert.deepEqual(data.totalWaste, []);
+  assert.deepEqual(data.totalOrders, []);
 });
 
 test('the HUD preserves separate units and omits a percentage for boxes with unknown packaging', () => {
@@ -47,4 +93,16 @@ test('the HUD preserves separate units and omits a percentage for boxes with unk
   assert.equal(data.percentage, null);
   assert.deepEqual(data.totalOrders.map(({ unit, quantity }) => [unit, quantity]), [['COLIS', 3], ['PCE', 16]]);
   assert.deepEqual(data.wasteRows.at(-1).values, [{ unit: 'PCE', quantity: 0 }]);
+});
+
+test('the HUD omits a percentage when the comparable ordered quantity is zero', () => {
+  const snapshot = {
+    today, wasteUnit: 'PCE',
+    orders: [order(-1, 'ordered', 0), order(0, 'ordered', 20)],
+    waste: [waste(-1, 3)], orderDays: [day(-1), today], wasteDays: [day(-1)],
+  };
+  const data = summarizeProduct(snapshot, 30);
+  assert.equal(data.comparedDays, 1);
+  assert.equal(data.totalOrders[0].quantity, 20);
+  assert.equal(data.percentage, null);
 });

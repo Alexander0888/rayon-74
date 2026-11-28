@@ -19,24 +19,24 @@ function byDay(rows) {
 }
 
 export function summarizeProduct(snapshot, period) {
-  const { today, orderDays, wasteDays, wasteUnit } = snapshot;
-  const orders = snapshot.orders.filter(({ day }) => !isSunday(day));
-  const waste = snapshot.waste.filter(({ day }) => !isSunday(day));
-  const workingDays = Array.from({ length: period }, (_, index) => shiftDay(today, index - period + 1))
-    .filter((day) => !isSunday(day));
+  const { today, orders, waste, orderDays, wasteDays, wasteUnit } = snapshot;
   const start = shiftDay(today, 1 - period);
-  const inPeriod = (day) => day >= start && day <= today && !isSunday(day);
-  const past = byDay(orders.filter(({ day, kind }) => day < today && kind === 'confirmed'));
-  const ordered = orders.filter(({ kind }) => kind === 'ordered');
-  const planned = byDay(ordered.filter(({ day }) => day >= today));
-  const todayConfirmed = orders.filter(({ day, kind }) => day === today && kind === 'confirmed');
+  const workingDays = Array.from({ length: period }, (_, index) => shiftDay(start, index))
+    .filter((day) => !isSunday(day));
+  const periodDays = new Set(workingDays);
+  const ordersInPeriod = orders.filter(({ day }) => periodDays.has(day));
+  const orderedInPeriod = ordersInPeriod.filter(({ kind }) => kind === 'ordered');
+  const confirmedByDay = byDay(ordersInPeriod.filter(({ kind }) => kind === 'confirmed'));
+  const todayDelivery = confirmedByDay.get(today) ?? orderedInPeriod.filter(({ day }) => day === today);
+  const future = byDay(orders.filter(({ day, kind }) => day > today && kind === 'ordered' && !isSunday(day)));
 
   const zeroWaste = wasteUnit ? [{ unit: wasteUnit, quantity: 0 }] : [];
-  const wasteByDay = byDay(waste.filter(({ day }) => inPeriod(day)));
-  const knownWasteDay = new Set(wasteDays);
-  const commonDays = new Set(orderDays.filter((day) => inPeriod(day) && knownWasteDay.has(day)));
-  const comparableOrders = quantities(ordered.filter(({ day }) => commonDays.has(day)));
-  const comparableWaste = quantities(waste.filter(({ day }) => commonDays.has(day)));
+  const wasteInPeriod = waste.filter(({ day }) => periodDays.has(day));
+  const wasteByDay = byDay(wasteInPeriod);
+  const knownWasteDays = new Set(wasteDays);
+  const commonDays = new Set(orderDays.filter((day) => periodDays.has(day) && knownWasteDays.has(day)));
+  const comparableOrders = quantities(orderedInPeriod.filter(({ day }) => commonDays.has(day)));
+  const comparableWaste = quantities(wasteInPeriod.filter(({ day }) => commonDays.has(day)));
   const denominator = comparableOrders[0];
   const numerator = comparableWaste[0]?.quantity ?? 0;
   const percentage = comparableOrders.length === 1 && denominator.quantity > 0 &&
@@ -45,24 +45,22 @@ export function summarizeProduct(snapshot, period) {
     ? numerator / denominator.quantity
     : null;
 
-  const totalWaste = quantities(waste.filter(({ day }) => inPeriod(day)));
+  const totalWaste = quantities(wasteInPeriod);
   return {
-    today,
+    start, today,
     orderRows: [
-      ...[...past].sort(([a], [b]) => a.localeCompare(b)).slice(-3)
+      ...[...confirmedByDay].filter(([day]) => day < today).sort(([a], [b]) => a.localeCompare(b))
         .map(([day, values]) => ({ day, phase: 'past', values: quantities(values) })),
-      ...(!isSunday(today) ? [{
-        day: today, phase: 'today', values: quantities(todayConfirmed.length ? todayConfirmed : planned.get(today) ?? []),
-      }] : []),
-      ...[...planned].filter(([day]) => day > today).sort(([a], [b]) => a.localeCompare(b))
+      ...(periodDays.has(today) ? [{ day: today, phase: 'today', values: quantities(todayDelivery) }] : []),
+      ...[...future].sort(([a], [b]) => a.localeCompare(b))
         .map(([day, values]) => ({ day, phase: 'future', values: quantities(values) })),
     ],
     wasteRows: workingDays.map((day) => ({
       day, phase: day === today ? 'today' : 'past',
-      values: wasteByDay.has(day) ? quantities(wasteByDay.get(day)) : knownWasteDay.has(day) ? zeroWaste : [],
+      values: wasteByDay.has(day) ? quantities(wasteByDay.get(day)) : knownWasteDays.has(day) ? zeroWaste : [],
     })),
-    totalWaste: totalWaste.length || !wasteDays.some(inPeriod) ? totalWaste : zeroWaste,
-    totalOrders: quantities(ordered.filter(({ day }) => inPeriod(day))),
+    totalWaste: totalWaste.length || !wasteDays.some((day) => periodDays.has(day)) ? totalWaste : zeroWaste,
+    totalOrders: quantities(orderedInPeriod),
     percentage,
     comparedDays: commonDays.size,
     workingDays: workingDays.length,
