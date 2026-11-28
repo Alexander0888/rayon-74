@@ -18,10 +18,10 @@ import { fillRedOakleafCrate } from './redOakleaf.js';
 import { fillIcebergCrate } from './iceberg.js';
 import { fillRadicchioCrate } from './radicchio.js';
 import { fillButterheadCrate, makeButterhead } from './butterhead.js';
+import { fillRamponCrate } from './rampon.js';
 
 const varieties = {
   romaine: { tile: 2, colors: [0x648a36, 0x9aba56, 0xc6d88a], width: 0.69, rise: 0.93, ruffle: 0.16, vein: 0.70, size: 0.107, rows: 3 },
-  lamb: { tile: 0, colors: [0x438038, 0x649e4d, 0x83b25c], width: 0.82, rise: 0.38, ruffle: 0.04, vein: 0.24 },
   endive: { colors: [0xe8e1bb, 0xf4ebc8, 0xebf0cf], width: 0.67, rise: 0.50, ruffle: 0.05, vein: 0.18 },
 };
 
@@ -71,7 +71,7 @@ function plantMeshes() {
 function head(model, m, type, [x, y, z], size, random) {
   const spec = varieties[type], meshes = m.plants[type];
   const plant = model.child([x, y, z], [(random() - 0.5) * 0.43, random() * tau, (random() - 0.5) * 0.30]);
-  const layers = type === 'lamb' ? [5, 3] : [7, 5, 3];
+  const layers = [7, 5, 3];
   const material = spec.tile === undefined ? m.untexturedLeaf : m.leaf;
   for (const [layer, count] of layers.entries()) {
     for (let index = 0; index < count; index++) {
@@ -93,25 +93,15 @@ function heads(model, m, type, random) {
   }
 }
 
-function greensPacks(model, m, type, random) {
-  const isGem = type === 'little-gem';
+function littleGemPacks(model, m, random) {
   for (let row = 0; row < 3; row++) for (const col of [-1, 1]) {
     const width = 0.155 * (0.94 + random() * 0.10), depth = 0.168;
-    const height = isGem ? 0.105 : 0.064;
     const box = model.child([col * 0.084, 0.041 + random() * 0.025, (row - 1) * 0.172],
       [(random() - 0.5) * 0.075, (random() - 0.5) * 0.28, (random() - 0.5) * 0.09]);
-    packet(box, m, [width, height, depth], m.clearTray, type);
-    if (isGem) {
-      for (const x of [-0.034, 0.030, 0.0]) {
-        const plant = box.child([x, 0.032, x === 0 ? 0.035 : -0.018], [0, random() * Math.PI, 0]);
-        head(plant, m, 'romaine', [0, 0, 0], 0.041, random);
-      }
-    } else {
-      for (let i = 0; i < 23; i++) {
-        const size = 0.026 + random() * 0.010;
-        box.put(m.plants.lamb[i % 3], m.leaf, [(random() - 0.5) * 0.112, 0.023 + random() * 0.018,
-          (random() - 0.5) * 0.116], [size, size, size], [0.15, random() * tau, 0.21]);
-      }
+    packet(box, m, [width, 0.105, depth], m.clearTray, 'little-gem');
+    for (const x of [-0.034, 0.030, 0.0]) {
+      const plant = box.child([x, 0.032, x === 0 ? 0.035 : -0.018], [0, random() * Math.PI, 0]);
+      head(plant, m, 'romaine', [0, 0, 0], 0.041, random);
     }
   }
 }
@@ -165,7 +155,8 @@ export function makeSaladCrates(m, materials) {
     else if (type === 'iceberg') fillIcebergCrate(model, m, random);
     else if (saladIds[index] === 'salad-romaine') fillRomaineCrate(model, m);
     else if (type === 'butter') fillButterheadCrate(model, butterhead, random);
-    else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
+    else if (type === 'lamb') fillRamponCrate(model, m, random);
+    else if (type === 'little-gem') littleGemPacks(model, assets, random);
     else if (type === 'mini-cucumber') fillMiniCucumberCrate(model, m, random);
     else if (type === 'cucumber') fillCucumberCrate(model, m, random);
     else if (type === 'swiss-cucumber') fillConcombreNostranoCrate(model, m);
