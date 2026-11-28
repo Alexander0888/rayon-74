@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { atlasUV, ball, Model, tau } from '../model.js';
+import { atlasUV, Model, tau } from '../model.js';
 import { randomFrom, surface } from '../christmas/geometry.js';
 import { crateShell } from '../carrot/crates.js';
 import { saladIds, saladTypes } from './layout.js';
@@ -12,11 +12,11 @@ import { fillTrioLivingCrate, makeTrioLiving } from './trioLiving.js';
 import { fillMiniEndiveCrate } from './miniEndives.js';
 import { fillRedOakleafCrate } from './redOakleaf.js';
 import { fillIcebergCrate } from './iceberg.js';
+import { fillRadicchioCrate } from './radicchio.js';
 
 const varieties = {
   butter: { tile: 0, colors: [0x62a13c, 0x85ad48, 0xacc75f], width: 1.01, rise: 0.54, ruffle: 0.11, vein: 0.25, size: 0.103, rows: 3 },
   romaine: { tile: 2, colors: [0x648a36, 0x9aba56, 0xc6d88a], width: 0.69, rise: 0.93, ruffle: 0.16, vein: 0.70, size: 0.107, rows: 3 },
-  radicchio: { tile: 5, colors: [0x78425c, 0x884459, 0xaf6972], width: 1.06, rise: 0.76, ruffle: 0.11, vein: 0.94, size: 0.082, rows: 4, solid: true },
   lamb: { tile: 0, colors: [0x438038, 0x649e4d, 0x83b25c], width: 0.82, rise: 0.38, ruffle: 0.04, vein: 0.24 },
   endive: { colors: [0xe8e1bb, 0xf4ebc8, 0xebf0cf], width: 0.67, rise: 0.50, ruffle: 0.05, vein: 0.18 },
 };
@@ -36,14 +36,13 @@ function leafGeometry(spec) {
   const root = new THREE.Color(0x9aa167);
   const edgeShade = new THREE.Color(spec === varieties.endive ? 0xc5d266 : 0xb6c87e);
   const white = new THREE.Color(0xffffff);
-  const rib = new THREE.Color(spec === varieties.radicchio ? 0xffecdb : 0xf1f4cd);
+  const rib = new THREE.Color(0xf1f4cd);
   for (let i = 0; i < uv.count; i++) {
     const side = Math.abs(uv.getX(i) * 2 - 1), progress = uv.getY(i);
     const primary = Math.exp(-side * (8 + progress * 15)) * (1 - 0.44 * progress);
     const branch = Math.exp(-10 * Math.abs(Math.sin(progress * 43 - side * 7))) * (1 - side) * 0.39;
     const tint = root.clone().lerp(white, Math.min(1, progress * 2.9));
     tint.lerp(edgeShade, side * side * progress * 0.53);
-    // Give the ribs their own colour so ivory veins are still visible on burgundy.
     colors.push(...tint.toArray(), Math.min(1, (primary + branch) * spec.vein));
   }
   return { leaf, colors, rib };
@@ -68,8 +67,6 @@ function plantMeshes() {
 function head(model, m, type, [x, y, z], size, random) {
   const spec = varieties[type], meshes = m.plants[type];
   const plant = model.child([x, y, z], [(random() - 0.5) * 0.43, random() * tau, (random() - 0.5) * 0.30]);
-  if (spec.solid) plant.put(m.heads[type], m.cap, [0, size * 0.53, 0], [size * 0.73, size * 0.69, size * 0.73],
-    [0.2, 0.73, -0.23], spec.colors[1]);
   const layers = type === 'lamb' ? [5, 3] : [7, 5, 3];
   const material = spec.tile === undefined ? m.untexturedLeaf : m.leaf;
   for (const [layer, count] of layers.entries()) {
@@ -154,7 +151,6 @@ export function makeSaladCrates(m, materials) {
   const assets = {
     ...materials,
     plants: plantMeshes(),
-    heads: { radicchio: atlasUV(ball.clone(), varieties.radicchio.tile, 4, 3, 0.016, 0.018) },
     cucumberMesh: cucumberMesh(6), snackCucumber: cucumberMesh(7),
   };
   return saladTypes.map((type, index) => {
@@ -167,6 +163,7 @@ export function makeSaladCrates(m, materials) {
     else if (type === 'iceberg') fillIcebergCrate(model, m, random);
     else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
+    else if (type === 'radicchio') fillRadicchioCrate(model, m, random);
     else if (type === 'mini-endive') fillMiniEndiveCrate(model, m, random);
     else if (type === 'endive') fillSwissDivaCrate(model, m, random);
     else if (type === 'spring-onion') fillSpringOnionCrate(model, m, random);
