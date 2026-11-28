@@ -5,62 +5,64 @@ import { atlasUV, tau, tubes } from '../model.js';
 
 const { lerp, smoothstep } = THREE.MathUtils;
 
-// Three crowns share the root plug. The oakleaf has broad lobes, while the two lollo
-// types have more tightly folded blades and different sizes and colors of frill.
+// The three varieties branch from the same plug and fan through overlapping parts of the canopy.
 const cultivars = [
-  { center: [0.042, 0.041, 0.013], width: 0.48, ruffle: 0.16, lobes: 34, counts: [6, 6, 5, 4],
+  { crown: [0.013, 0.044, 0.008], width: 0.48, lobes: 7, curl: 0.91, counts: [6, 6, 5, 4],
     colors: [0xa6ba5c, 0x4b871d, 0x92b533, 0xb8d04e, 0xc1d780] },
-  { center: [-0.015, 0.049, -0.043], width: 0.45, ruffle: 0.18, lobes: 43, counts: [6, 6, 5, 4],
+  { crown: [-0.010, 0.053, -0.014], width: 0.45, lobes: 9, curl: 0.98, counts: [6, 6, 5, 4],
     colors: [0x798043, 0x572830, 0x4e162a, 0x813a47, 0xac8f68] },
-  { center: [-0.042, 0.043, 0.017], width: 0.54, ruffle: 0.076, lobes: 16, counts: [5, 5, 4, 3],
+  { crown: [-0.014, 0.043, 0.014], width: 0.52, lobes: 5, curl: 0.52, counts: [5, 5, 4, 3],
     colors: [0x7b8f46, 0x554035, 0x4d2937, 0x6b4d47, 0xb8ad75] },
 ];
 
 const layers = [
-  { length: 0.064, lift: 0, pitch: -0.26, spread: 0.003 },
-  { length: 0.055, lift: 0.011, pitch: -0.39, spread: 0.006 },
-  { length: 0.046, lift: 0.025, pitch: -0.65, spread: 0.004 },
-  { length: 0.036, lift: 0.041, pitch: -0.83, spread: 0.002 },
+  { length: 0.083, lift: 0, pitch: -0.26, spread: 0.007 },
+  { length: 0.073, lift: 0.013, pitch: -0.40, spread: 0.007 },
+  { length: 0.055, lift: 0.026, pitch: -0.57, spread: 0.005 },
+  { length: 0.041, lift: 0.039, pitch: -0.68, spread: 0.004 },
 ];
 
 function blade(cultivar, tile, layer, random) {
-  const { width, ruffle, lobes } = cultivar;
+  const { width, lobes, curl } = cultivar;
   const broad = tile === 2;
   const phase = random() * tau;
-  const bow = 0.34 + random() * 0.20;
-  const curl = 0.11 + random() * 0.26;
-  const sweep = (random() - 0.5) * 0.24;
-  const twist = (random() - 0.5) * 0.23;
-  const waveLength = lobes * (0.87 + random() * 0.26);
-  const fan = (broad ? 1.25 : 1.51) + random() * 0.30;
+  const bow = 0.29 + random() * 0.19;
+  const droop = 0.07 + random() * 0.20;
+  const sweep = (random() - 0.5) * 0.20;
+  const twist = (random() - 0.5) * 0.17;
+  const scallopDepth = 0.12 + random() * 0.075;
+  const fan = 0.84 + random() * 0.32;
   const shade = 0.79 + random() * 0.34;
   const rows = broad ? (layer < 2 ? 18 : 14) : (layer < 2 ? 28 : 20);
   const columns = broad || layer > 1 ? 6 : 8;
   const geometry = surface(rows, columns, (u, v) => {
-    const t = 1 - (1 - v) ** 1.27;
-    const side = Math.cos(Math.PI * u), edge = Math.abs(side) ** 2.25;
-    const lamina = Math.sin(Math.PI * t ** fan) ** 0.54;
-    const taper = smoothstep(t, 0.13, 0.65) * lamina;
-    const wave = waveLength * t + side * 1.32 + phase;
-    const lobe = Math.sin(wave);
-    const frill = Math.sin(wave + 1.2) * 0.80 + Math.sin(wave * 1.68 - side * 2.3) * 0.20;
-    const asymmetry = 0.12 * Math.sin(t * 9 + phase) * side;
-    const cross = side * (0.007 + lamina * width * (1 + asymmetry + ruffle * taper * 1.36 * lobe));
-    const spine = bow * Math.sin(t * 2.1) - curl * t ** 5;
-    const rib = 0.019 * Math.exp(-21 * Math.abs(side)) * lamina * (1 - t * 0.69);
-    const turn = edge * frill * taper;
-    const cup = edge * (0.10 + 0.088 * Math.cos(t * 7 + phase)) * lamina;
-    const folds = ruffle * (turn + 0.16 * taper * Math.sin(wave - side * 5)) + twist * side * t * lamina;
-    const wrinkles = Math.sin(t * 38 - side * 9 + phase) * Math.sin(t * 21 + side * 14) * lamina * 0.015;
-    return [cross * (1 - 1.35 * ruffle * Math.abs(turn)) + sweep * t * t,
-      spine + rib + cup + folds + wrinkles, 0.95 * t - 0.12 * t ** 3];
+    // Map the grid onto a disc so the wave runs smoothly around the sides and the tip.
+    const s = 1 - 2 * u, h = 2 * v - 1;
+    const side = s * Math.sqrt(1 - 0.5 * h * h), along = h * Math.sqrt(1 - 0.5 * s * s);
+    const t = (along + 1) / 2;
+    const rim = smoothstep(Math.hypot(side, along), 0.50, 1) * smoothstep(t, 0.13, 0.57);
+    const angle = Math.atan2(side, along);
+    const wave = angle * lobes + phase + 0.35 * Math.sin(angle * 3 + phase);
+    const turn = curl * rim * Math.sin(wave + 0.84);
+    const contour = 1 + scallopDepth * curl * rim * Math.sin(wave) - 0.24 * rim * (1 - Math.cos(turn));
+    const taper = 0.16 + 0.84 * smoothstep(t, 0.03, 0.69) ** fan;
+    const lamina = Math.sin(Math.PI * t);
+    const cross = side * width * taper * contour;
+    const spine = bow * Math.sin(t * 2.12) - droop * t ** 4;
+    const rib = 0.017 * Math.exp(-21 * Math.abs(side)) * lamina * (1 - t * 0.69);
+    const cup = side ** 2 * (0.11 + 0.056 * Math.cos(t * 6 + phase));
+    const wrinkle = 0.009 * Math.sin(t * 28 - side * 7 + phase) * Math.sin(t * 16 + side * 9) * lamina;
+    return [cross + sweep * t * t,
+      spine + rib + cup + 0.145 * rim * Math.sin(turn) + twist * side * t * lamina + wrinkle,
+      0.95 * t - 0.10 * t ** 3 + along * 0.30 * (contour - 1)];
   });
 
   const [base, middle, margin, heart, rib] = cultivar.colors.map((hex) => new THREE.Color(hex));
   const tint = new THREE.Color();
   const { uv } = geometry.attributes, colors = new Float32Array(uv.count * 3);
   for (let i = 0; i < uv.count; i++) {
-    const t = 1 - (1 - uv.getY(i)) ** 1.27, side = Math.cos(Math.PI * uv.getX(i)), edge = Math.abs(side);
+    const side = 1 - 2 * uv.getX(i), edge = Math.abs(side);
+    const t = 0.5 + (uv.getY(i) - 0.5) * Math.sqrt(1 - 0.5 * side * side);
     const mottle = Math.sin(t * 14 + side * 5 + phase) * Math.cos(t * 23 - side * 5);
     const blush = smoothstep(t + mottle * 0.061, 0.14, broad ? 0.78 : 0.64);
     const border = smoothstep(t * 0.48 + edge * 0.52 + mottle * 0.085, 0.31, 0.87);
@@ -74,10 +76,10 @@ function blade(cultivar, tile, layer, random) {
   return atlasUV(geometry, tile, 2, 2, 0.016, 0.016);
 }
 
-function rosette(cultivar, tile, random) {
+function canopyLeaves(cultivar, tile, random) {
   const leaves = [];
-  const [x, y, z] = cultivar.center;
-  const origin = random() * tau;
+  const [x, y, z] = cultivar.crown;
+  const heading = Math.atan2(x, z) + (random() - 0.5) * 0.40;
   const size = 0.92 + random() * 0.15;
   const broad = tile === 2;
   const transform = new THREE.Object3D();
@@ -85,20 +87,20 @@ function rosette(cultivar, tile, random) {
   for (const [layer, { length, lift, pitch, spread }] of layers.entries()) {
     const count = cultivar.counts[layer];
     for (let i = 0; i < count; i++) {
-      const yaw = origin + i / count * tau + layer * 1.53 + jitter(0.58);
-      const flare = broad && layer < 2 ? 1.13 : 1;
+      const acrossFan = (i + 0.5) / count - 0.5;
+      const yaw = heading + acrossFan * (3.08 + layer * 0.21) + 0.22 * Math.sin(layer * 2) + jitter(0.32);
+      const flare = broad && layer < 2 ? 1.06 : 1;
       const scale = length * size * flare * (0.81 + random() * 0.34);
-      transform.position.set(x * 0.51 + Math.sin(yaw) * spread + jitter(0.006), y + lift + jitter(0.007),
-        z * 0.51 + Math.cos(yaw) * spread + jitter(0.006));
-      const roll = (layer % 2 ? 0.24 : -0.24) + jitter(0.48);
-      transform.rotation.set(pitch + jitter(0.54) - (flare - 1), yaw, roll, 'YXZ');
+      transform.position.set(x + Math.sin(yaw) * spread + jitter(0.006), y + lift + jitter(0.006),
+        z + Math.cos(yaw) * spread + jitter(0.006));
+      const roll = 0.28 + jitter(0.29);
+      transform.rotation.set(pitch + jitter(0.30) - 0.15 * Math.cos(yaw - heading), yaw, roll, 'YXZ');
       transform.scale.set(scale * (0.85 + random() * 0.28), scale, scale);
       transform.updateMatrix();
       const geometry = blade(cultivar, tile, layer, random).applyMatrix4(transform.matrix);
       const { position } = geometry.attributes;
       for (let j = 0; j < position.count; j++) {
-        const py = position.getY(j), spreadFromCore = 0.49 * smoothstep(py, 0.032, 0.089);
-        const px = position.getX(j) + x * spreadFromCore, pz = position.getZ(j) + z * spreadFromCore;
+        const px = position.getX(j), py = position.getY(j), pz = position.getZ(j);
         const radius = Math.hypot(px, pz), limit = 0.025 + 0.83 * py;
         // The sleeve holds the lower blades in while the canopy can spread above it.
         const squeeze = radius > limit ? (limit + (radius - limit) * 0.26) / radius : 1;
@@ -170,7 +172,7 @@ function sleevePoint(u, v, phase, lift = 0) {
 
 function makePack(seed, stickerBounds) {
   const random = randomFrom(seed);
-  const parts = cultivars.flatMap((cultivar, tile) => rosette(cultivar, tile, random));
+  const parts = cultivars.flatMap((cultivar, tile) => canopyLeaves(cultivar, tile, random));
   const phase = random() * tau;
   const foliage = mergeGeometries([...parts, ...rootPlug(random)]);
   foliage.computeVertexNormals();
