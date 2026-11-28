@@ -7,12 +7,27 @@ export const carrotStand = {
   name: 'Présentoir de carottes', x: 0.38, z: 3.51, y: 0.68, w: 2.50, d: 1.25, slope: 0.35,
   columns, yaw: Math.PI, dispenser: true,
 };
-export const crateTypes = [
-  'loose', 'bag', 'organic', 'mixed', 'bunch', 'beans',
-  'loose', 'bag', 'organic', 'mixed', 'beans', 'beans',
-];
-export const carrotCrateIds = ['loose-a', 'bag-a', 'organic-a', 'mixed-a', 'bunch', 'beans-a',
-  'loose-b', 'bag-b', 'organic-b', 'mixed-b', 'beans-b', 'beans-c'].map((id) => 'carrot-' + id);
+// Keep the original order for the default layout. The product belongs to the crate ID.
+const carrotCrates = {
+  'carrot-loose-a': { type: 'loose', product: 'carrot-loose' },
+  'carrot-bag-a': { type: 'bag', product: 'carrot-bag' },
+  'carrot-organic-a': { type: 'organic', product: 'carrot-organic' },
+  'carrot-mixed-a': { type: 'mixed', product: 'carrot-mixed' },
+  'carrot-bunch': { type: 'bunch', product: 'carrot-bunch' },
+  'carrot-beans-a': { type: 'beans', product: 'green-beans-bobby' },
+  'carrot-loose-b': { type: 'loose', product: 'carrot-loose' },
+  'carrot-bag-b': { type: 'bag', product: 'carrot-bag' },
+  'carrot-organic-b': { type: 'organic', product: 'carrot-organic' },
+  'carrot-mixed-b': { type: 'mixed', product: 'carrot-mixed' },
+  'carrot-beans-b': { type: 'beans', product: 'green-beans-bobby' },
+  'carrot-beans-c': { type: 'beans', product: 'green-beans-bobby' },
+};
+export const carrotCrateIds = Object.keys(carrotCrates);
+export const crateTypes = Object.values(carrotCrates).map(({ type }) => type);
+
+export function carrotCrateProduct(id) {
+  return Object.hasOwn(carrotCrates, id) ? carrotCrates[id].product : undefined;
+}
 
 export const partitions = [
   { x: -3.18, z: 6.52, width: 2.43, height: 2.54, yaw: Math.PI, photo: 'chilled' },

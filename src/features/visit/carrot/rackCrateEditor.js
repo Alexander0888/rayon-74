@@ -5,6 +5,14 @@ import { copyRequests, nearbyPose, syncCopyNodes } from '../sceneCopies.js';
 
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
+export function rackCrateHitBox({ width, depth }, type, pickHeight) {
+  const height = pickHeight ?? (type === 'bunch' ? 0.168 : 0.143);
+  return new THREE.Box3(
+    new THREE.Vector3(-width / 2, 0, -depth / 2),
+    new THREE.Vector3(width / 2, height, depth / 2),
+  );
+}
+
 export function createRackCrateEditor({ root, stand: initial, slots, types: baseTypes, models: baseModels, proxy, ids: baseIds, bounds,
   kind = 'crate', dimensions = crateSize, pickHeight }) {
   const { width, depth, height } = dimensions;
@@ -33,10 +41,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
   const localRay = new THREE.Ray(), point = new THREE.Vector3();
   const caster = new THREE.Raycaster();
   const inverses = [], matrices = [];
-  const pickBox = (type) => new THREE.Box3(
-    new THREE.Vector3(-width / 2, 0, -depth / 2),
-    new THREE.Vector3(width / 2, pickHeight ?? (type === 'bunch' ? 0.168 : 0.143), depth / 2),
-  );
+  const pickBox = (type) => rackCrateHitBox(dimensions, type, pickHeight);
   let pickBoxes = types.map(pickBox);
   let locations = originalCrates(models.length);
 

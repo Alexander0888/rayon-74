@@ -156,6 +156,39 @@ begin
 end;
 $$;
 
+\echo 'Correspondance des commandes et des déchets du présentoir de carottes'
+do $$
+declare
+  pair record;
+  hud jsonb;
+  orders jsonb;
+  waste jsonb;
+  checked_pairs integer := 0;
+begin
+  for pair in
+    select s.alias, o.id as order_id, d.id as waste_id
+    from rayon_demo.scene_product_pairs s
+    join rayon_demo.products o on o.order_key::jsonb->>0 = s.order_variant
+    join public.waste_products w on (w.variant, w.source_name) = (s.waste_variant, s.waste_name)
+    join rayon_demo.products d on d.waste_product_id = w.id
+  loop
+    hud := public.get_demo_product_hud(pair.alias);
+    orders := public.get_demo_product_hud(pair.order_id::text);
+    waste := public.get_demo_product_hud(pair.waste_id::text);
+    if pair.order_id = pair.waste_id
+      or hud is null
+      or hud->'orders' is distinct from orders->'orders'
+      or hud->'manorVariant' is distinct from orders->'manorVariant'
+      or hud->'waste' is distinct from waste->'waste'
+      or hud->'wasteDays' is distinct from waste->'wasteDays'
+      or hud->'wasteUnit' is distinct from waste->'wasteUnit'
+    then raise exception 'Incorrect demo history for %', pair.alias; end if;
+    checked_pairs := checked_pairs + 1;
+  end loop;
+  if checked_pairs <> 6 then raise exception 'Expected six split carrot stand products'; end if;
+end;
+$$;
+
 \echo 'Vérification du produit Hass, des zéros et du dimanche'
 create temporary table example as
 select p.id, p.manor_variant, p.unit_pa, date_trunc('week', rayon_demo.today()::timestamp)::date as monday
