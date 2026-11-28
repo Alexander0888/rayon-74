@@ -3,6 +3,7 @@ import { atlasUV, Model, plane, rounded } from '../model.js';
 import { randomFrom, surface } from '../christmas/geometry.js';
 import { paintedTexture } from '../texture.js';
 import { columns, crateSize, crateTypes } from './layout.js';
+import { fillLooseCarrots, looseCarrotAssets } from './looseCarrots.js';
 
 const { width: w, depth: d, height: h } = crateSize;
 const up = new THREE.Vector3(0, 1, 0);
@@ -92,27 +93,6 @@ function carrotGeometry() {
   }
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   return geometry;
-}
-
-function loose(model, assets, random) {
-  const heading = new THREE.Vector3();
-  for (let layer = 0; layer < 4; layer++) {
-    for (let row = 0; row < 6; row++) {
-      for (let column = 0; column < 4; column++) {
-        const angle = random() * Math.PI * 2;
-        const length = 0.126 + random() * 0.085;
-        const diameter = 0.032 + random() * 0.018;
-        heading.set(Math.sin(angle), (random() - 0.5) * (layer === 3 ? 0.25 : 0.16), Math.cos(angle)).normalize();
-        const limitX = w / 2 - Math.abs(heading.x) * length / 2 - diameter * 0.64 - 0.012;
-        const limitZ = d / 2 - Math.abs(heading.z) * length / 2 - diameter * 0.64 - 0.012;
-        const x = THREE.MathUtils.clamp((column - 1.5) * 0.088 + (random() - 0.5) * 0.064, -limitX, limitX);
-        const z = THREE.MathUtils.clamp((row - 2.5) * 0.083 + (random() - 0.5) * 0.082, -limitZ, limitZ);
-        const y = 0.040 + layer * 0.023 + random() * 0.013;
-        model.put(assets.carrot, assets.root, [x, y, z], [diameter, length, diameter],
-          new THREE.Quaternion().setFromUnitVectors(up, heading), carrotColors[Math.floor(random() * carrotColors.length)]);
-      }
-    }
-  }
 }
 
 function leafCanopy(crowns, random) {
@@ -224,6 +204,7 @@ function shelfLabel(model, assets, index, random) {
 export function makeCrateModels(m, textures) {
   const skin = carrotSkin();
   m.textures.carrotSkin = skin;
+  const loose = looseCarrotAssets(m, textures);
   const assets = {
     ...crateMaterials(m),
     root: m.material({ color: 0xffffff, vertexColors: true, roughness: 0.68, bumpMap: skin, bumpScale: 0.00074 }),
@@ -243,10 +224,11 @@ export function makeCrateModels(m, textures) {
     const random = randomFrom(28329 + index * 753);
     const model = new Model();
     crateShell(model, assets);
-    if (type === 'loose') loose(model, assets, random);
+    if (type === 'loose') fillLooseCarrots(model, loose, random);
     else if (type === 'bunch') bunches(model, assets, random);
     else packages(model, assets, type, random);
-    if (index < columns) shelfLabel(model, assets, index, random);
+    // Keep the loose crate's shelf label in its original pose.
+    if (index < columns) shelfLabel(model, assets, index, type === 'loose' ? randomFrom(4158491049) : random);
     return model.finish(type);
   });
 }
