@@ -10,6 +10,7 @@ import { fillRomaineCrate } from './romaine.js';
 import { fillSpringOnionCrate } from './springOnions.js';
 import { fillSwissDivaCrate } from './swissDiva.js';
 import { fillTrioLivingCrate, makeTrioLiving } from './trioLiving.js';
+import { fillMiniCucumberCrate } from './miniCucumbers.js';
 import { fillMiniEndiveCrate } from './miniEndives.js';
 import { fillRedOakleafCrate } from './redOakleaf.js';
 import { fillIcebergCrate } from './iceberg.js';
@@ -123,22 +124,21 @@ function cucumberMesh(tile) {
 }
 
 function cucumbers(model, m, type, random) {
-  const short = type === 'mini-cucumber';
   const swiss = type === 'swiss-cucumber';
   const organic = type === 'bio-cucumber';
   const crosswise = type === 'cucumber';
-  const rows = crosswise ? 10 : short ? 3 : 2;
-  const columns = crosswise ? 1 : short ? 7 : 6;
+  const rows = crosswise ? 10 : 2;
+  const columns = crosswise ? 1 : 6;
   for (let layer = 0; layer < 2; layer++) for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
-    if (layer && random() < (short ? 0.31 : 0.58)) continue;
-    const w = short ? 0.019 : swiss ? 0.025 : 0.023, length = short ? 0.145 : swiss ? 0.219 : 0.300;
+    if (layer && random() < 0.58) continue;
+    const w = swiss ? 0.025 : 0.023, length = swiss ? 0.219 : 0.300;
     const size = 0.86 + random() * 0.23;
     const x = (col + 0.50 - columns / 2) * (0.29 / columns) + (random() - 0.5) * 0.021;
-    const z = (row + 0.50 - rows / 2) * (crosswise || short ? 0.475 / rows : 0.254) + (random() - 0.5) * 0.020;
+    const z = (row + 0.50 - rows / 2) * (crosswise ? 0.475 / rows : 0.254) + (random() - 0.5) * 0.020;
     const item = model.child([x, 0.059 + layer * 0.039 + random() * 0.013, z],
-      [(random() - 0.5) * 0.09, (crosswise ? Math.PI / 2 : 0) + (random() - 0.5) * (short ? 0.62 : 0.26), 0]);
-    const color = short ? [0x51753a, 0x527f35, 0x75944a] : [0x395739, 0x47713c, 0x537e47];
-    item.put(short ? m.snackCucumber : m.cucumberMesh, m.cucumber, [0, 0, 0], [w * size, w * size, length * size],
+      [(random() - 0.5) * 0.09, (crosswise ? Math.PI / 2 : 0) + (random() - 0.5) * 0.26, 0]);
+    const color = [0x395739, 0x47713c, 0x537e47];
+    item.put(m.cucumberMesh, m.cucumber, [0, 0, 0], [w * size, w * size, length * size],
       [0, 0, (random() - 0.5) * 1.6], color[(col + row + layer) % color.length]);
     if (organic && (layer || col % 2 === 0)) {
       item.put(m.stickers.get(type), m.print, [0.008, w * size * 0.92, (random() - 0.5) * 0.11],
@@ -152,7 +152,7 @@ export function makeSaladCrates(m, materials) {
   const assets = {
     ...materials,
     plants: plantMeshes(),
-    cucumberMesh: cucumberMesh(6), snackCucumber: cucumberMesh(7),
+    cucumberMesh: cucumberMesh(6),
   };
   return saladTypes.map((type, index) => {
     const random = randomFrom(7437 + index * 609);
@@ -164,6 +164,7 @@ export function makeSaladCrates(m, materials) {
     else if (type === 'iceberg') fillIcebergCrate(model, m, random);
     else if (saladIds[index] === 'salad-romaine') fillRomaineCrate(model, m);
     else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
+    else if (type === 'mini-cucumber') fillMiniCucumberCrate(model, m, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
     else if (type === 'radicchio') fillRadicchioCrate(model, m, random);
     else if (type === 'mini-endive') fillMiniEndiveCrate(model, m, random);
