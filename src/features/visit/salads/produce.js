@@ -11,11 +11,11 @@ import { fillSwissDivaCrate } from './swissDiva.js';
 import { fillTrioLivingCrate, makeTrioLiving } from './trioLiving.js';
 import { fillMiniEndiveCrate } from './miniEndives.js';
 import { fillRedOakleafCrate } from './redOakleaf.js';
+import { fillIcebergCrate } from './iceberg.js';
 
 const varieties = {
   butter: { tile: 0, colors: [0x62a13c, 0x85ad48, 0xacc75f], width: 1.01, rise: 0.54, ruffle: 0.11, vein: 0.25, size: 0.103, rows: 3 },
   romaine: { tile: 2, colors: [0x648a36, 0x9aba56, 0xc6d88a], width: 0.69, rise: 0.93, ruffle: 0.16, vein: 0.70, size: 0.107, rows: 3 },
-  iceberg: { tile: 4, colors: [0xa8bf70, 0xc4d387, 0xdde3af], width: 1.29, rise: 0.87, ruffle: 0.06, vein: 0.28, size: 0.093, rows: 3, solid: true },
   radicchio: { tile: 5, colors: [0x78425c, 0x884459, 0xaf6972], width: 1.06, rise: 0.76, ruffle: 0.11, vein: 0.94, size: 0.082, rows: 4, solid: true },
   lamb: { tile: 0, colors: [0x438038, 0x649e4d, 0x83b25c], width: 0.82, rise: 0.38, ruffle: 0.04, vein: 0.24 },
   endive: { colors: [0xe8e1bb, 0xf4ebc8, 0xebf0cf], width: 0.67, rise: 0.50, ruffle: 0.05, vein: 0.18 },
@@ -154,8 +154,7 @@ export function makeSaladCrates(m, materials) {
   const assets = {
     ...materials,
     plants: plantMeshes(),
-    heads: Object.fromEntries(['iceberg', 'radicchio'].map((type) =>
-      [type, atlasUV(ball.clone(), varieties[type].tile, 4, 3, 0.016, 0.018)])),
+    heads: { radicchio: atlasUV(ball.clone(), varieties.radicchio.tile, 4, 3, 0.016, 0.018) },
     cucumberMesh: cucumberMesh(6), snackCucumber: cucumberMesh(7),
   };
   return saladTypes.map((type, index) => {
@@ -165,6 +164,7 @@ export function makeSaladCrates(m, materials) {
     if (type === 'trio') fillTrioLivingCrate(model, trio, random);
     else if (type === 'oakleaf') fillRedOakleafCrate(model, m, random);
     else if (type === 'batavia') fillBataviaCrate(model, m, random);
+    else if (type === 'iceberg') fillIcebergCrate(model, m, random);
     else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
     else if (type === 'mini-endive') fillMiniEndiveCrate(model, m, random);
