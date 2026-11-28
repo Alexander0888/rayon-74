@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { coversFloor, moveCrate, movePartition, originalCrates, readCrates, readPartitions, swapCrates } from '../src/features/visit/carrot/arrangement.js';
-import { carrotStand, cellAt, cells, cratePose, partitions, partitionFootprint, rackCellAt, rackCells, rackCratePose } from '../src/features/visit/carrot/layout.js';
+import { carrotCrateIds, carrotCrateProduct, carrotStand, cellAt, cells, cratePose, partitions, partitionFootprint, rackCellAt, rackCells, rackCratePose } from '../src/features/visit/carrot/layout.js';
 import { cartColumn, cartObstacles, cartOrigin, cartPathOpen, cartRacks, departmentBounds, localSign, mapSize, pastryOriginZ, walkFromCart } from '../src/features/visit/departmentLayout.js';
 import { cartPlacement, cartWheelOffsetZ, column, floorBaskets, pastryLayout, produceStands, scaleLayout } from '../src/features/visit/surroundingsLayout.js';
 
@@ -13,6 +13,22 @@ function mockSavedLayout(t, getItem) {
     else delete globalThis.localStorage;
   });
 }
+
+test('the twelve crate IDs resolve to their approved product keys independently of placement', () => {
+  const products = {
+    'carrot-loose': ['carrot-loose-a', 'carrot-loose-b'],
+    'carrot-bag': ['carrot-bag-a', 'carrot-bag-b'],
+    'carrot-organic': ['carrot-organic-a', 'carrot-organic-b'],
+    'carrot-mixed': ['carrot-mixed-a', 'carrot-mixed-b'],
+    'carrot-bunch': ['carrot-bunch'],
+    'green-beans-bobby': ['carrot-beans-a', 'carrot-beans-b', 'carrot-beans-c'],
+  };
+  assert.deepEqual(carrotCrateIds.slice().sort(), Object.values(products).flat().sort());
+  for (const [product, ids] of Object.entries(products)) {
+    for (const id of ids) assert.equal(carrotCrateProduct(id), product);
+  }
+  assert.equal(carrotCrateProduct('pear-a'), undefined);
+});
 
 test('rack placements use the twelve photographed cells and reject the rails', () => {
   assert.equal(cells.length, 12);

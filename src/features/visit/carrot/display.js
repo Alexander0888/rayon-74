@@ -3,8 +3,8 @@ import { departmentBounds } from '../departmentLayout.js';
 import { loadDisplayTextures } from '../texture.js';
 import { makeCrateModels } from './crates.js';
 import { makePartitions, makeRack, makeReservePartitions } from './fixtures.js';
-import { carrotCrateIds, carrotStand, cells, crateTypes, partitions, reservePartitions } from './layout.js';
-import { createRackCrateEditor } from './rackCrateEditor.js';
+import { carrotCrateIds, carrotCrateProduct, carrotStand, cells, crateSize, crateTypes, partitions, reservePartitions } from './layout.js';
+import { createRackCrateEditor, rackCrateHitBox } from './rackCrateEditor.js';
 import { panelMarketPose, shiftMarket } from '../salads/marketPosition.js';
 
 const urls = import.meta.glob('./assets/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -27,6 +27,11 @@ export async function createCarrotDisplay(m, work, renderer, signal) {
   const { group, proxy } = makeRack(m, textures['stand-oak'], stand);
   const root = new THREE.Group();
   const models = makeCrateModels(m, textures);
+  models.forEach((node, index) => {
+    const id = carrotCrateIds[index];
+    const box = rackCrateHitBox(crateSize, crateTypes[index]);
+    node.userData.hudTargets = [{ id, product: carrotCrateProduct(id), top: [0, box.max.y + 0.025, 0], box }];
+  });
   const panels = makePartitions(m, textures, work);
   const reserve = makeReservePartitions(m);
   root.add(group, panels, reserve, ...models);
@@ -35,7 +40,7 @@ export async function createCarrotDisplay(m, work, renderer, signal) {
     ids: carrotCrateIds,
   });
   return {
-    root, crates, fixtures: [
+    root, crates, hudSources: models, fixtures: [
       { ...stand, node: group, height: 1.0, proxy, follow: crates.setStandPose },
       ...panelFixtures(panels, partitions.map((item) => ({ ...item, id: 'partition-' + item.photo }))),
       ...panelFixtures(reserve, reservePartitions),

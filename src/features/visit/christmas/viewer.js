@@ -147,6 +147,7 @@ export async function openChristmasViewer(canvas, {
       loadCrates(layout.crates, layout.copies);
     }
     if (layout.christmas !== before.christmas) showItems(layout.christmas ?? originalItems());
+    hud?.layoutChanged();
     persistLayout(layout, remember);
     select(resolveSelection(key));
     changed();

@@ -155,11 +155,17 @@ export const visitPublication = {
 
 export const productHud = {
   mode: 'Mode HUD',
-  help: 'Touchez une corbeille signalée pour afficher ses données.',
+  help: 'Touchez un produit signalé pour afficher ses données.',
   products: {
     pineapple: 'Ananas Extra Sweet',
     avocado: 'Avocat Hass',
     yellowDragon: 'Pitahaya jaune',
+    'carrot-loose': 'Carottes en vrac',
+    'carrot-bag': 'Carottes · 1 kg',
+    'carrot-organic': 'Carottes Bio Natur Plus · 1 kg',
+    'carrot-mixed': 'Carottes multicolores · 500 g',
+    'carrot-bunch': 'Carottes en bottes',
+    'green-beans-bobby': 'Haricots verts Bobby Extra · 500 g',
   },
   inspect: (name) => `Voir les données · ${name}`,
   sample: 'Mode démo',

@@ -24,12 +24,13 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
   const projection = makeHudProjection();
   scene.add(body.root, projection.root);
   const targets = sources.flatMap((source) => source.userData.hudTargets.map(({
-    id, product = id, label = copy.products[product], top, hit, radii,
+    id, product = id, label = copy.products[product], top, box, hit, radii,
   }) => {
     const beacon = document.createElement('button');
     beacon.type = 'button';
     beacon.className = 'hud-hotspot';
     beacon.hidden = true;
+    beacon.dataset.hudTarget = id;
     beacon.dataset.hudProduct = product;
     beacon.dataset.label = label ?? copy.product;
     beacon.setAttribute('aria-label', copy.inspect(beacon.dataset.label));
@@ -37,9 +38,9 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
     dot.setAttribute('aria-hidden', 'true');
     beacon.append(dot);
     const target = {
-      id, product, label, beacon, source,
+      id, product, label, beacon, source, box,
       localTop: new THREE.Vector3(...top), top: new THREE.Vector3(),
-      localTransform: new THREE.Matrix4().makeScale(...radii).setPosition(...hit),
+      localTransform: box ? new THREE.Matrix4() : new THREE.Matrix4().makeScale(...radii).setPosition(...hit),
       transform: new THREE.Matrix4(), inverse: new THREE.Matrix4(),
     };
     beacon.addEventListener('click', (event) => open(target, event.detail === 0));
@@ -115,7 +116,8 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
     if (!enabled) return false;
     let best = Infinity, target;
     for (const item of targets) {
-      if (!ray.copy(cameraRay).applyMatrix4(item.inverse).intersectSphere(unitSphere, hit)) continue;
+      ray.copy(cameraRay).applyMatrix4(item.inverse);
+      if (!(item.box ? ray.intersectBox(item.box, hit) : ray.intersectSphere(unitSphere, hit))) continue;
       const distance = hit.applyMatrix4(item.transform).distanceTo(cameraRay.origin);
       if (distance >= best || hides?.(cameraRay, distance - 0.035)) continue;
       best = distance;
@@ -211,6 +213,11 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
 
   return {
     draw, close, selectFromRay,
+    layoutChanged() {
+      if (!enabled) return;
+      close();
+      updateTargets();
+    },
     get isOpen() { return Boolean(chosen); },
     cancelFocus() { focus = null; },
     resize(w, h) {
