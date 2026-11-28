@@ -6,6 +6,7 @@ import { saladIds, saladTypes } from './layout.js';
 import { packet, rackCard } from './details.js';
 import { fillRadishCrate } from './radishes.js';
 import { fillSpringOnionCrate } from './springOnions.js';
+import { fillTrioLivingCrate, makeTrioLiving } from './trioLiving.js';
 
 const varieties = {
   butter: { tile: 0, colors: [0x62a13c, 0x85ad48, 0xacc75f], width: 1.01, rise: 0.54, ruffle: 0.11, vein: 0.25, size: 0.103, rows: 3 },
@@ -90,17 +91,14 @@ function heads(model, m, type, random) {
 }
 
 function greensPacks(model, m, type, random) {
-  const isTrio = type === 'trio', isGem = type === 'little-gem';
+  const isGem = type === 'little-gem';
   for (let row = 0; row < 3; row++) for (const col of [-1, 1]) {
-    const width = (isTrio ? 0.174 : 0.155) * (0.94 + random() * 0.10), depth = 0.168;
-    const height = isTrio ? 0.135 : isGem ? 0.105 : 0.064;
+    const width = 0.155 * (0.94 + random() * 0.10), depth = 0.168;
+    const height = isGem ? 0.105 : 0.064;
     const box = model.child([col * 0.084, 0.041 + random() * 0.025, (row - 1) * 0.172],
       [(random() - 0.5) * 0.075, (random() - 0.5) * 0.28, (random() - 0.5) * 0.09]);
-    packet(box, m, [width, height, depth], isTrio ? null : m.clearTray, type);
-    if (isTrio) {
-      head(box, m, 'oakleaf', [-0.035, 0.026, 0.021], 0.065, random);
-      head(box, m, 'batavia', [0.029, 0.029, -0.018], 0.067, random);
-    } else if (isGem) {
+    packet(box, m, [width, height, depth], m.clearTray, type);
+    if (isGem) {
       for (const x of [-0.034, 0.030, 0.0]) {
         const plant = box.child([x, 0.032, x === 0 ? 0.035 : -0.018], [0, random() * Math.PI, 0]);
         head(plant, m, 'romaine', [0, 0, 0], 0.041, random);
@@ -166,6 +164,7 @@ function endives(model, m, type, random) {
 }
 
 export function makeSaladCrates(m, materials) {
+  const trio = makeTrioLiving(m, materials);
   const assets = {
     ...materials,
     plants: plantMeshes(),
@@ -177,7 +176,8 @@ export function makeSaladCrates(m, materials) {
     const random = randomFrom(7437 + index * 609);
     const model = new Model();
     crateShell(model, assets);
-    if (['trio', 'little-gem', 'lamb'].includes(type)) greensPacks(model, assets, type, random);
+    if (type === 'trio') fillTrioLivingCrate(model, trio, random);
+    else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
     else if (type.includes('endive')) endives(model, assets, type, random);
     else if (type === 'spring-onion') fillSpringOnionCrate(model, m, random);
