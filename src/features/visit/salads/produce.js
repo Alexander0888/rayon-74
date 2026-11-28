@@ -3,7 +3,7 @@ import { atlasUV, Model, tau } from '../model.js';
 import { randomFrom, surface } from '../christmas/geometry.js';
 import { crateShell } from '../carrot/crates.js';
 import { saladIds, saladTypes } from './layout.js';
-import { packet, rackCard } from './details.js';
+import { rackCard } from './details.js';
 import { fillBataviaCrate } from './batavia.js';
 import { fillRadishCrate } from './radishes.js';
 import { fillRomaineCrate } from './romaine.js';
@@ -16,6 +16,7 @@ import { fillConcombreNostranoCrate } from './concombreNostrano.js';
 import { fillMiniEndiveCrate } from './miniEndives.js';
 import { fillRedOakleafCrate } from './redOakleaf.js';
 import { fillIcebergCrate } from './iceberg.js';
+import { fillLittleGemCrate } from './littleGem.js';
 import { fillRadicchioCrate } from './radicchio.js';
 import { fillButterheadCrate, makeButterhead } from './butterhead.js';
 import { fillRamponCrate } from './rampon.js';
@@ -93,19 +94,6 @@ function heads(model, m, type, random) {
   }
 }
 
-function littleGemPacks(model, m, random) {
-  for (let row = 0; row < 3; row++) for (const col of [-1, 1]) {
-    const width = 0.155 * (0.94 + random() * 0.10), depth = 0.168;
-    const box = model.child([col * 0.084, 0.041 + random() * 0.025, (row - 1) * 0.172],
-      [(random() - 0.5) * 0.075, (random() - 0.5) * 0.28, (random() - 0.5) * 0.09]);
-    packet(box, m, [width, 0.105, depth], m.clearTray, 'little-gem');
-    for (const x of [-0.034, 0.030, 0.0]) {
-      const plant = box.child([x, 0.032, x === 0 ? 0.035 : -0.018], [0, random() * Math.PI, 0]);
-      head(plant, m, 'romaine', [0, 0, 0], 0.041, random);
-    }
-  }
-}
-
 function cucumberMesh(tile) {
   const outline = [0, 0.60, 0.85, 0.94, 1, 0.99, 0.96, 0.93, 0.87, 0.74, 0.48, 0];
   return atlasUV(surface(11, 16, (u, v) => {
@@ -156,7 +144,7 @@ export function makeSaladCrates(m, materials) {
     else if (saladIds[index] === 'salad-romaine') fillRomaineCrate(model, m);
     else if (type === 'butter') fillButterheadCrate(model, butterhead, random);
     else if (type === 'lamb') fillRamponCrate(model, m, random);
-    else if (type === 'little-gem') littleGemPacks(model, assets, random);
+    else if (type === 'little-gem') fillLittleGemCrate(model, m, random);
     else if (type === 'mini-cucumber') fillMiniCucumberCrate(model, m, random);
     else if (type === 'cucumber') fillCucumberCrate(model, m, random);
     else if (type === 'swiss-cucumber') fillConcombreNostranoCrate(model, m);
