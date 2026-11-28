@@ -7,6 +7,7 @@ import { packet, rackCard } from './details.js';
 import { fillRadishCrate } from './radishes.js';
 import { fillSpringOnionCrate } from './springOnions.js';
 import { fillTrioLivingCrate, makeTrioLiving } from './trioLiving.js';
+import { fillMiniEndiveCrate } from './miniEndives.js';
 
 const varieties = {
   butter: { tile: 0, colors: [0x62a13c, 0x85ad48, 0xacc75f], width: 1.01, rise: 0.54, ruffle: 0.11, vein: 0.25, size: 0.103, rows: 3 },
@@ -148,17 +149,15 @@ function cucumbers(model, m, type, random) {
 }
 
 function endives(model, m, type, random) {
-  const mini = type === 'mini-endive';
-  const rows = mini ? 2 : 3;
-  for (let row = 0; row < rows; row++) for (const col of [-1, 1]) {
-    const depth = mini ? 0.246 : 0.170;
-    const x = col * 0.084, z = (row + 0.5 - rows / 2) * (depth + 0.004);
+  const depth = 0.170;
+  for (let row = 0; row < 3; row++) for (const col of [-1, 1]) {
+    const x = col * 0.084, z = (row - 1) * (depth + 0.004);
     const tray = model.child([x, 0.042 + random() * 0.025, z], [0, (random() - 0.5) * 0.15, 0]);
     packet(tray, m, [0.156, 0.093, depth], m.limeTray, type);
-    for (let i = 0; i < (mini ? 5 : 3); i++) {
-      const x = (i % 3 - 1) * 0.045, z = i < 3 ? 0.031 : -0.039;
-      const bud = tray.child([x, 0.035, z], [-0.96, 0.04 + (random() - 0.5) * 0.38, 0]);
-      head(bud, m, 'endive', [0, 0, 0], mini ? 0.057 : 0.077, random);
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * 0.045;
+      const bud = tray.child([x, 0.035, 0.031], [-0.96, 0.04 + (random() - 0.5) * 0.38, 0]);
+      head(bud, m, 'endive', [0, 0, 0], 0.077, random);
     }
   }
 }
@@ -179,7 +178,8 @@ export function makeSaladCrates(m, materials) {
     if (type === 'trio') fillTrioLivingCrate(model, trio, random);
     else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
-    else if (type.includes('endive')) endives(model, assets, type, random);
+    else if (type === 'mini-endive') fillMiniEndiveCrate(model, m, random);
+    else if (type === 'endive') endives(model, assets, type, random);
     else if (type === 'spring-onion') fillSpringOnionCrate(model, m, random);
     else if (type === 'radish') fillRadishCrate(model, assets.radish, random);
     else heads(model, assets, type, random);
