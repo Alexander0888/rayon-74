@@ -4,6 +4,7 @@ import { randomFrom, surface } from '../christmas/geometry.js';
 import { crateShell } from '../carrot/crates.js';
 import { saladIds, saladTypes } from './layout.js';
 import { packet, rackCard } from './details.js';
+import { fillBataviaCrate } from './batavia.js';
 import { fillRadishCrate } from './radishes.js';
 import { fillSpringOnionCrate } from './springOnions.js';
 import { fillSwissDivaCrate } from './swissDiva.js';
@@ -13,7 +14,6 @@ import { fillRedOakleafCrate } from './redOakleaf.js';
 
 const varieties = {
   butter: { tile: 0, colors: [0x62a13c, 0x85ad48, 0xacc75f], width: 1.01, rise: 0.54, ruffle: 0.11, vein: 0.25, size: 0.103, rows: 3 },
-  batavia: { tile: 1, colors: [0x7caa37, 0xb4cb66, 0xccd987], width: 0.98, rise: 0.62, ruffle: 0.26, vein: 0.35, size: 0.102, rows: 3 },
   romaine: { tile: 2, colors: [0x648a36, 0x9aba56, 0xc6d88a], width: 0.69, rise: 0.93, ruffle: 0.16, vein: 0.70, size: 0.107, rows: 3 },
   iceberg: { tile: 4, colors: [0xa8bf70, 0xc4d387, 0xdde3af], width: 1.29, rise: 0.87, ruffle: 0.06, vein: 0.28, size: 0.093, rows: 3, solid: true },
   radicchio: { tile: 5, colors: [0x78425c, 0x884459, 0xaf6972], width: 1.06, rise: 0.76, ruffle: 0.11, vein: 0.94, size: 0.082, rows: 4, solid: true },
@@ -164,6 +164,7 @@ export function makeSaladCrates(m, materials) {
     crateShell(model, assets);
     if (type === 'trio') fillTrioLivingCrate(model, trio, random);
     else if (type === 'oakleaf') fillRedOakleafCrate(model, m, random);
+    else if (type === 'batavia') fillBataviaCrate(model, m, random);
     else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
     else if (type === 'mini-endive') fillMiniEndiveCrate(model, m, random);
