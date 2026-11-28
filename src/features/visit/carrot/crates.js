@@ -1,13 +1,12 @@
-import * as THREE from 'three';
 import { atlasUV, Model, plane, rounded } from '../model.js';
 import { randomFrom, surface } from '../christmas/geometry.js';
-import { paintedTexture } from '../texture.js';
+import { fillBunchCarrotCrate } from './bunch.js';
 import { columns, crateSize, crateTypes } from './layout.js';
 import { fillLooseCarrots, looseCarrotAssets } from './looseCarrots.js';
 
 const { width: w, depth: d, height: h } = crateSize;
-const up = new THREE.Vector3(0, 1, 0);
-const carrotColors = [0xe38831, 0xed9132, 0xe58327, 0xd67528, 0xd98536, 0xe39845, 0xe99234];
+// Both loose and bunch crates keep their original shelf label poses.
+const shelfLabelSeeds = { loose: 4158491049, bunch: 1281500697 };
 
 export function crateShell(model, { plastic, lip, base }) {
   model.box(base, [0, 0.019, 0], [w - 0.033, 0.015, d - 0.037]);
@@ -46,113 +45,6 @@ export function crateMaterials(m) {
     lip: m.paint(0x222420, 0.42),
     base: m.paint(0x30312c, 0.64),
   };
-}
-
-function carrotSkin() {
-  const texture = paintedTexture(128, 192, (ctx, width, height) => {
-    const random = randomFrom(382);
-    ctx.fillStyle = '#898989';
-    ctx.fillRect(0, 0, width, height);
-    for (let i = 0; i < 570; i++) {
-      const x = random() * width, y = random() * height;
-      const shade = Math.round(119 + random() * 46);
-      ctx.strokeStyle = 'rgb(' + shade + ' ' + shade + ' ' + shade + ')';
-      ctx.lineWidth = 0.48 + random() * 0.86;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + 5, y + 1.05, x + 3 + random() * 25, y - 0.3);
-      ctx.stroke();
-    }
-  });
-  texture.colorSpace = THREE.NoColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  return texture;
-}
-
-function carrotGeometry() {
-  const profile = [0.035, 0.34, 0.51, 0.62, 0.70, 0.77, 0.85, 0.93, 0.96, 1, 0.95, 0.68, 0];
-  const geometry = surface(24, 10, (u, v) => {
-    const angle = u * Math.PI * 2, position = v * (profile.length - 1);
-    const before = Math.min(Math.floor(position), profile.length - 2);
-    const radius = 0.5 * THREE.MathUtils.lerp(profile[before], profile[before + 1], position - before);
-    const irregular = 1 + 0.047 * Math.cos(angle * 3 - v * 1.5) + 0.027 * Math.sin(58 * v + angle);
-    return [
-      Math.sin(angle) * radius * irregular + 0.25 * Math.sin(Math.PI * v * 0.92),
-      v - 0.5,
-      Math.cos(angle) * radius * irregular * 0.91 + 0.10 * Math.sin(Math.PI * v * 1.5),
-    ];
-  });
-  const uv = geometry.attributes.uv, colors = [];
-  const tint = new THREE.Color();
-  for (let i = 0; i < uv.count; i++) {
-    const u = uv.getX(i), v = uv.getY(i);
-    const grain = 0.90 + 0.057 * Math.cos(v * 94 + u * 5) + 0.045 * Math.cos(v * 257 - u * 13);
-    const crown = THREE.MathUtils.smoothstep(v, 0.87, 0.99);
-    tint.setRGB(grain, grain, grain).lerp(new THREE.Color(0x8f9f69), crown * 0.73);
-    colors.push(tint.r, tint.g, tint.b);
-  }
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  return geometry;
-}
-
-function leafCanopy(crowns, random) {
-  const positions = [], colors = [];
-  const green = new THREE.Color();
-  function leaf(a, b, c, tint) {
-    positions.push(...a, ...b, ...c);
-    colors.push(tint.r * 0.78, tint.g * 0.78, tint.b * 0.78, tint.r, tint.g, tint.b, tint.r, tint.g, tint.b);
-  }
-  for (const [cx, cy, cz, lean] of crowns) {
-    for (let i = 0; i < 20; i++) {
-      const angle = lean + (random() - 0.5) * 1.95;
-      const length = 0.091 + random() * 0.137;
-      const rise = 0.025 + random() * 0.066;
-      const dx = Math.cos(angle), dz = Math.sin(angle);
-      const at = (t, across = 0) => [
-        cx + dx * t * length - dz * across,
-        cy + Math.sin(t * 2.45) * rise + 0.009 * t,
-        cz + dz * t * length + dx * across,
-      ];
-      for (let n = 0; n < 9; n++) {
-        const t = n / 9, end = (n + 1) / 9;
-        green.setHex(i % 3 === 0 ? 0x5a8038 : i % 3 === 1 ? 0x466f2b : 0x688c36);
-        leaf(at(t), at(t, 0.0018), at(end), green);
-        if (n < 2) continue;
-        for (const sign of [-1, 1]) {
-          const width = sign * (0.005 + (1 - t) * (0.031 + random() * 0.018));
-          for (let bud = 0; bud < 3; bud++) {
-            const s = t - bud * 0.024;
-            leaf(at(s, width * bud / 5), at(s + 0.072, width * (1 - bud * 0.21)), at(s + 0.050, width * 0.24), green);
-          }
-        }
-      }
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function bunches(model, assets, random) {
-  const crowns = [[-0.073, 0.102, 0.087, -1.98], [0.078, 0.093, 0.094, -1.26],
-    [-0.068, 0.111, -0.104, -1.63], [0.069, 0.097, -0.067, -1.28], [0.006, 0.115, 0.016, -1.39]];
-  const heading = new THREE.Vector3();
-  for (const [x, y, z, angle] of crowns) {
-    for (let i = 0; i < 8; i++) {
-      const spread = angle + (random() - 0.5) * 1.5;
-      const length = 0.105 + random() * 0.083;
-      const diameter = 0.023 + random() * 0.013;
-      heading.set(Math.cos(spread), 0.06 + random() * 0.35, Math.sin(spread)).normalize();
-      model.put(assets.carrot, assets.root, [
-        x - heading.x * length * 0.46 + (random() - 0.5) * 0.041,
-        y - heading.y * length * 0.46,
-        z - heading.z * length * 0.46,
-      ], [diameter, length, diameter], new THREE.Quaternion().setFromUnitVectors(up, heading), carrotColors[i % carrotColors.length]);
-    }
-  }
-  model.put(leafCanopy(crowns, random), assets.leaf, [0, 0, 0]);
 }
 
 function packageTop(isBag) {
@@ -202,14 +94,9 @@ function shelfLabel(model, assets, index, random) {
 }
 
 export function makeCrateModels(m, textures) {
-  const skin = carrotSkin();
-  m.textures.carrotSkin = skin;
   const loose = looseCarrotAssets(m, textures);
   const assets = {
     ...crateMaterials(m),
-    root: m.material({ color: 0xffffff, vertexColors: true, roughness: 0.68, bumpMap: skin, bumpScale: 0.00074 }),
-    leaf: m.material({ color: 0xffffff, vertexColors: true, roughness: 0.82, side: THREE.DoubleSide }),
-    carrot: carrotGeometry(),
     bagTop: packageTop(true),
     trayTop: packageTop(false),
     pulp: m.paint(0x9c835f, 0.96),
@@ -225,10 +112,12 @@ export function makeCrateModels(m, textures) {
     const model = new Model();
     crateShell(model, assets);
     if (type === 'loose') fillLooseCarrots(model, loose, random);
-    else if (type === 'bunch') bunches(model, assets, random);
+    else if (type === 'bunch') fillBunchCarrotCrate(model, m, textures['bunch-carrot-skin'], random);
     else packages(model, assets, type, random);
-    // Keep the loose crate's shelf label in its original pose.
-    if (index < columns) shelfLabel(model, assets, index, type === 'loose' ? randomFrom(4158491049) : random);
+    if (index < columns) {
+      const seed = shelfLabelSeeds[type];
+      shelfLabel(model, assets, index, seed === undefined ? random : randomFrom(seed));
+    }
     return model.finish(type);
   });
 }
