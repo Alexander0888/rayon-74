@@ -6,6 +6,7 @@ import { saladIds, saladTypes } from './layout.js';
 import { packet, rackCard } from './details.js';
 import { fillRadishCrate } from './radishes.js';
 import { fillSpringOnionCrate } from './springOnions.js';
+import { fillSwissDivaCrate } from './swissDiva.js';
 import { fillTrioLivingCrate, makeTrioLiving } from './trioLiving.js';
 import { fillMiniEndiveCrate } from './miniEndives.js';
 
@@ -148,20 +149,6 @@ function cucumbers(model, m, type, random) {
   }
 }
 
-function endives(model, m, type, random) {
-  const depth = 0.170;
-  for (let row = 0; row < 3; row++) for (const col of [-1, 1]) {
-    const x = col * 0.084, z = (row - 1) * (depth + 0.004);
-    const tray = model.child([x, 0.042 + random() * 0.025, z], [0, (random() - 0.5) * 0.15, 0]);
-    packet(tray, m, [0.156, 0.093, depth], m.limeTray, type);
-    for (let i = 0; i < 3; i++) {
-      const x = (i - 1) * 0.045;
-      const bud = tray.child([x, 0.035, 0.031], [-0.96, 0.04 + (random() - 0.5) * 0.38, 0]);
-      head(bud, m, 'endive', [0, 0, 0], 0.077, random);
-    }
-  }
-}
-
 export function makeSaladCrates(m, materials) {
   const trio = makeTrioLiving(m, materials);
   const assets = {
@@ -179,7 +166,7 @@ export function makeSaladCrates(m, materials) {
     else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
     else if (type === 'mini-endive') fillMiniEndiveCrate(model, m, random);
-    else if (type === 'endive') endives(model, assets, type, random);
+    else if (type === 'endive') fillSwissDivaCrate(model, m, random);
     else if (type === 'spring-onion') fillSpringOnionCrate(model, m, random);
     else if (type === 'radish') fillRadishCrate(model, assets.radish, random);
     else heads(model, assets, type, random);
