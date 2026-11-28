@@ -6,6 +6,7 @@ import { saladIds, saladTypes } from './layout.js';
 import { packet, rackCard } from './details.js';
 import { fillBataviaCrate } from './batavia.js';
 import { fillRadishCrate } from './radishes.js';
+import { fillRomaineCrate } from './romaine.js';
 import { fillSpringOnionCrate } from './springOnions.js';
 import { fillSwissDivaCrate } from './swissDiva.js';
 import { fillTrioLivingCrate, makeTrioLiving } from './trioLiving.js';
@@ -161,6 +162,7 @@ export function makeSaladCrates(m, materials) {
     else if (type === 'oakleaf') fillRedOakleafCrate(model, m, random);
     else if (type === 'batavia') fillBataviaCrate(model, m, random);
     else if (type === 'iceberg') fillIcebergCrate(model, m, random);
+    else if (saladIds[index] === 'salad-romaine') fillRomaineCrate(model, m);
     else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
     else if (type === 'radicchio') fillRadicchioCrate(model, m, random);
