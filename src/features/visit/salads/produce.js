@@ -15,9 +15,9 @@ import { fillMiniEndiveCrate } from './miniEndives.js';
 import { fillRedOakleafCrate } from './redOakleaf.js';
 import { fillIcebergCrate } from './iceberg.js';
 import { fillRadicchioCrate } from './radicchio.js';
+import { fillButterheadCrate, makeButterhead } from './butterhead.js';
 
 const varieties = {
-  butter: { tile: 0, colors: [0x62a13c, 0x85ad48, 0xacc75f], width: 1.01, rise: 0.54, ruffle: 0.11, vein: 0.25, size: 0.103, rows: 3 },
   romaine: { tile: 2, colors: [0x648a36, 0x9aba56, 0xc6d88a], width: 0.69, rise: 0.93, ruffle: 0.16, vein: 0.70, size: 0.107, rows: 3 },
   lamb: { tile: 0, colors: [0x438038, 0x649e4d, 0x83b25c], width: 0.82, rise: 0.38, ruffle: 0.04, vein: 0.24 },
   endive: { colors: [0xe8e1bb, 0xf4ebc8, 0xebf0cf], width: 0.67, rise: 0.50, ruffle: 0.05, vein: 0.18 },
@@ -149,6 +149,7 @@ function cucumbers(model, m, type, random) {
 
 export function makeSaladCrates(m, materials) {
   const trio = makeTrioLiving(m, materials);
+  const butterhead = makeButterhead(m);
   const assets = {
     ...materials,
     plants: plantMeshes(),
@@ -163,6 +164,7 @@ export function makeSaladCrates(m, materials) {
     else if (type === 'batavia') fillBataviaCrate(model, m, random);
     else if (type === 'iceberg') fillIcebergCrate(model, m, random);
     else if (saladIds[index] === 'salad-romaine') fillRomaineCrate(model, m);
+    else if (type === 'butter') fillButterheadCrate(model, butterhead, random);
     else if (type === 'little-gem' || type === 'lamb') greensPacks(model, assets, type, random);
     else if (type === 'mini-cucumber') fillMiniCucumberCrate(model, m, random);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
