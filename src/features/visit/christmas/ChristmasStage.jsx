@@ -580,12 +580,14 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
             ))}
             {ready && (
               hud.enabled ? <span className="hud-help">{productHud.help}</span> :
-                <span className="noel-pick-help">{editing ? copy.editHelp : scene.pickHelp}</span>
+                (editing || !showDepartment) && <span className="noel-pick-help">{editing ? copy.editHelp : copy.pickHelp}</span>
             )}
           </span>
-          <span className="noel-source">{scene.source}{ready && count!==null && (
-            <span className="noel-count" data-count={count}> · {scene.objectCount(count)}</span>
-          )}</span>
+          {!showDepartment && (
+            <span className="noel-source">{copy.source}{ready && count!==null && (
+              <span className="noel-count" data-count={count}> · {copy.objectCount(count)}</span>
+            )}</span>
+          )}
         </figcaption>
       </figure>
       {showDepartment && account.isDemo && !draftDismissed && !leaveDialog && <DraftNotice onClose={() => setDraftDismissed(true)} />}

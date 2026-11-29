@@ -264,7 +264,6 @@ export const departmentVisit = {
   groceriesView: 'Se placer près des olives et des herbes fraîches',
   bakeryView: 'Se placer près de la pâtisserie et de la boulangerie',
   inProgress: 'En cours de modélisation',
-  pickHelp: 'Touchez le sapin pour le faire bouger.',
   fixtureTypes: {
     charrette: 'Charrette',
     'carrot-stand': 'Présentoir de carottes',
@@ -407,8 +406,6 @@ export const departmentVisit = {
     'mushroom-mix': 'Mélange de champignons',
     'paris-brown': 'Champignons bruns en vrac',
   },
-  source: 'Scène d’après les photos du rayon',
-  objectCount: (count) => count > 1 ? `${count} objets de Noël` : `${count} objet de Noël`,
 };
 
 export const christmas = {
