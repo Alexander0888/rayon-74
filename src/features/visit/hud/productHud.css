@@ -123,7 +123,7 @@
   line-height: 1.1;
   letter-spacing: -0.035em;
 }
-.hud-close, .hud-period button, .hud-message button {
+.hud-close, .hud-period button, .hud-period-end input, .hud-message button {
   color: #224b60;
   border: 1px solid #89adc486;
   background: #f9fdff9c;
@@ -137,17 +137,25 @@
   border-radius: 7px;
 }
 .hud-card button:hover { background: #fff; }
-.hud-card :is(button, [tabindex="0"]):focus-visible { outline: 2px solid #286f92; outline-offset: -2px; }
+.hud-card :is(button, input, [tabindex="0"]):focus-visible { outline: 2px solid #286f92; outline-offset: -2px; }
 
 .hud-timeline {
-  min-height: 29px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: end;
+  gap: 8px;
 }
-.hud-range { display: flex; align-items: center; gap: 5px; color: #345566; font-size: 12px; }
-.hud-range small { color: #4c6473; font-size: 11px; }
+.hud-range { align-self: end; padding-block-end: 7px; color: #345566; font-size: 12px; }
+.hud-period-end { display: grid; gap: 2px; color: #345566; font-size: 11px; }
+.hud-period-end input {
+  box-sizing: border-box;
+  min-width: 129px;
+  min-height: 28px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font: 650 13px/1.2 Inter, system-ui, sans-serif;
+  color-scheme: light;
+}
 .hud-period { display: flex; gap: 2px; }
 .hud-period button {
   min-width: 44px;
@@ -254,7 +262,7 @@
 .hud-meter { height: 2px; margin-top: 4px; border-radius: 2px; background: #9ac7d5; }
 .hud-meter i { display: block; min-height: 100%; border-radius: inherit; background: #138ea8; }
 .hud-note { min-height: 13px; color: #3f6173; font-size: 10.5px; line-height: 1.15; }
-.hud-weight-rule { white-space: nowrap; }
+.hud-coverage { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .hud-message {
   display: grid;
   align-content: center;
@@ -272,8 +280,9 @@
 .hud-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (max-width: 560px) {
-  .hud-header p, .hud-range small, .hud-note,
+  .hud-header p, .hud-period-end, .hud-note,
   .hud-history-title p, .hud-history thead th, .hud-summary > div > span { font-size: 12px; }
   .hud-history tbody th { font-size: 13px; }
+  .hud-period-end input { min-height: 34px; }
   .hud-period button { min-height: 34px; min-width: 49px; }
 }

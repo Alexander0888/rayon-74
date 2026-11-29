@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
+import { isDate } from './read-klarys-orders.js'
 
 function sqlLiteral(value) {
   if (value == null) return 'null'
@@ -8,13 +9,13 @@ function sqlLiteral(value) {
   return `E'${text.replaceAll('\\', '\\\\').replaceAll("'", "''")}'`
 }
 
-function upsert(table, rows) {
+function upsert(table, rows, keys = ['id']) {
   if (!rows.length) return ''
   const columns = Object.keys(rows[0])
   const values = rows.map(row => `(${columns.map(column => sqlLiteral(row[column])).join(',')})`)
-  const updates = columns.filter(column => column !== 'id').map(column => `${column} = excluded.${column}`)
+  const updates = columns.filter(column => !keys.includes(column)).map(column => `${column} = excluded.${column}`)
   return `insert into public.${table} (${columns.join(', ')}) values\n${values.join(',\n')}\n` +
-    `on conflict (id) do update set ${updates.join(', ')}\n` +
+    `on conflict (${keys.join(', ')}) do update set ${updates.join(', ')}\n` +
     `where excluded.source_captured_at > ${table}.source_captured_at;\n`
 }
 
@@ -77,8 +78,19 @@ async function main() {
     console.log(`Подготовлены отметки Bio для ${verified.length} позиций`)
     return
   }
+
+  const from = snapshot.delivery_date_from ?? snapshot.delivery_date
+  const to = snapshot.delivery_date_to ?? snapshot.delivery_date
+  if (!isDate(from) || !isDate(to) || from > to ||
+      orders.some(({ delivery_date }) => !isDate(delivery_date) || delivery_date < from || delivery_date > to)) {
+    throw new Error('Даты доставки не совпадают с периодом снимка Klarys')
+  }
+  const coverage = upsert('klarys_imports', [{
+    department: snapshot.department, delivery_location_id: snapshot.delivery_location_id,
+    covered_from: from, covered_to: to, source_captured_at: capturedAt,
+  }], ['department', 'delivery_location_id', 'covered_from', 'covered_to'])
   const sql = 'begin;\n' +
-    upsert('klarys_orders', orders) + upsert('klarys_order_lines', lines) + 'commit;\n'
+    upsert('klarys_orders', orders) + upsert('klarys_order_lines', lines) + coverage + 'commit;\n'
   await writeFile(output, sql, { mode: 0o600, flag: 'wx' })
   console.log(`Подготовлено заказов ${orders.length}, товарных строк ${lines.length}`)
 }

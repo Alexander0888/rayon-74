@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { build } from 'vite';
+import { shiftDay } from '../src/app/calendar.js';
 import { productHud } from '../src/content/fr.js';
 import { sessionlessClient } from './localSupabase.js';
 
@@ -16,10 +17,28 @@ if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname) || !key
 
 const guest = sessionlessClient(url, key);
 const keys = [...new Set([...Object.keys(productHud.products), ...extraProducts])];
-const preview = Object.fromEntries(await Promise.all(keys.map(async (product) => {
-  const { data, error } = await guest.rpc('get_demo_product_hud', { p_product: product });
+async function loadHud(product, end = null) {
+  const { data, error } = await guest.rpc('get_demo_product_hud', { p_product: product, p_end_date: end });
   if (error || !data) throw new Error('Demo product unavailable: ' + product);
-  return [product, data];
+  return data;
+}
+
+const preview = Object.fromEntries(await Promise.all(keys.map(async (product) => {
+  const initial = await loadHud(product);
+  const latest = initial.periodEnd === initial.today ? initial : await loadHud(product, initial.today);
+  const windows = [latest];
+  for (let end = shiftDay(latest.today, -30); latest.historyStart && end >= latest.historyStart; end = shiftDay(end, -30)) {
+    windows.push(await loadHud(product, end));
+  }
+  windows.reverse();
+  return [product, {
+    ...latest,
+    periodEnd: initial.periodEnd,
+    orders: windows.flatMap(({ orders }) => orders),
+    waste: windows.flatMap(({ waste }) => waste),
+    orderDays: windows.flatMap(({ orderDays }) => orderDays),
+    wasteDays: windows.flatMap(({ wasteDays }) => wasteDays),
+  }];
 })));
 
 const bundle = await build({

@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { pagesFromHar, parseDay, parsePeriod, totals } from '../scripts/read-klarys-orders.js'
 
@@ -70,6 +74,23 @@ test('собирает страницы за месяц и сохраняет д
   assert.throws(() => parsePeriod([first, last], from, '2026-08-30', 2), /вне выбранного периода/)
   assert.throws(() => parsePeriod([first], from, to, 2), /Неполный набор страниц/)
   assert.throws(() => parsePeriod([first, page([], { count: 2, previous: 'page1' })], from, to, 2), /отличается от ожидаемого/)
+})
+
+test('SQL импорта сохраняет период выгрузки даже без заказов', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'klarys-coverage-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const input = join(directory, 'snapshot.json')
+  const output = join(directory, 'import.sql')
+  const snapshot = parsePeriod([page([])], '2026-11-23', '2026-11-28', 0)
+  writeFileSync(input, JSON.stringify({ ...snapshot, source: 'Klarys / Commandes achat',
+    source_captured_at: '2026-11-29T09:00:00.000Z' }))
+
+  execFileSync(process.execPath, ['scripts/prepare-klarys-import.js', input, output])
+  const sql = readFileSync(output, 'utf8')
+  assert.match(sql, /^begin;\ninsert into public\.klarys_imports /)
+  assert.match(sql, /7636,E'2026-11-23',E'2026-11-28'/)
+  assert.match(sql, /on conflict \(department, delivery_location_id, covered_from, covered_to\) do update/)
+  assert.match(sql, /commit;\n$/)
 })
 
 test('HAR отбирает страницы нужного периода и учитывает выставленные счета', () => {

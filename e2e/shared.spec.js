@@ -3,7 +3,7 @@ import { parseEnv } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { test, expect } from '@playwright/test';
-import { isSunday, shiftDay, todayInZurich } from '../src/app/calendar.js';
+import { shiftDay, todayInZurich } from '../src/app/calendar.js';
 import { createSharedPlanStore } from '../src/features/herbs/data/sharedPlanStore.js';
 import { emptySlots } from '../src/features/herbs/data/plans.js';
 import { defaultVisitLayout } from '../src/features/visit/layoutStorage.js';
@@ -529,7 +529,7 @@ test('a failed save during navigation keeps the draft and allows retry', async (
   }
 });
 
-test('the virtual visit serves simulations to guests and queries product data after manager login', async ({ page }) => {
+test('the HUD serves simulations to guests and queries product data after manager login', async ({ page }) => {
   test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const requests = [];
@@ -562,6 +562,100 @@ test('the virtual visit serves simulations to guests and queries product data af
   expect(requests).toEqual([['get_demo_product_hud', 'avocado'], ['get_cart_product_hud', 'avocado']]);
 });
 
+test.describe('HUD end date and received losses', () => {
+  for (const mode of ['guest', 'manager']) {
+    test(`${mode} can pick an inclusive period in the HUD`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.clock.setFixedTime(new Date('2026-11-29T12:00:00+01:00'));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const today = '2026-11-29';
+      const wasteThrough = '2026-11-21';
+      let ordersThrough = '2026-11-28';
+      const shipments = [
+        ['2026-10-23', 18, 12], ['2026-11-15', 84, 72], ['2026-11-28', 24, 18],
+      ];
+      const waste = [{ day: '2026-11-08', unit: 'PCE', quantity: 1 }, { day: wasteThrough, unit: 'PCE', quantity: 45 }];
+      const requests = [];
+      const rpc = mode === 'guest' ? 'get_demo_product_hud' : 'get_cart_product_hud';
+      await page.route(`**/rest/v1/rpc/${rpc}`, (route) => {
+        const { p_end_date: requested } = route.request().postDataJSON();
+        requests.push(requested);
+        const end = requested ?? [wasteThrough, ordersThrough].filter(Boolean).sort()[0];
+        const start = shiftDay(end, -29);
+        const inWindow = (day) => start <= day && day <= end;
+        return route.fulfill({ json: {
+          today, periodEnd: end, wasteThrough, ordersThrough, wasteUnit: 'PCE',
+          orders: shipments.filter(([day]) => ordersThrough && day <= ordersThrough && inWindow(day)).flatMap(([day, ordered, confirmed]) => [
+            { day, unit: 'PCE', kind: 'ordered', quantity: ordered }, { day, unit: 'PCE', kind: 'confirmed', quantity: confirmed },
+          ]),
+          waste: waste.filter(({ day }) => inWindow(day)),
+          wasteDays: Array.from({ length: 30 }, (_, i) => shiftDay(start, i)).filter((day) => day <= wasteThrough),
+        } });
+      });
+
+      if (mode === 'manager') {
+        await page.goto('/');
+        await login(page);
+      }
+      await page.goto('/#/visit');
+      if (mode === 'guest') await confirm(page, 'Compris');
+      const toggle = page.getByRole('button', { name: 'Mode HUD', exact: true });
+      await expect(toggle).toBeEnabled({ timeout: 60_000 });
+      await toggle.click();
+      const product = page.getByRole('button', { name: /Voir les données.*Avocat Hass/ });
+      const card = page.locator('.hud-card');
+      const end = card.getByLabel('Fin de période', { exact: true });
+      const range = card.locator('.hud-range');
+      const totals = card.locator('.hud-summary strong');
+      const period = (days) => card.getByRole('button', { name: `${days} jours`, exact: true });
+      const close = card.getByRole('button', { name: 'Fermer la fiche produit' });
+
+      await product.click();
+      await expect(end).toHaveValue('2026-11-21');
+      await expect(range).toHaveText('23 oct. – 21 nov.');
+      await expect(card.locator('.hud-summary > div > span')).toHaveText(['Jetées', 'Reçues', 'Taux de perte']);
+      await expect(totals).toHaveText(['46 pce', '84 pce', /54,8\s%/]);
+      await expect(card.locator('[data-source=waste] tr:has(time[datetime="2026-11-08"]) td')).toHaveText('1 pce');
+      await expect(card.locator('[data-source=orders] tr:has(time[datetime="2026-11-15"]) td')).toHaveText('72 pce');
+
+      await period(7).click();
+      await expect(end).toHaveValue('2026-11-21');
+      await expect(range).toHaveText('15 nov. – 21 nov.');
+      await expect(totals).toHaveText(['45 pce', '72 pce', /62,5\s%/]);
+      expect(requests).toEqual([null]);
+
+      await end.fill('2026-11-28');
+      await period(30).click();
+      await expect(end).toHaveValue('2026-11-28');
+      await expect(range).toHaveText('30 oct. – 28 nov.');
+      await expect(totals).toHaveText(['46 pce', '90 pce', /51,1\s%/]);
+      await expect(card.getByText('Déchets chargés jusqu’au 21 nov. 2026')).toBeVisible();
+      await expect(card.getByText('Klarys chargé jusqu’au 28 nov. 2026')).toBeVisible();
+
+      await end.fill('2026-10-25');
+      await period(7).click();
+      await expect(end).toHaveValue('2026-10-25');
+      await expect(range).toHaveText('19 oct. – 25 oct.');
+      await expect(totals).toHaveText(['0 pce', '12 pce', /^0\s%$/]);
+      expect(requests).toEqual([null, '2026-11-28', '2026-10-25']);
+
+      await close.click();
+      ordersThrough = '2026-11-18';
+      await product.click();
+      await expect(end).toHaveValue('2026-11-18');
+      await expect(period(30)).toHaveAttribute('aria-pressed', 'true');
+      await expect(card.getByText('Klarys chargé jusqu’au 18 nov. 2026')).toBeVisible();
+
+      await close.click();
+      ordersThrough = null;
+      await product.click();
+      await expect(card.getByText('Aucun relevé Klarys chargé.')).toBeVisible();
+      await end.fill('2026-11-28');
+      await expect(totals).toHaveText(['46 pce', '—', '—']);
+    });
+  }
+});
+
 test.describe('walking with a product HUD on a touchscreen', () => {
   test.use({ hasTouch: true, viewport: { width: 1024, height: 950 }, reducedMotion: 'reduce' });
 
@@ -570,10 +664,10 @@ test.describe('walking with a product HUD on a touchscreen', () => {
       test.setTimeout(160_000);
       const today = '2026-11-25';
       const day = (offset) => shiftDay(today, offset);
-      const past = [-29, -27, -26, -20, -12, -7, -6, -2, -1];
+      const past = [-29, -27, -26, -20, -12, -7, -6, -3, -2, -1];
       const future = [1, 5];
       const amounts = new Map([[-1, 20], [0, 20], [1, 50]]);
-      const orders = [...past, -30, -3, 0, ...future].flatMap((offset) => [
+      const orders = [...past, -30, 0, ...future].flatMap((offset) => [
         { day: day(offset), unit: 'PCE', quantity: amounts.get(offset) ?? 10, kind: 'ordered' },
         ...(offset <= 0 ? [{ day: day(offset), unit: 'PCE', quantity: 8, kind: 'confirmed' }] : []),
       ]);
@@ -582,8 +676,8 @@ test.describe('walking with a product HUD on a touchscreen', () => {
       await page.route(`**/rest/v1/rpc/${rpc}`, (route) => {
         requests.push(route.request().postDataJSON().p_product);
         return route.fulfill({ json: {
-          today, orders, waste: [{ day: day(-29), unit: 'PCE', quantity: 10 }], wasteUnit: 'PCE',
-          orderDays: [...past.map(day), today], wasteDays: [...past.slice(0, -1).map(day), today],
+          today, periodEnd: today, wasteThrough: today, ordersThrough: today, orders,
+          waste: [{ day: day(-29), unit: 'PCE', quantity: 10 }], wasteUnit: 'PCE', wasteDays: [...past.map(day), today],
         } });
       });
       // Record the actual rendered camera pose without adding a hook to the app.
@@ -647,10 +741,10 @@ test.describe('walking with a product HUD on a touchscreen', () => {
 
       await expect(period(30)).toHaveAttribute('aria-pressed', 'true');
       expect(await dates('orders')).toEqual([...past, 0, ...future].map(day));
-      expect(await dates('waste')).toEqual(Array.from({ length: 30 }, (_, index) => day(index - 29)).filter((date) => !isSunday(date)));
+      expect(await dates('waste')).toEqual(Array.from({ length: 30 }, (_, index) => day(index - 29)));
       await expect(card.locator('[data-source=orders] tr[data-phase=today] td')).toHaveText('8 pce');
       await expect(card.locator('[data-source=orders] tr[data-phase=future] td').first()).toHaveText('50 pce');
-      await expect(card.locator('.hud-summary strong')).toHaveText(['10 pce', '120 pce', /10\s*%/]);
+      await expect(card.locator('.hud-summary strong')).toHaveText(['10 pce', '88 pce', /11,4\s%/]);
       const orderList = card.locator('[data-source=orders] .hud-history-scroll');
       await orderList.hover();
       await page.mouse.wheel(0, 120);
@@ -662,8 +756,8 @@ test.describe('walking with a product HUD on a touchscreen', () => {
 
       await period(7).tap();
       await expect(period(7)).toHaveAttribute('aria-pressed', 'true');
-      expect(await dates('orders')).toEqual([-6, -2, -1, 0, ...future].map(day));
-      expect(await dates('waste')).toEqual([-6, -5, -4, -2, -1, 0].map(day));
+      expect(await dates('orders')).toEqual([-6, -3, -2, -1, 0, ...future].map(day));
+      expect(await dates('waste')).toEqual([-6, -5, -4, -3, -2, -1, 0].map(day));
       for (const name of ['a', 'd', 'q', 'd', 'ArrowUp', 'ArrowDown']) await key(name);
       await key('ArrowLeft', true);
       await key('ArrowRight', true);
@@ -849,13 +943,13 @@ test('guests browse several demo months and open a HUD for another catalog item'
   await expect(page.locator('.hud-card').getByRole('heading', { name: product.name, exact: true })).toBeVisible({ timeout: 15_000 });
   const card = page.locator('.hud-card');
   const wasteRows = card.locator('[data-source=waste] tbody tr');
-  const monthDays = Array.from({ length: 30 }, (_, index) => shiftDay(product.today, index - 29)).filter((day) => !isSunday(day));
+  await expect(card.getByLabel('Fin de période', { exact: true })).toHaveValue(product.periodEnd);
   await expect(card.getByRole('button', { name: '30 jours' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(wasteRows).toHaveCount(monthDays.length);
+  await expect(wasteRows).toHaveCount(30);
   await card.getByRole('button', { name: '7 jours' }).click();
-  await expect(wasteRows).toHaveCount(6);
+  await expect(wasteRows).toHaveCount(7);
   await card.getByRole('button', { name: '30 jours' }).click();
-  await expect(wasteRows).toHaveCount(monthDays.length);
+  await expect(wasteRows).toHaveCount(30);
 });
 
 test('an employee keeps restricted access to the working orders and waste', async ({ page }) => {

@@ -150,8 +150,8 @@ begin
   if has_schema_privilege('anon', 'rayon_demo', 'USAGE')
     or has_schema_privilege('authenticated', 'rayon_demo', 'USAGE')
     or has_function_privilege('anon', 'rayon_demo.generate_history(date)', 'EXECUTE')
-    or has_function_privilege('anon', 'public.get_cart_product_hud(text)', 'EXECUTE')
-    or has_function_privilege('authenticated', 'public.get_demo_product_hud(text)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.get_cart_product_hud(text,date)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.get_demo_product_hud(text,date)', 'EXECUTE')
   then raise exception 'A private object is accessible to a browser role'; end if;
 end;
 $$;
@@ -248,9 +248,9 @@ begin
       where (r->>'product_id')::integer = sample.id and r->>'counting_status' = 'cancelled')
   then raise exception 'Hass does not reconcile across all three browser APIs'; end if;
   if jsonb_array_length(public.get_demo_orders(sample.monday - 1, sample.monday - 1)->'lines') <> 0
-    or (hud->'wasteDays') ? ((sample.monday - 1)::text)
-    or (hud->'orderDays') ? ((sample.monday - 1)::text)
-  then raise exception 'Sunday leaked into a guest report'; end if;
+    or not (hud->'wasteDays') ? ((sample.monday - 1)::text)
+    or not (hud->'orderDays') ? ((sample.monday - 1)::text)
+  then raise exception 'The HUD must include covered Sundays in its period'; end if;
   select (r->>'day')::date into zero_day from jsonb_array_elements(hud->'waste') r
   where (r->>'quantity')::numeric = 0 limit 1;
   if zero_day is null or not (hud->'wasteDays' ? zero_day::text)

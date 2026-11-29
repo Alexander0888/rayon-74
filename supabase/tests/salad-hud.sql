@@ -18,7 +18,8 @@ with sources as (
   select * from rayon_demo.salad_hud_order_variants
   union all values ('extra', '10004321858', 10, 6)
 ), shipments as (
-  select d.*, s.*, case when d.n = -1 then null else 1 end as confirmed
+  select d.*, s.*, case when d.n = -1 then null when s.alias = 'salad-iceberg' and d.n = -5 then 2 else 1 end as confirmed,
+    case when s.alias = 'salad-iceberg' and d.n = -5 then 6 else 7 end as confirmed_unit
   from salad_deliveries d cross join sources s
   where case when s.alias <> 'salad-romaine' then d.n in (-30, -29, -5, 0, 1)
     when s.pack_unit = 6 then d.n = -6 else d.n in (-4, -1) end
@@ -27,7 +28,7 @@ insert into public.klarys_order_lines (
   id, order_id, product_name, manor_variant, ordered_quantity, ordered_unit_id, per_box, package_quantity_unit_id,
   validated_quantity, validated_unit_id, status, counting_status, details, source_captured_at
 )
-select -74000 - row_number() over (), id, alias, order_variant, 1, 7, pack, pack_unit, confirmed, 7,
+select -74000 - row_number() over (), id, alias, order_variant, 1, 7, pack, pack_unit, confirmed, confirmed_unit,
   'accepted', 'active', '{}'::jsonb, now() from shipments
 union all
 select -74999, id, 'Concombre Nostrano', '10001764710', 99, 7, 5, 5, null, null,
@@ -84,8 +85,8 @@ begin
   demo := public.get_demo_product_hud('salad-romaine');
   reset role;
   if demo->>'wasteUnit' is distinct from 'PCE' or demo::text like '%10004218377%'
-    or has_function_privilege('anon', 'public.get_cart_product_hud(text)', 'EXECUTE')
-    or has_function_privilege('authenticated', 'public.get_demo_product_hud(text)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.get_cart_product_hud(text,date)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.get_demo_product_hud(text,date)', 'EXECUTE')
   then raise exception 'Incorrect guest access to salad history'; end if;
 
   perform set_config('request.jwt.claim.sub', employee_id::text, true);
@@ -107,14 +108,15 @@ begin
     {"day":"2054-11-28","kind":"pending","unit":"KG","quantity":5}
   ]'::jsonb or snapshot->'waste' is distinct from '[
     {"day":"2054-11-23","unit":"PCE","quantity":2}, {"day":"2054-11-25","unit":"PCE","quantity":2}
-  ]'::jsonb or snapshot->'wasteDays' is distinct from '["2054-10-31","2054-11-23","2054-11-24","2054-11-25","2054-11-27"]'::jsonb
+  ]'::jsonb or snapshot->'wasteDays' is distinct from '["2054-10-31","2054-11-23","2054-11-24","2054-11-25","2054-11-27","2054-11-29"]'::jsonb
   then raise exception 'Incorrect romaine amounts, confirmation stage or waste coverage'; end if;
 end;
 $$;
 
 create temporary table salad_snapshots as
 select p.alias, h.mode, h.data from rayon_demo.salad_hud_products p
-cross join lateral (values ('demo', public.get_demo_product_hud(p.alias)), ('working', public.get_cart_product_hud(p.alias))) h(mode, data);
+cross join lateral (values ('demo', public.get_demo_product_hud(p.alias, rayon_demo.today())),
+  ('working', public.get_cart_product_hud(p.alias, rayon_demo.today()))) h(mode, data);
 
 create temporary table salad_report_rows as
 with delivery_report as (
@@ -160,7 +162,7 @@ begin
     cross join (values ('orders'), ('waste')) section(kind)
     cross join lateral jsonb_to_recordset(data->section.kind) line(day date, kind text, unit text, quantity numeric)
     cross join (values (7), (30)) periods(period)
-    where line.day between rayon_demo.today() - period + 1 and rayon_demo.today()
+    where line.day between rayon_demo.today() - period + 1 and rayon_demo.today() and extract(isodow from line.day) <= 6
       and (section.kind = 'waste' or line.kind = 'ordered')
     group by 1,2,3,4,5
   )
@@ -170,6 +172,12 @@ begin
     (select * from actual except select * from expected)
   ) differences limit 1;
   if found then raise exception 'HUD total differs from the report: %', mismatch; end if;
+
+  if not exists (
+    select 1 from salad_snapshots s where s.alias = 'salad-iceberg' and s.mode = 'working'
+      and s.data->'orders' @> jsonb_build_array(jsonb_build_object('day', rayon_demo.today() - 5,
+        'kind', 'confirmed', 'unit', 'PCE', 'quantity', 2))
+  ) then raise exception 'The HUD used the ordered boxes instead of the two confirmed pieces'; end if;
 
   for examples in select * from (values
     ('salad-swiss-cucumber', 'KG', 10, 3), ('salad-oakleaf', 'PCE', 8, 3),
