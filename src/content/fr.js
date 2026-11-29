@@ -155,6 +155,11 @@ export const visitPublication = {
 
 export const productHud = {
   mode: 'Mode HUD',
+  losses: 'Pertes · 30 j',
+  lossOverview: 'Pertes sur 30 jours',
+  thresholds: { low: 'Seuil bas', high: 'Seuil haut' },
+  thresholdStep: (label, step) => `${step > 0 ? 'Augmenter' : 'Diminuer'} le ${label.toLowerCase()}`,
+  asOf: (day) => `Au ${day}`,
   help: 'Touchez un produit signalé pour afficher ses données.',
   products: {
     pineapple: 'Ananas Extra Sweet',

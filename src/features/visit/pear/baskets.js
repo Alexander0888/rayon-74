@@ -78,8 +78,9 @@ export function makeFloorBaskets(m, original, orchard, textures, cartZ) {
           ], 0.046 + rng() * 0.014, [rng() * 2 - 1, rng() * tau, 1.28 + (rng() - 0.5) * 2], i);
         }
       }
-      marketCard(tray, orchard, 8, 0.104, 0.012, radius * 0.87, 0.126, -0.47, 0.40);
-      hudTargets.push({ id, top: [0, height + 0.16, 0], hit: [0, height - 0.034, 0], radii: [0.244, 0.22, 0.247] });
+      const labelYaw = 0.40;
+      marketCard(tray, orchard, 8, 0.104, 0.012, radius * 0.87, 0.126, -0.47, labelYaw);
+      hudTargets.push({ id, labelYaw, top: [0, height + 0.16, 0], hit: [0, height - 0.034, 0], radii: [0.244, 0.22, 0.247] });
     } else {
       const small = id !== 'pineapple';
       const count = small ? 4 : 8;
@@ -97,8 +98,9 @@ export function makeFloorBaskets(m, original, orchard, textures, cartZ) {
         }
       }
       if (!small) {
-        marketCard(tray, orchard, 9, 0.103, -0.008, radius * 0.86, 0.132, -0.37, 0.72);
-        hudTargets.push({ id, top: [0, height + 0.26, 0], hit: [0, height + 0.066, 0], radii: [0.237, 0.31, 0.239] });
+        const labelYaw = 0.72;
+        marketCard(tray, orchard, 9, 0.103, -0.008, radius * 0.86, 0.132, -0.37, labelYaw);
+        hudTargets.push({ id, labelYaw, top: [0, height + 0.26, 0], hit: [0, height + 0.066, 0], radii: [0.237, 0.31, 0.239] });
       }
     }
     const node = model.finish('basket-' + id);

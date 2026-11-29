@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { productHud as copy } from '../../../content/fr.js';
 import { facePixels, makeHudBody, makeHudProjection, slab } from './hudVisuals.js';
+import { groupHudTargets } from './lossOverviewLayout.js';
+import { createLossOverviewScene } from './lossOverviewScene.js';
 
 const { clamp, smoothstep } = THREE.MathUtils;
 const unitSphere = new THREE.Sphere(new THREE.Vector3(), 1);
 const frontNormal = new THREE.Vector3(0, 0, 1);
 
-export function createHudScene({ scene, camera, sources, layer, orbit, onChange, redraw, aimOnFoot, hides }) {
+export function createHudScene({ scene, camera, getSources, layer, orbit, onChange, redraw, aimOnFoot, hides }) {
   const face = document.createElement('div');
   face.className = 'hud-face';
   face.style.visibility = 'hidden';
@@ -23,9 +25,15 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
   const body = makeHudBody();
   const projection = makeHudProjection();
   scene.add(body.root, projection.root);
-  const targets = sources.flatMap((source) => source.userData.hudTargets.map(({
-    id, product = id, label = copy.products[product], top, box, hit, radii,
-  }) => {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const overview = createLossOverviewScene({ scene, camera, layer, reducedMotion });
+  reducedMotion.addEventListener('change', redraw);
+  const registered = new Map();
+  let targets = [];
+
+  function makeTarget(source, {
+    id, product = id, label = copy.products[product], top, box, hit, radii, labelYaw,
+  }) {
     const beacon = document.createElement('button');
     beacon.type = 'button';
     beacon.className = 'hud-hotspot';
@@ -38,7 +46,7 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
     dot.setAttribute('aria-hidden', 'true');
     beacon.append(dot);
     const target = {
-      id, product, label, beacon, source, box,
+      id, product, label, beacon, source, box, radii, labelYaw,
       localTop: new THREE.Vector3(...top), top: new THREE.Vector3(),
       localTransform: box ? new THREE.Matrix4() : new THREE.Matrix4().makeScale(...radii).setPosition(...hit),
       transform: new THREE.Matrix4(), inverse: new THREE.Matrix4(),
@@ -46,9 +54,21 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
     beacon.addEventListener('click', (event) => open(target, event.detail === 0));
     layer.append(beacon);
     return target;
-  }));
+  }
 
   function updateTargets() {
+    const sources = new Set(getSources());
+    for (const [source, items] of registered) {
+      if (sources.has(source)) continue;
+      for (const { beacon } of items) beacon.remove();
+      registered.delete(source);
+    }
+    for (const source of sources) {
+      if (!registered.has(source)) {
+        registered.set(source, source.userData.hudTargets.map((target) => makeTarget(source, target)));
+      }
+    }
+    targets = [...registered.values()].flat();
     for (const target of targets) {
       target.source.updateWorldMatrix(true, false);
       target.transform.multiplyMatrices(target.source.matrixWorld, target.localTransform);
@@ -57,12 +77,11 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
     }
   }
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const ray = new THREE.Ray(), hit = new THREE.Vector3(), point = new THREE.Vector3();
   const sight = new THREE.Ray(), direction = new THREE.Vector3(), inView = new THREE.Vector3();
   const center = new THREE.Vector3(), toViewer = new THREE.Vector3(), normal = new THREE.Vector3();
   const faceCenter = new THREE.Vector3();
-  let enabled = false, chosen = null, start = 0, openingYaw = 0, focus = null;
+  let mode = null, chosen = null, start = 0, openingYaw = 0, focus = null;
   let width = 1, height = 1, focusCard = false;
 
   function close() {
@@ -100,7 +119,7 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
   }
 
   function open(target, byKeyboard = false) {
-    if (!enabled || chosen === target) return;
+    if (mode !== 'detail' || chosen === target) return;
     chosen = target;
     start = performance.now();
     focusCard = byKeyboard;
@@ -118,7 +137,7 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
   }
 
   function selectFromRay(cameraRay) {
-    if (!enabled) return false;
+    if (mode !== 'detail') return false;
     let best = Infinity, target;
     for (const item of targets) {
       ray.copy(cameraRay).applyMatrix4(item.inverse);
@@ -147,7 +166,11 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
   }
 
   function draw(time) {
-    if (!enabled) return false;
+    if (mode === 'losses') {
+      camera.updateMatrixWorld();
+      return overview.draw(time);
+    }
+    if (mode !== 'detail') return false;
     const elapsed = Math.max(0, time - start);
     if (focus) {
       const t = reducedMotion.matches ? 1 : smoothstep(elapsed, 0, 380);
@@ -222,10 +245,18 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
 
   return {
     draw, close, selectFromRay,
+    products() {
+      return [...new Set(getSources().flatMap((source) => source.userData.hudTargets.map(({ id, product = id }) => product)))];
+    },
+    setLosses(data) {
+      overview.setData(data);
+      if (mode === 'losses') redraw();
+    },
     layoutChanged() {
-      if (!enabled) return;
+      if (!mode) return;
       close();
       updateTargets();
+      if (mode === 'losses') overview.setCards(groupHudTargets(targets));
     },
     get isOpen() { return Boolean(chosen); },
     cancelFocus() { focus = null; },
@@ -239,18 +270,23 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
         0, 0, 0, 1,
       );
     },
-    setEnabled(value) {
-      enabled = value;
-      if (enabled) updateTargets();
-      if (!enabled) {
+    setMode(value) {
+      if (mode === value) return;
+      if (mode === 'losses') overview.setCards([]);
+      mode = value;
+      if (mode) updateTargets();
+      if (mode !== 'detail') {
         close();
         for (const { beacon } of targets) beacon.hidden = true;
       }
+      if (mode === 'losses') overview.setCards(groupHudTargets(targets));
       redraw();
     },
     dispose() {
+      reducedMotion.removeEventListener('change', redraw);
       face.remove();
       for (const { beacon } of targets) beacon.remove();
+      overview.dispose();
       body.root.removeFromParent();
       projection.root.removeFromParent();
       body.dispose();

@@ -1,6 +1,32 @@
 import { shiftDay } from '../../../app/calendar.js';
 
 const romaineKgPerPiece = 0.5;
+const percentLabels = [1, 2, 3, 4].map((maximumFractionDigits) =>
+  new Intl.NumberFormat('fr', { style: 'percent', maximumFractionDigits }));
+
+export function lossTone(percentage, thresholds) {
+  if (!Number.isFinite(percentage)) return 'unknown';
+  const { low, high } = thresholds;
+  if (percentage < low / 100) return 'low';
+  return percentage > high / 100 ? 'high' : 'medium';
+}
+
+export function formatLossPercentage(percentage, estimated, thresholds) {
+  if (!Number.isFinite(percentage)) return '—';
+  const prefix = estimated ? '≈ ' : '';
+  if (!thresholds) return prefix + percentLabels[0].format(percentage);
+  const tone = lossTone(percentage, thresholds);
+  for (const formatter of percentLabels) {
+    const parts = formatter.formatToParts(percentage);
+    const displayed = parts.filter(({ type }) => ['integer', 'decimal', 'fraction'].includes(type))
+      .map(({ type, value }) => type === 'decimal' ? '.' : value).join('');
+    if (lossTone(Number(displayed) / 100, thresholds) === tone) {
+      return prefix + parts.map(({ value }) => value).join('');
+    }
+  }
+  const limit = tone === 'low' ? thresholds.low : thresholds.high;
+  return `${prefix}${tone === 'low' ? '<' : '>'} ${percentLabels[0].format(limit / 100)}`;
+}
 
 function quantities(rows) {
   const totals = new Map();

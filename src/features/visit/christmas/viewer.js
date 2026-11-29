@@ -115,6 +115,7 @@ export async function openChristmasViewer(canvas, {
   function persistLayout(next, remember = true) {
     if (remember && !history.record(storage.state, next)) return;
     storage.replace(next);
+    hud?.layoutChanged();
     onLayoutChange?.(storage.state);
     onSaveFailure?.(!storage.persisted);
     onHistoryChange?.(history.buttons);
@@ -147,7 +148,6 @@ export async function openChristmasViewer(canvas, {
       loadCrates(layout.crates, layout.copies);
     }
     if (layout.christmas !== before.christmas) showItems(layout.christmas ?? originalItems());
-    hud?.layoutChanged();
     persistLayout(layout, remember);
     select(resolveSelection(key));
     changed();
@@ -1001,7 +1001,7 @@ export async function openChristmasViewer(canvas, {
     loadCrates(storage.state.crates, storage.state.copies);
     if (department && hudLayer) {
       hud = createHudScene({
-        scene, camera, sources: department.hudSources, layer: hudLayer, orbit, redraw: requestDraw,
+        scene, camera, getSources: () => department.hudSources, layer: hudLayer, orbit, redraw: requestDraw,
         onChange(selection) {
           if (selection && orbit.enabled) {
             adjusted = true;
@@ -1076,9 +1076,15 @@ export async function openChristmasViewer(canvas, {
         cancelGesture();
         editing = value;
         select(null);
-        if (value) hud?.setEnabled(false);
+        if (value) hud?.setMode(null);
       },
-      setHudEnabled: (enabled) => hud?.setEnabled(enabled && !editing),
+      setHudMode(value) {
+        // The overview toolbar can resize the fullscreen canvas. Keep the current view.
+        if (value === 'losses' && !editing) adjusted = true;
+        hud?.setMode(editing ? null : value);
+      },
+      hudProducts: hud?.products,
+      setHudLosses: hud?.setLosses,
       closeHud: hud?.close,
       restore: restoreNoel,
       restorePears: () => resetCrates('pear-crate'),

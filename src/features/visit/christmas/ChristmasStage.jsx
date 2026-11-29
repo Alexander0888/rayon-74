@@ -8,7 +8,7 @@ import { AppHeader } from '../../../app/AppHeader.jsx';
 import { PlanDialog } from '../../../components/PlanDialog.jsx';
 import { christmas as copy, departmentVisit, fr, pageTitle, productHud, visit, visitPublication } from '../../../content/fr.js';
 import { herbById } from '../../herbs/data/herbs.js';
-import { ProductHudLayer, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
+import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
 import { useVisitPublication } from '../useVisitPublication.js';
 import { types } from './layout.js';
 import './christmas.css';
@@ -190,7 +190,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const ready=status==='ready';
   const scene = showDepartment ? departmentVisit : copy;
-  const hud = useProductHud(viewer, canvas, ready && showDepartment);
+  const hud = useProductHud(viewer, canvas, ready && showDepartment, account);
   const { layer: hudLayer, setSelection: setHudSelection } = hud;
   const publication = useVisitPublication(account.canPublishVisit);
   const { open: openLayout, change: changeLayout, dirty, saving } = publication;
@@ -402,7 +402,8 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
   const editRequired = editing ? undefined : copy.enableEdit;
   return <>
     <AppHeader {...account} signOut={account.signOut && requestSignOut} pending={saving} />
-    <main ref={page} className="noel-page" id="main-content" tabIndex={-1} data-fullscreen={fullscreen ?? undefined}>
+    <main ref={page} className="noel-page" id="main-content" tabIndex={-1}
+      data-fullscreen={fullscreen ?? undefined} data-hud-mode={hud.mode ?? undefined}>
       {back}
       <header className="noel-heading">
         <h1>{scene.title}</h1>
@@ -428,9 +429,9 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
                 aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" onClick={() => viewer.current?.redo()} />
             </div>
           )}
-          {showDepartment && <ProductHudToggle hud={hud} ready={ready} onToggle={() => {
+          {showDepartment && <ProductHudToggle hud={hud} ready={ready} onToggle={(next) => {
             if (editing) changeEditing(false);
-            hud.toggle();
+            hud.toggle(next);
           }} />}
           <details ref={operations} className="noel-scene-actions">
             <summary aria-label={copy.sceneActions} title={copy.sceneActions} tabIndex={ready ? 0 : -1}>
@@ -471,6 +472,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
             onClick={() => setShowCatalog(true)} title={editRequired ?? copy.add} disabled={!ready || !editing}>
             <Plus size={18} aria-hidden="true" /><span>{copy.add}</span><ChevronDown className="noel-add-arrow" size={15} aria-hidden="true" />
           </button>}
+          {hud.mode === 'losses' && <ProductHudThresholds hud={hud} />}
         </div>
       </header>
       <figure className="noel-figure">
@@ -579,7 +581,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
               <><span className="noel-desktop-help">{copy.desktopHelp}{mode === 'free' && ' ' + copy.keyboardFlightHelp}</span><span className="noel-touch-help">{copy.touchHelp}</span></>
             ))}
             {ready && (
-              hud.enabled ? <span className="hud-help">{productHud.help}</span> :
+              hud.mode === 'detail' ? <span className="hud-help">{productHud.help}</span> :
                 (editing || !showDepartment) && <span className="noel-pick-help">{editing ? copy.editHelp : copy.pickHelp}</span>
             )}
           </span>

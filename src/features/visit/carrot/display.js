@@ -40,7 +40,7 @@ export async function createCarrotDisplay(m, work, renderer, signal) {
     ids: carrotCrateIds,
   });
   return {
-    root, crates, hudSources: models, fixtures: [
+    root, crates, fixtures: [
       { ...stand, node: group, height: 1.0, proxy, follow: crates.setStandPose },
       ...panelFixtures(panels, partitions.map((item) => ({ ...item, id: 'partition-' + item.photo }))),
       ...panelFixtures(reserve, reservePartitions),

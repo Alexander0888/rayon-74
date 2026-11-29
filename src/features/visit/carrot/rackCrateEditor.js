@@ -17,6 +17,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
   kind = 'crate', dimensions = crateSize, pickHeight }) {
   const { width, depth, height } = dimensions;
   const stand = { ...initial };
+  const rows = slots.length / stand.columns;
   const copyNodes = new Map();
   let models = baseModels, types = baseTypes, ids = baseIds;
   const up = new THREE.Vector3(0, 1, 0), normal = new THREE.Vector3(), center = new THREE.Vector3();
@@ -51,6 +52,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
     locations.forEach((location, index) => {
       const model = models[index];
       setPose(model, location);
+      if (model.userData.hudTargets) model.userData.hudCrate = { stand, rows, slot: location.slot };
       (matrices[index] ??= new THREE.Matrix4()).copy(model.matrixWorld);
       (inverses[index] ??= new THREE.Matrix4()).copy(model.matrixWorld).invert();
     });
@@ -130,7 +132,16 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
     const base = loadCrateRecord(record, baseIds, slots);
     const requests = copyRequests(baseIds, definitions, record);
     const copies = loadCrateCopies(record, requests, slots, base, bounds, dimensions);
-    const extra = syncCopyNodes(root, copyNodes, copies, (index) => baseModels[index].clone());
+    const extra = syncCopyNodes(root, copyNodes, copies, (index, id) => {
+      const base = baseModels[index];
+      const node = base.clone();
+      if (base.userData.hudTargets) {
+        node.userData.hudTargets = base.userData.hudTargets.map((target) => ({
+          ...target, id, product: target.product ?? target.id,
+        }));
+      }
+      return node;
+    });
     models = [...baseModels, ...extra];
     types = [...baseTypes, ...copies.map(({ index }) => baseTypes[index])];
     ids = [...baseIds, ...copies.map(({ id }) => id)];
@@ -147,6 +158,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
   refresh();
   return {
     get ids() { return ids; },
+    get hudSources() { return models.filter(({ userData }) => userData.hudTargets?.length); },
     kind, standId: stand.id, pick, destination, preview, highlight, commit, load, copyDestination,
     itemById: (id) => itemAt(ids.indexOf(id)),
     record: () => crateRecord(locations, ids, slots, baseIds.length),

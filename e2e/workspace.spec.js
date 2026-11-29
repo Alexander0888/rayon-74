@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { cells } from '../src/features/visit/carrot/layout.js';
 import { defaultVisitLayout } from '../src/features/visit/layoutStorage.js';
 import { saladIds, saladSlots } from '../src/features/visit/salads/layout.js';
 import { chooseHerb, confirm, filled, noOverflow, openEditor, selectTemplate, templateAction } from './helpers.js';
@@ -233,6 +234,56 @@ test('the salad HUD follows original crates in the tour and after loading a swap
   await expect.poll(() => Promise.all(pair.map(center))).toEqual([...positions].reverse());
   await activate(target('salad-romaine'));
   await expect(card.getByRole('heading', { name: 'Laitue romaine', exact: true })).toBeVisible();
+});
+
+test('the loss overview regroups the imported arrangement and saves thresholds across HUD modes', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/visit');
+  const webgl = await page.evaluate(() => Boolean(document.createElement('canvas').getContext('webgl2')));
+  test.skip(!webgl, 'WebGL 2 is required for the tour');
+
+  await confirm(page, 'Compris');
+  const overview = page.getByRole('button', { name: 'Pertes · 30 j', exact: true });
+  const detail = page.getByRole('button', { name: 'Mode HUD', exact: true });
+  const edit = page.getByRole('button', { name: 'Mode déplacement', exact: true });
+  const carrots = page.locator('[data-loss-targets^="carrot"]');
+  const loose = page.locator('[data-loss-product="carrot-loose"]');
+  const high = page.getByRole('group', { name: 'Seuil haut', exact: true });
+  await expect(overview).toBeEnabled({ timeout: 60_000 });
+  await overview.click();
+  await expect(carrots).toHaveCount(6);
+  await expect(loose).toHaveText(/— · Carottes en vrac/);
+  await expect(page.locator('[data-loss-product="salad-trio-living"]'))
+    .toHaveAttribute('data-loss-targets', 'salad-trio-back salad-trio-front');
+  await high.getByRole('button', { name: 'Augmenter le seuil haut' }).press('ArrowUp');
+  await expect(high.locator('output')).toHaveText('21 %');
+  await detail.click();
+  await expect(overview).toHaveAttribute('aria-pressed', 'false');
+  await expect(high).toBeHidden();
+  await overview.click();
+  await expect(detail).toHaveAttribute('aria-pressed', 'false');
+  await expect(high.locator('output')).toHaveText('21 %');
+  await noOverflow(page);
+
+  await edit.click();
+  await expect(overview).toHaveAttribute('aria-pressed', 'false');
+  const layout = defaultVisitLayout();
+  layout.crates = { 'carrot-loose-b': { slot: cells[4].id }, 'carrot-bunch': { slot: cells[6].id } };
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'layout.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(layout)),
+  });
+  await confirm(page, 'Importer la disposition');
+  await overview.click();
+  await expect(edit).toHaveAttribute('aria-pressed', 'false');
+  await expect(carrots).toHaveCount(7);
+  await expect(loose).toHaveCount(2);
+  await edit.click();
+  await page.getByRole('button', { name: 'Annuler la dernière modification', exact: true }).click();
+  await overview.click();
+  await expect(carrots).toHaveCount(6);
+  await overview.click();
+  await expect(carrots).toHaveCount(0);
 });
 
 test('AI badges animate and the cards respect reduced motion', async ({ page }, info) => {

@@ -61,7 +61,6 @@ export async function createSaladDisplay(m, renderer, signal) {
   ];
   return {
     root, editors: racks.map(({ editor }) => editor), fixtures: racks.map(({ fixture }) => fixture),
-    hudSources: saladModels,
     dispose() { racks.forEach(({ editor }) => editor.dispose()); },
   };
 }

@@ -36,6 +36,46 @@
   background: #28616f;
 }
 .noel-heading-actions .hud-toggle { white-space: nowrap; }
+.hud-mode-buttons, .hud-thresholds {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hud-thresholds { flex-wrap: wrap; }
+.hud-threshold {
+  display: grid;
+  grid-template-columns: 44px minmax(56px, auto) 44px;
+  align-items: center;
+  border: 1px solid #c5d4d8;
+  border-radius: 8px;
+  background: #f8fbfa;
+  color: #224956;
+  text-align: center;
+}
+.hud-threshold span, .hud-threshold output { display: block; }
+.hud-threshold span { font-size: .69rem; font-weight: 650; line-height: 1.2; }
+.hud-threshold output { font-size: .96rem; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.hud-threshold button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hud-threshold button:hover:not(:disabled) { background: #e3eff0; }
+.hud-threshold button:disabled { opacity: .4; cursor: default; }
+
+@media (max-width: 640px) {
+  .hud-mode-buttons { gap: 5px; }
+  .hud-thresholds { flex-basis: 100%; }
+}
+
 .hud-hotspot {
   position: absolute;
   display: grid;

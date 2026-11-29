@@ -6,6 +6,7 @@ import { cartWheelOffsetZ } from './surroundingsLayout.js';
 const deck = 0.864;
 const riser = deck + 0.215;
 const yellowBowl = [-0.645, -0.425, 'yellowDragon', 0.143, 0.134, 3, 'net'];
+const yellowLabelYaw = 0.15;
 const avocadoBasket = [1.345, 0.276, 0.282, 0.772, 1.02];
 const pineappleBasket = [1.351, -0.285, 0.278, 0.855, 8];
 const tyre = lathe(
@@ -294,7 +295,7 @@ function displayBowls(p, m) {
     [5, 0.642, 1.135, 0.172, 0.151, -0.08],
     [9, -0.924, 1.105, 0.07, 0.153, 0.25],
     [10, -0.128, 1.088, 0.116, 0.143, -0.08],
-    [6, -0.64, 1.335, -0.273, 0.152, 0.15],
+    [6, -0.64, 1.335, -0.273, 0.152, yellowLabelYaw],
     [7, 0.376, 1.383, -0.282, 0.14, 0.14],
     [8, 0.088, 1.182, -0.045, 0.148, -0.14],
     [13, 0.583, 1.232, -0.084, 0.143, -0.35],
@@ -424,11 +425,11 @@ export function createCart(materials, { includeFloorBaskets = true } = {}) {
   const cart = new THREE.Group();
   cart.name = 'Charrette de fruits exotiques';
   cart.userData.hudTargets = [
-    { id: 'avocado', top: [avocadoBasket[0], avocadoBasket[3] + 0.20, avocadoBasket[1]],
+    { id: 'avocado', labelYaw: 0.65, top: [avocadoBasket[0], avocadoBasket[3] + 0.20, avocadoBasket[1]],
       hit: [avocadoBasket[0], 0.62, avocadoBasket[1]], radii: [0.26, 0.37, 0.26] },
-    { id: 'pineapple', top: [pineappleBasket[0], pineappleBasket[3] + 0.26, pineappleBasket[1]],
+    { id: 'pineapple', labelYaw: 1.04, top: [pineappleBasket[0], pineappleBasket[3] + 0.26, pineappleBasket[1]],
       hit: [pineappleBasket[0], 0.69, pineappleBasket[1]], radii: [0.255, 0.42, 0.25] },
-    { id: 'yellowDragon', top: [yellowBowl[0], riser + yellowBowl[4] + 0.18, yellowBowl[1]],
+    { id: 'yellowDragon', labelYaw: yellowLabelYaw, top: [yellowBowl[0], riser + yellowBowl[4] + 0.18, yellowBowl[1]],
       hit: [yellowBowl[0], riser + yellowBowl[4] + 0.079, yellowBowl[1]], radii: [0.142, 0.111, 0.125] },
   ];
   const pieces = [

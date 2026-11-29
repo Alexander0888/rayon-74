@@ -552,3 +552,17 @@ body:has(.noel-page[data-fullscreen='viewport']) :is(.site-header, .site-footer,
   .noel-stage-bottom { gap: 6px; }
   .noel-stage-bottom > :is(.noel-directions, .noel-camera-actions) { gap: 0; padding: 1px; }
 }
+
+.noel-page[data-fullscreen][data-hud-mode="losses"] {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+}
+.noel-page[data-fullscreen][data-hud-mode="losses"] .noel-heading {
+  position: relative;
+  inset: auto;
+  padding: var(--noel-ui-top) var(--noel-ui-right) 8px var(--noel-ui-left);
+  background: var(--noel-paper);
+}
+.noel-page[data-fullscreen][data-hud-mode="losses"] .noel-figure { min-height: 0; }
+.noel-page[data-fullscreen][data-hud-mode="losses"] .noel-views { top: 8px; }
+.noel-page[data-fullscreen][data-hud-mode="losses"] .noel-landmarks { top: 67px; }
