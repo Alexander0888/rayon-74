@@ -44,6 +44,10 @@ export const saladIds = [
   'salad-mini-cucumber', 'salad-cucumber', 'salad-endive', 'salad-spring-onion',
 ];
 
+export function saladCrateProduct(id) {
+  return id === 'salad-trio-back' || id === 'salad-trio-front' ? 'salad-trio-living' : id;
+}
+
 export const mushroomIds = [
   'mushroom-shiitake-back', 'mushroom-organic-brown', 'mushroom-organic-white',
   'mushroom-shiitake-middle', 'mushroom-paris-white-pack', 'mushroom-paris-brown-pack',

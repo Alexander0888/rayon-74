@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { defaultVisitLayout } from '../src/features/visit/layoutStorage.js';
+import { saladIds, saladSlots } from '../src/features/visit/salads/layout.js';
 import { chooseHerb, confirm, filled, noOverflow, openEditor, selectTemplate, templateAction } from './helpers.js';
 
 test('home, direct links, refresh, browser history and unknown addresses', async ({ page }, info) => {
@@ -162,6 +164,75 @@ test('the virtual visit opens the combined map and acknowledges its draft notice
   await page.keyboard.press('Escape');
   await expect(draft).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Visite du rayon');
+});
+
+test('the salad HUD follows original crates in the tour and after loading a swap', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/visit');
+  const webgl = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    return Boolean(gl?.getShaderPrecisionFormat(gl.VERTEX_SHADER, gl.HIGH_FLOAT));
+  });
+  test.skip(!webgl, 'WebGL 2 is required for the tour');
+
+  const toggle = page.getByRole('button', { name: 'Mode HUD', exact: true });
+  const salads = page.getByRole('button', { name: 'Se placer près des salades et des champignons' });
+  const target = (id) => page.locator(`button[data-hud-target="${id}"]`);
+  const card = page.locator('.hud-card');
+  const close = card.getByRole('button', { name: 'Fermer la fiche produit' });
+  const activate = (button) => info.project.use.hasTouch ? button.tap() : button.click();
+  const center = (id) => target(id).evaluate((node) => [Math.round(parseFloat(node.style.left)), Math.round(parseFloat(node.style.top))]);
+
+  async function visitSalads() {
+    await confirm(page, 'Compris');
+    await expect(toggle).toBeEnabled({ timeout: 60_000 });
+    await activate(salads);
+    await activate(toggle);
+  }
+
+  await visitSalads();
+  const targets = page.locator('button[data-hud-target^="salad-"]');
+  await expect(targets).toHaveCount(18);
+  const identities = await targets.evaluateAll((nodes) => nodes.map(({ dataset }) => [dataset.hudTarget, dataset.hudProduct]));
+  expect(identities.map(([id]) => id).sort()).toEqual([...saladIds].sort());
+  expect(new Set(identities.map(([, product]) => product)).size).toBe(17);
+  await expect(page.locator('button[data-hud-target^="mushroom-"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Vue libre', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(targets.filter({ visible: true })).toHaveCount(18);
+  await page.locator('.noel-stage').scrollIntoViewIfNeeded();
+  await expect.poll(() => targets.evaluateAll((nodes) => nodes.filter((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2)?.closest('button') === node;
+  }).length)).toBe(18);
+
+  const pair = ['salad-romaine', 'salad-lamb'];
+  const positions = await Promise.all(pair.map(center));
+  expect(positions[0]).not.toEqual(positions[1]);
+
+  for (const id of ['salad-trio-back', 'salad-trio-front']) {
+    await expect(target(id)).toHaveAttribute('data-hud-product', 'salad-trio-living');
+    await activate(target(id));
+    await expect(card.getByRole('heading', { name: 'Salade Trio Living', exact: true })).toBeVisible();
+    await activate(close);
+    await activate(salads);
+  }
+
+  const walk = page.getByRole('button', { name: 'À pied', exact: true });
+  await activate(walk);
+  await activate(salads);
+  await expect(walk).toHaveAttribute('aria-pressed', 'true');
+  await activate(target('salad-trio-front'));
+  await expect(card.getByRole('heading', { name: 'Salade Trio Living', exact: true })).toBeVisible();
+
+  const layout = defaultVisitLayout();
+  layout.crates = Object.fromEntries(pair.map((id, index) => [id, { slot: saladSlots[saladIds.indexOf(pair[1 - index])].id }]));
+  await page.evaluate((saved) => localStorage.setItem('rayon74.visit-layout', JSON.stringify(saved)), layout);
+  await page.reload();
+  await visitSalads();
+  await expect.poll(() => Promise.all(pair.map(center))).toEqual([...positions].reverse());
+  await activate(target('salad-romaine'));
+  await expect(card.getByRole('heading', { name: 'Laitue romaine', exact: true })).toBeVisible();
 });
 
 test('AI badges animate and the cards respect reduced motion', async ({ page }, info) => {

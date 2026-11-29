@@ -223,11 +223,13 @@
   background: #8297a7;
 }
 .hud-history tr[data-phase="future"] .hud-phase-dot { background: #26a6b5; }
+.hud-history tr[data-phase="pending"] .hud-phase-dot { background: #b18a49; }
 .hud-history tr > :first-child { border-radius: 4px 0 0 4px; }
 .hud-history tr > :last-child { border-radius: 0 4px 4px 0; }
 .hud-amount { white-space: nowrap; }
 .hud-amount + .hud-amount::before { content: ' · '; color: #628798; }
 .hud-amount small { font: inherit; font-size: 0.75em; color: #4b6676; }
+.hud-estimate, .hud-order-status { display: block; font-size: 11px; color: #4b6676; }
 .hud-missing { color: #557180; }
 
 .hud-summary {
@@ -252,6 +254,7 @@
 .hud-meter { height: 2px; margin-top: 4px; border-radius: 2px; background: #9ac7d5; }
 .hud-meter i { display: block; min-height: 100%; border-radius: inherit; background: #138ea8; }
 .hud-note { min-height: 13px; color: #3f6173; font-size: 10.5px; line-height: 1.15; }
+.hud-weight-rule { white-space: nowrap; }
 .hud-message {
   display: grid;
   align-content: center;

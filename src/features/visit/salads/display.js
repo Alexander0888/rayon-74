@@ -3,14 +3,16 @@ import { Model } from '../model.js';
 import { departmentBounds } from '../departmentLayout.js';
 import { loadDisplayTextures } from '../texture.js';
 import { makeRack } from '../carrot/fixtures.js';
-import { createRackCrateEditor } from '../carrot/rackCrateEditor.js';
+import { crateSize } from '../carrot/layout.js';
+import { createRackCrateEditor, rackCrateHitBox } from '../carrot/rackCrateEditor.js';
 import { marketMaterials } from './details.js';
 import { makeSaladCrates } from './produce.js';
 import { makeMushroomCrates } from './mushrooms.js';
 import { mushroomCrateSize, mushroomIds, mushroomSlots, mushroomStand, mushroomTypes,
-  saladIds, saladSlots, saladStand, saladTypes } from './layout.js';
+  saladCrateProduct, saladIds, saladSlots, saladStand, saladTypes } from './layout.js';
 
 const urls = import.meta.glob('./assets/*.webp', { eager: true, query: '?url', import: 'default' });
+const saladPickHeight = 0.258;
 
 function mistHeads(m, rack) {
   const model = new Model();
@@ -35,6 +37,13 @@ export async function createSaladDisplay(m, renderer, signal) {
   const salad = makeRack(m, wood, saladStand), mushroom = makeRack(m, wood, mushroomStand);
   mistHeads(m, salad.group);
 
+  const saladModels = makeSaladCrates(m, materials);
+  saladModels.forEach((node, index) => {
+    const id = saladIds[index];
+    const box = rackCrateHitBox(crateSize, saladTypes[index], saladPickHeight);
+    node.userData.hudTargets = [{ id, product: saladCrateProduct(id), top: [0, box.max.y + 0.025, 0], box }];
+  });
+
   function registerRack({ stand, rack, slots, types, ids, models, kind, dimensions, pickHeight, height }) {
     root.add(rack.group, ...models);
     const editor = createRackCrateEditor({
@@ -46,12 +55,13 @@ export async function createSaladDisplay(m, renderer, signal) {
 
   const racks = [
     registerRack({ stand: saladStand, rack: salad, slots: saladSlots, types: saladTypes, ids: saladIds,
-      models: makeSaladCrates(m, materials), kind: 'salad-crate', pickHeight: 0.258, height: 1.23 }),
+      models: saladModels, kind: 'salad-crate', pickHeight: saladPickHeight, height: 1.23 }),
     registerRack({ stand: mushroomStand, rack: mushroom, slots: mushroomSlots, types: mushroomTypes, ids: mushroomIds,
       models: makeMushroomCrates(m, materials), kind: 'mushroom-crate', dimensions: mushroomCrateSize, pickHeight: 0.205, height: 1.15 }),
   ];
   return {
     root, editors: racks.map(({ editor }) => editor), fixtures: racks.map(({ fixture }) => fixture),
+    hudSources: saladModels,
     dispose() { racks.forEach(({ editor }) => editor.dispose()); },
   };
 }

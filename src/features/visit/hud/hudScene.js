@@ -86,9 +86,14 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
     const horizontal = Math.hypot(fromCamera.x, fromCamera.z);
     if (horizontal < 0.25) fromCamera.set(0.19, 0.3, 1);
     else fromCamera.y = clamp(fromCamera.y, horizontal * 0.14, horizontal * 0.44);
+    const toPosition = aim.clone().add(fromCamera.setLength(distance));
+    // A low crate can sit near furniture that blocks the flatter close-up.
+    if (occludedFrom(toPosition, center)) {
+      toPosition.copy(camera.position).sub(center).setLength(distance).add(center);
+    }
     return {
       fromPosition: camera.position.clone(),
-      toPosition: aim.clone().add(fromCamera.setLength(distance)),
+      toPosition,
       fromTarget: orbit.target.clone(),
       toTarget: aim,
     };
@@ -128,13 +133,17 @@ export function createHudScene({ scene, camera, sources, layer, orbit, onChange,
     return Boolean(target);
   }
 
+  function occludedFrom(origin, world) {
+    if (!hides) return false;
+    const distance = direction.subVectors(world, origin).length();
+    sight.set(origin, direction.normalize());
+    return hides(sight, distance - 0.07);
+  }
+
   function visibleAt(world, padding = 0) {
     inView.copy(world).project(camera);
     if (inView.z < -1 || inView.z > 1 || Math.abs(inView.x) > 1 + padding || Math.abs(inView.y) > 1 + padding) return false;
-    if (!hides) return true;
-    const distance = direction.subVectors(world, camera.position).length();
-    sight.set(camera.position, direction.normalize());
-    return !hides(sight, distance - 0.07);
+    return !occludedFrom(camera.position, world);
   }
 
   function draw(time) {

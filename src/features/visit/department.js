@@ -119,7 +119,7 @@ export async function createDepartment(christmasMaterials, renderer, signal) {
       floor, corner, haze,
       film: orchard.film,
       editors: [carrots.crates, orchard.crates, ...salads.editors, ...groceries.editors, ...bakery.editors],
-      hudSources: [charrette, ...orchard.hudSources, ...carrots.hudSources],
+      hudSources: [charrette, ...orchard.hudSources, ...carrots.hudSources, ...salads.hudSources],
       fixtures: [
         { id: 'charrette', node: charrette, w: 2.22, d: 1.15, height: 1.48, hudHost: true },
         ...surroundings.fixtures, ...carrots.fixtures, ...orchard.fixtures, ...salads.fixtures, ...groceries.fixtures, ...bakery.fixtures,

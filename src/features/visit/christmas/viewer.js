@@ -339,13 +339,15 @@ export async function openChristmasViewer(canvas, {
       camera.position.copy(orbit.target).add(new THREE.Vector3(0.34, 0.58, -1).normalize().multiplyScalar(distance));
       orbit.update();
     } else if (department && location === 'salads' && !keepTarget) {
+      const narrow = canvas.clientWidth <= 640;
       const pose = fixtures.location('salad-stand');
       const initial = fixtures.entries.get('salad-stand').initial;
       const angle = pose.yaw - initial.yaw;
-      orbit.target.copy(new THREE.Vector3(0, 0.68, 1.18).applyAxisAngle(up, angle))
+      orbit.target.copy(new THREE.Vector3(0, narrow ? 1.5 : 0.68, narrow ? 0.85 : 1.18).applyAxisAngle(up, angle))
         .add(new THREE.Vector3(pose.x, 0, pose.z));
       const distance = Math.max(6.18, 7.25 / camera.aspect);
-      const direction = new THREE.Vector3(0.89, 1.05, 0.70).applyAxisAngle(up, angle);
+      const direction = (narrow ? new THREE.Vector3(0.98, 0.82, 0.20) : new THREE.Vector3(0.89, 1.05, 0.70))
+        .applyAxisAngle(up, angle);
       camera.position.copy(orbit.target).add(direction.setLength(distance));
       orbit.update();
     } else if (department && location === 'groceries' && !keepTarget) {

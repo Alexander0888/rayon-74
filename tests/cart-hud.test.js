@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shiftDay } from '../src/app/calendar.js';
-import { summarizeProduct } from '../src/features/visit/hud/productData.js';
+import { summarizeProduct, weightInKg } from '../src/features/visit/hud/productData.js';
 
 const today = '2026-11-25';
 const day = (offset) => shiftDay(today, offset);
@@ -105,4 +105,50 @@ test('the HUD omits a percentage when the comparable ordered quantity is zero', 
   assert.equal(data.comparedDays, 1);
   assert.equal(data.totalOrders[0].quantity, 20);
   assert.equal(data.percentage, null);
+});
+
+test('romaine loss uses only common days and estimates weight when those orders include kilograms', () => {
+  const snapshot = {
+    today, wasteUnit: 'PCE',
+    orders: [order(-2, 'ordered', 8), order(0, 'ordered', 5, 'KG')],
+    waste: [waste(-2, 2), waste(0, 2)],
+    orderDays: [day(-2), today], wasteDays: [day(-2)],
+  };
+  const pieces = summarizeProduct(snapshot, 7, 'salad-romaine');
+  assert.equal(pieces.percentage, 0.25);
+  assert.equal(pieces.percentageEstimated, false);
+  assert.equal(weightInKg(pieces.totalOrders, pieces.kgPerPiece), 9);
+
+  const kilograms = summarizeProduct({ ...snapshot, wasteDays: [today] }, 7, 'salad-romaine');
+  assert.equal(kilograms.percentage, 0.2);
+  assert.equal(kilograms.percentageEstimated, true);
+  assert.deepEqual(kilograms.wasteRows.at(-1).values, [{ unit: 'PCE', quantity: 2 }]);
+
+  snapshot.wasteDays.push(today);
+  const mixed = summarizeProduct(snapshot, 30, 'salad-romaine');
+  assert.equal(mixed.percentage, 2 / 9);
+  assert.equal(mixed.percentageEstimated, true);
+  assert.equal(summarizeProduct(snapshot, 30, 'salad-butter').percentage, null);
+  assert.equal(summarizeProduct({ ...snapshot, wasteDays: [] }, 7, 'salad-romaine').percentage, null);
+  assert.equal(summarizeProduct({ ...snapshot, orders: [order(0, 'ordered', 0, 'KG')] }, 7, 'salad-romaine').percentage, null);
+});
+
+test('salad delivery history keeps unconfirmed orders separate from confirmed quantities and zeros', () => {
+  const snapshot = {
+    today, wasteUnit: 'PCE', waste: [], wasteDays: [], orderDays: [day(-1), today],
+    orders: [
+      order(-1, 'ordered', 8), order(-1, 'confirmed', 8), order(-1, 'ordered', 5, 'KG'), order(-1, 'pending', 5, 'KG'),
+      order(0, 'ordered', 8), order(0, 'confirmed', 0), order(0, 'ordered', 5, 'KG'), order(0, 'pending', 5, 'KG'),
+      order(1, 'ordered', 5, 'KG'),
+    ],
+  };
+  const data = summarizeProduct(snapshot, 7, 'salad-romaine');
+  assert.deepEqual(data.orderRows.map(({ day, phase, values }) => [day, phase, values[0]]), [
+    [day(-1), 'past', { unit: 'PCE', quantity: 8 }],
+    [day(-1), 'pending', { unit: 'KG', quantity: 5 }],
+    [today, 'today', { unit: 'PCE', quantity: 0 }],
+    [today, 'pending', { unit: 'KG', quantity: 5 }],
+    [day(1), 'future', { unit: 'KG', quantity: 5 }],
+  ]);
+  assert.deepEqual(data.totalOrders, [{ unit: 'PCE', quantity: 16 }, { unit: 'KG', quantity: 10 }]);
 });

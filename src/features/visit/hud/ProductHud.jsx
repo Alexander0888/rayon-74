@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom';
 import { Box, CalendarDays, ChartNoAxesColumn, ScanLine, Trash2, X } from 'lucide-react';
 import { fr, productHud as copy } from '../../../content/fr.js';
 import { supabase } from '../../../services/supabase.js';
-import { summarizeProduct } from './productData.js';
+import { summarizeProduct, weightInKg } from './productData.js';
 import './productHud.css';
 
 const dateLabel = new Intl.DateTimeFormat('fr-CH', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat('fr-CH', { dateStyle: 'full', timeZone: 'UTC' });
 const countLabel = new Intl.NumberFormat('fr-CH', { maximumFractionDigits: 3 });
-const percentLabel = new Intl.NumberFormat('fr-CH', { style: 'percent', maximumFractionDigits: 1 });
+const percentLabel = new Intl.NumberFormat('fr', { style: 'percent', maximumFractionDigits: 1 });
 const dateOf = (day) => new Date(`${day}T00:00:00Z`);
 
 export function useProductHud(viewer, canvas, ready) {
@@ -63,14 +63,24 @@ export function ProductHudToggle({ hud, ready, onToggle = hud.toggle }) {
   );
 }
 
-function Amount({ values }) {
+function Amount({ values, kgPerPiece, showWeight }) {
   if (!values.length) return <span className="hud-missing">—</span>;
-  return values.map(({ quantity, unit }) => (
-    <span className="hud-amount" key={unit}>{countLabel.format(quantity)} <small>{copy.unit[unit]}</small></span>
-  ));
+  const weight = showWeight && kgPerPiece && values.some(({ unit }) => unit === 'PCE')
+    ? weightInKg(values, kgPerPiece) : null;
+  return (
+    <>
+      {values.map(({ quantity, unit }) => (
+        <span className="hud-amount" key={unit}>
+          {countLabel.format(quantity)} <small>{kgPerPiece && unit === 'PCE' ? copy.pieces(quantity) : copy.unit[unit]}</small>
+        </span>
+      ))}
+      {weight !== null && <small className="hud-estimate">{copy.weightEstimate(countLabel.format(weight))}</small>}
+    </>
+  );
 }
 
-function History({ kind, title, detail, icon: Icon, rows }) {
+function History({ kind, title, detail, icon: Icon, rows, today, kgPerPiece }) {
+  const isOrder = kind === 'orders';
   return (
     <section className="hud-history" data-source={kind} aria-label={title}>
       <header className="hud-history-title">
@@ -79,15 +89,16 @@ function History({ kind, title, detail, icon: Icon, rows }) {
       </header>
       <div className="hud-history-scroll" tabIndex={0} aria-label={title}>
         <table>
-          <thead><tr><th scope="col">{kind === 'orders' ? copy.delivery : copy.date}</th><th scope="col">{copy.amount}</th></tr></thead>
+          <thead><tr><th scope="col">{isOrder ? copy.delivery : copy.date}</th><th scope="col">{copy.amount}</th></tr></thead>
           <tbody>{rows.map(({ day, phase, values }) => (
-            <tr key={day} data-phase={phase}>
+            <tr key={`${day}-${phase}`} data-phase={phase}>
               <th scope="row">
-                {phase === 'today' ? <span>{copy.today}</span> : <span className="hud-phase-dot" aria-hidden="true" />}
+                {day === today ? <span>{copy.today} </span> : <span className="hud-phase-dot" aria-hidden="true" />}
                 <time dateTime={day} title={fullDate.format(dateOf(day))}>{dateLabel.format(dateOf(day))}</time>
-                {kind === 'orders' && phase !== 'today' && <span className="hud-sr-only"> · {copy[phase]}</span>}
+                {phase === 'pending' && <small className="hud-order-status">{copy.pending}</small>}
+                {isOrder && (phase === 'past' || phase === 'future') && <span className="hud-sr-only"> · {copy[phase]}</span>}
               </th>
-              <td><Amount values={values} /></td>
+              <td><Amount values={values} kgPerPiece={kgPerPiece} showWeight={isOrder} /></td>
             </tr>
           ))}</tbody>
         </table>
@@ -108,7 +119,7 @@ function ProductHudCard({ product, label, onClose, account }) {
   const current = canRead && response && response.accountId === accountId && response.demo === demo ? response : null;
   const snapshot = offline ?? current?.data;
   const failed = (demo && !supabase && !offline) || current?.error;
-  const data = snapshot && summarizeProduct(snapshot, period);
+  const data = snapshot && summarizeProduct(snapshot, period, product);
   const name = label ?? snapshot?.name ?? copy.product;
 
   useEffect(() => {
@@ -154,20 +165,26 @@ function ProductHudCard({ product, label, onClose, account }) {
             </div>
           </div>
           <div className="hud-columns">
-            <History kind="waste" title={copy.waste} detail={copy.wasteDetail} icon={Trash2} rows={data.wasteRows} />
-            <History kind="orders" title={copy.orders} detail={copy.ordersDetail} icon={Box} rows={data.orderRows} />
+            <History kind="waste" title={copy.waste} detail={copy.wasteDetail} icon={Trash2}
+              rows={data.wasteRows} today={data.today} kgPerPiece={data.kgPerPiece} />
+            <History kind="orders" title={copy.orders} detail={copy.ordersDetail} icon={Box}
+              rows={data.orderRows} today={data.today} kgPerPiece={data.kgPerPiece} />
           </div>
           <div className="hud-summary" aria-live="polite">
-            <div><span>{copy.discarded}</span><strong><Amount values={data.totalWaste} /></strong></div>
-            <div><span>{copy.ordered}</span><strong><Amount values={data.totalOrders} /></strong></div>
+            <div><span>{copy.discarded}</span><strong><Amount values={data.totalWaste} kgPerPiece={data.kgPerPiece} /></strong></div>
+            <div><span>{copy.ordered}</span><strong><Amount values={data.totalOrders} kgPerPiece={data.kgPerPiece} showWeight /></strong></div>
             <div className="hud-loss">
               <span>{copy.loss}</span>
-              <strong title={copy.lossFormula}>{data.percentage === null ? '—' : percentLabel.format(data.percentage)}</strong>
+              <strong title={copy.lossFormula}>
+                {data.percentage === null ? '—' : `${data.percentageEstimated ? '≈ ' : ''}${percentLabel.format(data.percentage)}`}
+              </strong>
               {data.percentage !== null && <div className="hud-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, data.percentage * 100)}%` }} /></div>}
             </div>
           </div>
           <p className="hud-note">{data.percentage === null ? copy.noRate : data.comparedDays < data.workingDays
-            ? copy.partial(data.comparedDays, data.workingDays) : copy.unitsNote}</p>
+            ? copy.partial(data.comparedDays, data.workingDays) : copy.unitsNote}
+            {data.kgPerPiece && <> <span className="hud-weight-rule">{copy.weightRule(countLabel.format(data.kgPerPiece * 1000))}</span></>}
+          </p>
           {offline && <p className="hud-note">{copy.snapshot(fullDate.format(dateOf(data.today)))}</p>}
         </>
       ) : (
