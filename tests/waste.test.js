@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildHistory, graphDates, groupKey, heatRows, isoWeek, periodRange, subgroupRows, summary, tableRows, todayInZurich, trend, validCustomRange } from '../src/features/waste/wasteData.js';
+import { buildHistory, graphDates, groupKey, heatRows, isoWeek, november2026, periodRange, subgroupRows, summary, tableRows, todayInZurich, trend, validCustomRange } from '../src/features/waste/wasteData.js';
 import { formatCurrency, periodLabel } from '../src/features/waste/wasteFormat.js';
 
 const history = buildHistory({
@@ -34,6 +34,15 @@ test('rolling periods use the loaded report end and calendar periods use Zurich 
   assert.equal(isoWeek(today), 47);
   assert.equal(isoWeek('2021-01-01'), 53);
   assert.equal(periodLabel('week', today), 'Cette semaine (Semaine 47)');
+});
+
+test('November 2026 stays a fixed calendar period after December', () => {
+  for (const today of ['2026-12-02', '2027-01-02']) {
+    assert.deepEqual(periodRange(november2026, history.latest, today), ['2026-11-01', '2026-11-30']);
+    assert.equal(periodLabel(november2026, today), 'Novembre 2026');
+  }
+  assert.equal(periodLabel('month', '2026-12-02'), 'Décembre 2026');
+  assert.equal(periodLabel('month', '2026-11-21'), 'Ce mois');
 });
 
 test('the last recorded day uses entry dates even when the final covered days are empty', () => {

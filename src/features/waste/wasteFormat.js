@@ -1,5 +1,5 @@
 import { waste } from '../../content/fr.js';
-import { isoWeek } from './wasteData.js';
+import { isoWeek, november2026, periodMonth } from './wasteData.js';
 
 const shortCurrency = new Intl.NumberFormat('fr-CH', { maximumFractionDigits: 0 });
 const monthDay = new Intl.DateTimeFormat('fr-CH', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -19,8 +19,10 @@ export const rangeLabel = ([first, last]) => first === last ? longDay(first)
 export function periodLabel(period, today, isDemo) {
   if (period === 'latest') return isDemo ? waste.lastSimulatedDay : waste.lastDay;
   if (period === 'week') return `${waste.periods.week} (${waste.weekNumber(isoWeek(today))})`;
-  if (period === 'month') {
-    const label = month.format(dayDate(today));
+  const selectedMonth = periodMonth(period, today);
+  if (selectedMonth) {
+    if (period === 'month' && selectedMonth === november2026) return waste.periods.month;
+    const label = month.format(dayDate(`${selectedMonth}-01`));
     return label[0].toUpperCase() + label.slice(1);
   }
   return waste.periods[period];

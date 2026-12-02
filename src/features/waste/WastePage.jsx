@@ -5,7 +5,7 @@ import { AppHeader } from '../../app/AppHeader.jsx';
 import { SectionBreadcrumb } from '../../app/SectionBreadcrumb.jsx';
 import { fr, pageTitle, waste } from '../../content/fr.js';
 import { supabase } from '../../services/supabase.js';
-import { allCategories, buildHistory, hasCoverage, periodRange, todayInZurich, trend } from './wasteData.js';
+import { allCategories, buildHistory, hasCoverage, november2026, periodRange, todayInZurich, trend } from './wasteData.js';
 import { importStamp, longDay, rangeLabel } from './wasteFormat.js';
 import { CategoryFilter, PeriodFilter, selectedRange, WasteSelect } from './WasteControls.jsx';
 import { WasteHeatmap } from './WasteHeatmap.jsx';
@@ -55,7 +55,7 @@ function WasteDashboard({ snapshot, isDemo }) {
         <WasteSummary history={history} today={today} isDemo={isDemo}
           options={['latest', 'yesterday', 'today', 'beforeYesterday', 'date']} />
         <WasteSummary history={history} today={today} options={['last7', 'week']} />
-        <WasteSummary history={history} today={today} options={['last30', 'month']} />
+        <WasteSummary history={history} today={today} options={['last30', 'month', november2026]} />
       </div>
       <section className="waste-panel waste-trend" aria-labelledby="waste-trend-title">
         <h2 id="waste-trend-title">{waste.trend}</h2>

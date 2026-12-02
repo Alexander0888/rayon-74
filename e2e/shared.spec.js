@@ -230,9 +230,9 @@ test('waste dashboard ranks subgroups, reveals articles and keeps report control
   let requests = 0;
   await page.route('**/rest/v1/rpc/get_demo_waste_report', (route) => route.fulfill({ json: {
     coverage: [['2026-10-01', '2026-11-21']],
-    days: ['2026-11-21'],
+    days: ['2026-10-31', '2026-11-21'],
     products: [[1, 'Poire de démonstration', 'Fruits', 'Poires', 'Poires KG', '4709']],
-    entries: [[0, 1, 2700, 5400]],
+    entries: [[0, 1, 1000, 2000], [1, 1, 2700, 5400]],
   } }));
   await page.route('**/rest/v1/rpc/get_waste_dashboard', (route) => {
     requests += 1;
@@ -246,7 +246,7 @@ test('waste dashboard ranks subgroups, reveals articles and keeps report control
     await scope.getByRole('listbox', { name, exact: true }).getByRole('option', { name: option, exact: true }).click();
   }
 
-  await page.clock.setFixedTime(new Date('2026-11-22T11:00:00Z'));
+  await page.clock.setFixedTime(new Date('2026-12-02T11:00:00Z'));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#/waste');
   await expect(page.getByText('Mode démo', { exact: true })).toBeVisible();
@@ -255,6 +255,20 @@ test('waste dashboard ranks subgroups, reveals articles and keeps report control
   await expect(page.locator('.waste-total').first()).toHaveText(/^27\sCHF$/);
   await expect(page.getByRole('columnheader', { name: '21 nov.', exact: true })).toBeVisible();
   await expect(page.getByRole('columnheader', { name: '22 nov.', exact: true })).toHaveCount(0);
+  const monthly = page.locator('.waste-summary').last();
+  await expect(monthly.locator('.waste-total')).toHaveText(/^37\sCHF$/);
+  await select(monthly, 'Période', 'Décembre 2026');
+  await expect(monthly).toContainText('1 déc. – 31 décembre 2026');
+  const novemberRange = '1 nov. – 30 novembre 2026';
+  await select(monthly, 'Période', 'Novembre 2026');
+  await expect(monthly).toContainText(novemberRange);
+  await expect(monthly.locator('.waste-total')).toHaveText(/^27\sCHF$/);
+  for (const selector of ['.waste-trend', '.waste-detail', '.waste-heat']) {
+    const panel = page.locator(selector);
+    await select(panel, 'Période', 'Novembre 2026');
+    await expect(panel).toContainText(novemberRange);
+  }
+  await expect(page.getByRole('columnheader', { name: '30 nov.', exact: true })).toBeVisible();
   await noOverflow(page);
   expect(requests).toBe(0);
   await page.setViewportSize({ width: 1440, height: 1000 });

@@ -29,10 +29,21 @@ export function isoWeek(day) {
   return 1 + (date(monday) - date(weekStart(`${year}-01-04`))) / 604800000;
 }
 
+export const november2026 = '2026-11';
+
+export function periodMonth(period, today) {
+  if (period === 'month') return today.slice(0, 7);
+  return period === november2026 ? period : null;
+}
+
 export function periodRange(period, latest, today, custom) {
-  const monthStart = `${today.slice(0, 7)}-01`;
-  const next = date(monthStart);
-  next.setUTCMonth(next.getUTCMonth() + 1);
+  const month = periodMonth(period, today);
+  if (month) {
+    const start = `${month}-01`;
+    const next = date(start);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    return [start, shiftDay(dayString(next), -1)];
+  }
   switch (period) {
     case 'latest': return latest ? [latest, latest] : null;
     case 'today': return [today, today];
@@ -48,10 +59,9 @@ export function periodRange(period, latest, today, custom) {
       const monday = weekStart(today);
       return [monday, shiftDay(monday, 6)];
     }
-    case 'month': return [monthStart, shiftDay(dayString(next), -1)];
     case 'previous': {
-      const yesterday = shiftDay(monthStart, -1);
-      return [`${yesterday.slice(0, 7)}-01`, yesterday];
+      const end = shiftDay(`${today.slice(0, 7)}-01`, -1);
+      return [`${end.slice(0, 7)}-01`, end];
     }
     case 'custom': return custom;
     default: return [shiftDay(latest, period === 'last7' ? -6 : -29), latest];

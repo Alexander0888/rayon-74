@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { ChoiceSelect } from '../../components/ChoiceSelect.jsx';
 import { waste } from '../../content/fr.js';
-import { categories, periodRange, shiftDay, validCustomRange } from './wasteData.js';
+import { categories, november2026, periodRange, shiftDay, validCustomRange } from './wasteData.js';
 import { periodLabel } from './wasteFormat.js';
 
-const periods = ['last7', 'week', 'last30', 'month', 'previous', 'custom'];
+const periods = ['last7', 'week', 'last30', 'month', november2026, 'previous', 'custom'];
 
 export function WasteSelect({ label, options, value, onSelect, caption = false, className = '' }) {
   return <div className={`waste-select ${className}`}>
