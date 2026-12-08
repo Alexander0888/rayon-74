@@ -1,17 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createHudScene } from '../hud/hudScene.js';
-import { cartOrigin, departmentBounds, mapCenter, mapSize, walkFromCart, walkFromNoel } from '../departmentLayout.js';
-import { walkFromCarrots } from '../carrot/layout.js';
-import { walkFromSalads } from '../salads/layout.js';
-import { walkFromGroceries } from '../groceries/layout.js';
-import { walkFromBakery } from '../bakery/layout.js';
-import { marketShiftZ, shiftMarket } from '../salads/marketPosition.js';
+import { departmentBounds } from '../departmentLayout.js';
+import { marketShiftZ } from '../salads/marketPosition.js';
 import { containsFootprint, coversFloor, halfExtents, localOffset, overlapsFootprint, worldOffset } from '../floorGeometry.js';
 import { createFixtureEditor } from '../fixtureEditor.js';
 import { maxCopies, openLayoutStorage, parseLayout } from '../layoutStorage.js';
 import { createLayoutHistory } from '../layoutHistory.js';
 import { nearbyPose } from '../sceneCopies.js';
+import { createCameraNavigation, overviewFov } from './cameraNavigation.js';
 import { originalItems, standBounds, types } from './layout.js';
 import { makeMaterials } from './materials.js';
 import { makeTree } from './tree.js';
@@ -21,25 +18,12 @@ import { createInventory } from './inventory.js';
 import { itemTop, noelBounds, onSurface, placementOnRay, placementSurfaces, rearrange, supportedHeight, withinAisle } from './arrangement.js';
 
 const clamp = THREE.MathUtils.clamp;
-const eye = 1.57;
-const flightFloor = .38;
-const overviewFov = 43;
-const mapDiagonal = Math.hypot(mapSize.width, mapSize.depth);
 const walkingKeys = {
   ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right',
   KeyW: 'forward', KeyZ: 'forward', KeyS: 'back',
   KeyA: 'strafeLeft', KeyQ: 'strafeLeft', KeyD: 'strafeRight',
 };
 const editingFields = 'dialog, input, textarea, select, [contenteditable]';
-const walkStarts = {
-  cart: walkFromCart, noel: shiftMarket(walkFromNoel), carrots: shiftMarket(walkFromCarrots),
-  salads: walkFromSalads, groceries: walkFromGroceries, bakery: walkFromBakery,
-};
-
-function overviewHeight(aspect) {
-  const span = Math.max(mapSize.depth, mapSize.width / aspect);
-  return span / (2 * Math.tan(THREE.MathUtils.degToRad(overviewFov / 2))) + 1.1;
-}
 
 export async function openChristmasViewer(canvas, {
   signal, showDepartment, initialLayout, onLayoutChange, onFailure, onView, onSelection, onCount, onShake,
@@ -71,18 +55,16 @@ export async function openChristmasViewer(canvas, {
   const bounds = showDepartment ? departmentBounds : noelBounds;
   const storage = openLayoutStorage(initialLayout);
   const history = createLayoutHistory();
-  let materials, tree, inventory, department, film, fixtures, hud;
+  let materials, tree, inventory, department, film, fixtures, hud, navigation;
   const rackEditors = new Map();
   let editing = false;
   let location = showDepartment ? 'cart' : 'noel';
   let items = storage.state.christmas ?? originalItems(), selected = null, moving = false, proposed = null, boards = [];
   let placementBlocked = false;
   let frame = 0, last = 0, ready = false, disposed = false, mode = 'free', adjusted = false;
-  let yaw = 0, pitch = -0.17, gesture = null, bumpTime = -Infinity;
+  let gesture = null, bumpTime = -Infinity;
   const raycaster = new THREE.Raycaster(), point = new THREE.Vector2();
   const intersection = new THREE.Vector3();
-  const flyForward = new THREE.Vector3(), flyRight = new THREE.Vector3();
-  const flyStep = new THREE.Vector3(), flyEnd = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
 
   function crateEditor(item) {
     return rackEditors.get(item?.kind);
@@ -177,11 +159,8 @@ export async function openChristmasViewer(canvas, {
     frame = 0;
     if (disposed) return;
     const dt = Math.min((time - last) / 1000, .225);
-    if (mode === 'free' && held.size) fly(dt);
-    if (mode === 'walk') {
-      walk(dt);
-      camera.rotation.set(pitch,yaw,0,'YXZ');
-    }
+    if (held.size) moveCamera(dt);
+    if (mode === 'walk') navigation.faceWalkingDirection();
     const shaking = tree.update(time);
     const settling = film?.update(time);
     const animatingHud = hud?.draw(time);
@@ -209,40 +188,17 @@ export async function openChristmasViewer(canvas, {
       coversFloor(itemFootprint(item), x, z, .12));
   }
 
-  function fly(seconds) {
+  function moveCamera(seconds) {
     const actions = new Set(held.values());
     const forward = Number(actions.has('forward')) - Number(actions.has('back'));
     const strafe = Number(actions.has('strafeRight')) - Number(actions.has('strafeLeft'));
-    if (!forward && !strafe) return;
-    camera.getWorldDirection(flyForward);
-    flyRight.crossVectors(flyForward, up).normalize();
-    flyStep.copy(flyForward).multiplyScalar(forward).addScaledVector(flyRight, strafe)
-      .setLength(4.2 * seconds);
-    flyEnd.copy(camera.position).add(flyStep);
-    // Let a distant overview fly back in without snapping the first time a key is pressed.
-    flyEnd.x = clamp(flyEnd.x, Math.min(camera.position.x, bounds.left - 4), Math.max(camera.position.x, bounds.right + 4));
-    flyEnd.z = clamp(flyEnd.z, Math.min(camera.position.z, bounds.back - 4), Math.max(camera.position.z, bounds.front + 4));
-    flyEnd.y = clamp(flyEnd.y, flightFloor, Math.max(camera.position.y, 36));
-    orbit.target.add(flyStep.subVectors(flyEnd, camera.position));
-    camera.position.copy(flyEnd);
-    orbit.update();
-    adjusted = true;
-  }
-
-  function walk(seconds) {
-    const actions = new Set(held.values());
-    const forward = Number(actions.has('forward')) - Number(actions.has('back'));
-    const strafe = Number(actions.has('strafeRight')) - Number(actions.has('strafeLeft'));
-    const turn = Number(actions.has('left')) - Number(actions.has('right'));
-    yaw += turn * seconds * 1.62;
-    if (!forward && !strafe) return;
-
-    const step = 1.24 * seconds / Math.hypot(forward, strafe);
-    const { x, z } = camera.position;
-    const nextX = x + (Math.cos(yaw) * strafe - Math.sin(yaw) * forward) * step;
-    const nextZ = z - (Math.cos(yaw) * forward + Math.sin(yaw) * strafe) * step;
-    if (fixedPath(nextX, z)) camera.position.x = nextX;
-    if (fixedPath(camera.position.x, nextZ)) camera.position.z = nextZ;
+    if (mode === 'walk') {
+      const turn = Number(actions.has('left')) - Number(actions.has('right'));
+      navigation.walk(forward, strafe, turn, seconds);
+    } else if (mode === 'free' && (forward || strafe)) {
+      navigation.fly(forward, strafe, seconds);
+      adjusted = true;
+    }
   }
 
   function start(action, input = action) {
@@ -251,8 +207,7 @@ export async function openChristmasViewer(canvas, {
     held.set(input, action);
     if (idle) {
       hud?.cancelFocus();
-      if (mode === 'walk') walk(0.055);
-      else fly(0.055);
+      moveCamera(0.055);
       last = performance.now();
     }
     requestDraw();
@@ -260,137 +215,18 @@ export async function openChristmasViewer(canvas, {
 
   function stop(input) { held.delete(input); }
 
-  function walkEntry(start) {
-    if (fixedPath(start.x, start.z, false)) return start;
-    for (const step of [0.35, 0.65, 1, 1.4, 1.85]) {
-      for (const [dx, dz] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
-        const x = start.x + dx, z = start.z + dz;
-        if (fixedPath(x, z, false)) return { ...start, x, z };
-      }
-    }
-    return start;
-  }
-
-  const landmarkFixtures = {
-    cart: 'charrette', carrots: 'carrot-stand', noel: 'noel-table-redFront',
-    salads: 'salad-stand', groceries: 'olive-stand', bakery: 'pastry',
-  };
-
-  function landmarkOffset(spot) {
-    const id = landmarkFixtures[spot];
-    const pose = fixtures.location(id);
-    if (!pose) return { x: 0, z: 0 };
-    const initial = fixtures.entries.get(id).initial;
-    return { x: pose.x - initial.x, z: pose.z - initial.z };
-  }
-
-  function walkStart(spot) {
-    if (spot === 'fences') return { x: -6.76, z: 1.40, yaw: Math.PI / 2, pitch: -0.16 };
-    const start = walkStarts[spot];
-    const offset = landmarkOffset(spot);
-    return { ...start, x: start.x + offset.x, z: start.z + offset.z };
-  }
-
-  function cameraPose(view, keepTarget = false) {
-    mode=view;
+  function cameraPose(view, focus) {
+    mode = view;
     held.clear();
-    gesture=null;
-    orbit.enabled=view!=='walk';
+    gesture = null;
+    orbit.enabled = view !== 'walk';
     hud?.cancelFocus();
-    camera.fov=view==='walk' ? 62 : overviewFov;
-    camera.updateProjectionMatrix();
-    const height = department && view === 'top' ? overviewHeight(camera.aspect) : 0;
-    if (department) {
-      scene.fog.near = height ? height + 1 : 4.8;
-      scene.fog.far = height ? height + 32 : 32;
-    }
-    if (view==='walk') {
-      const start = walkEntry(walkStart(location));
-      camera.position.set(start.x, eye, start.z);
-      yaw = start.yaw;
-      pitch = start.pitch;
-      camera.rotation.set(pitch,yaw,0,'YXZ');
-    } else if (view === 'top' && department) {
-      orbit.target.set(mapCenter.x, 0.35, mapCenter.z);
-      camera.position.set(mapCenter.x, height, mapCenter.z + 0.16);
-      orbit.update();
-    } else if (view==='top') {
-      const centerX=(standBounds.left+standBounds.right)/2;
-      orbit.target.set(centerX,.39,marketShiftZ);
-      camera.position.set(centerX, Math.max(4.9,8.59/camera.aspect),marketShiftZ + .04);
-      orbit.update();
-    } else if (department && location === 'fences' && !keepTarget) {
-      orbit.target.set(-8.15, 0.65, 2.3);
-      camera.position.set(-2.9, 7.95, 11.9);
-      orbit.update();
-    } else if (department && location === 'cart' && !keepTarget) {
-      const offset = landmarkOffset('cart');
-      const targetHeight = canvas.clientWidth <= 640 ? 0.97 : 0.62;
-      orbit.target.set(0.22 + offset.x, targetHeight, cartOrigin.z - 1.23 + offset.z);
-      const distance = Math.max(7.4, 7.15 / camera.aspect);
-      const elevation = camera.aspect < 1.48 ? 0.33 : 0.45;
-      camera.position.copy(orbit.target).add(new THREE.Vector3(0.42, elevation, 0.93).normalize().multiplyScalar(distance));
-      orbit.update();
-    } else if (department && location === 'carrots' && !keepTarget) {
-      const narrow = canvas.clientWidth <= 640;
-      const pose = fixtures.location('carrot-stand');
-      orbit.target.set(pose.x, narrow ? 0.96 : 0.61, pose.z);
-      const distance = Math.max(narrow ? 4.4 : 3.42, 3.67 / camera.aspect);
-      camera.position.copy(orbit.target).add(new THREE.Vector3(0.34, 0.58, -1).normalize().multiplyScalar(distance));
-      orbit.update();
-    } else if (department && location === 'salads' && !keepTarget) {
-      const narrow = canvas.clientWidth <= 640;
-      const pose = fixtures.location('salad-stand');
-      const initial = fixtures.entries.get('salad-stand').initial;
-      const angle = pose.yaw - initial.yaw;
-      orbit.target.copy(new THREE.Vector3(0, narrow ? 1.5 : 0.68, narrow ? 0.85 : 1.18).applyAxisAngle(up, angle))
-        .add(new THREE.Vector3(pose.x, 0, pose.z));
-      const distance = Math.max(6.18, 7.25 / camera.aspect);
-      const direction = (narrow ? new THREE.Vector3(0.98, 0.82, 0.20) : new THREE.Vector3(0.89, 1.05, 0.70))
-        .applyAxisAngle(up, angle);
-      camera.position.copy(orbit.target).add(direction.setLength(distance));
-      orbit.update();
-    } else if (department && location === 'groceries' && !keepTarget) {
-      const pose = fixtures.location('olive-stand');
-      const initial = fixtures.entries.get('olive-stand').initial;
-      const angle = pose.yaw - initial.yaw;
-      orbit.target.set(0, 0.83, 0.92).applyAxisAngle(up, angle).add(new THREE.Vector3(pose.x, 0, pose.z));
-      const distance = Math.max(5.34, 6.24 / camera.aspect);
-      const direction = new THREE.Vector3(-1, 0.77, 0.45).applyAxisAngle(up, angle);
-      camera.position.copy(orbit.target).add(direction.setLength(distance));
-      orbit.update();
-    } else if (department && location === 'bakery' && !keepTarget) {
-      const pose = fixtures.location('pastry');
-      const angle = pose.yaw - fixtures.entries.get('pastry').initial.yaw;
-      const narrow = canvas.clientWidth <= 640;
-      orbit.target.set(0.77, narrow ? 1.53 : 1.05, 2.1).applyAxisAngle(up, angle).add(new THREE.Vector3(pose.x, 0, pose.z));
-      const distance = Math.max(8.3, (narrow ? 10.75 : 9.36) / camera.aspect);
-      const direction = new THREE.Vector3(-1, 0.37, 0.66).applyAxisAngle(up, angle);
-      camera.position.copy(orbit.target).add(direction.setLength(distance));
-      orbit.update();
-    } else {
-      const aspect = camera.aspect;
-      if (!keepTarget) {
-        const offset = landmarkOffset('noel');
-        orbit.target.set(.13 + offset.x, 1.00, .055 + marketShiftZ + offset.z);
-      }
-      const angle = aspect<1.1 ? -.28 : -.18;
-      const distance = Math.max(4.95,8.65/aspect) + .15;
-      camera.position.copy(orbit.target).add(new THREE.Vector3(angle,.278,1).normalize().multiplyScalar(distance));
-      orbit.update();
-    }
+    navigation.setPose(view, location, canvas.clientWidth, focus);
     onView(view);
     requestDraw();
   }
   function view(preset) {
-    if (department && mode === 'walk') {
-      const { x, z } = camera.position;
-      const nearby = [...Object.keys(walkStarts), 'fences'].map((spot) => {
-        const start = walkStart(spot);
-        return [spot, Math.hypot(start.x - x, start.z - z)];
-      });
-      location = nearby.reduce((first, second) => first[1] < second[1] ? first : second)[0];
-    }
+    if (department && mode === 'walk') location = navigation.closestLandmark();
     adjusted = false;
     cancelGesture();
     cameraPose(preset);
@@ -403,24 +239,17 @@ export async function openChristmasViewer(canvas, {
     cameraPose(mode === 'top' ? 'free' : mode);
   }
   function resize() {
-    const w=Math.max(1,canvas.clientWidth), h=Math.max(1,canvas.clientHeight);
-    renderer.setSize(w,h,false);
-    hud?.resize(w, h);
-    camera.aspect=w/h;
-    if (department) {
-      orbit.maxDistance = Math.max(mapDiagonal + 4, overviewHeight(camera.aspect) + 5);
-      camera.far = orbit.maxDistance + mapDiagonal + 10;
-    }
-    camera.updateProjectionMatrix();
-    if (!adjusted && mode!=='walk') cameraPose(mode);
+    const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
+    renderer.setSize(width, height, false);
+    hud?.resize(width, height);
+    navigation.resize(width, height);
+    if (!adjusted && mode !== 'walk') cameraPose(mode);
     requestDraw();
   }
   function zoom(multiplier) {
-    if (mode==='walk') return;
-    adjusted=true;
-    const offset = camera.position.clone().sub(orbit.target);
-    camera.position.copy(orbit.target).add(offset.setLength(clamp(offset.length()*multiplier,orbit.minDistance,orbit.maxDistance)));
-    orbit.update();
+    if (mode === 'walk') return;
+    adjusted = true;
+    navigation.zoom(multiplier);
     requestDraw();
   }
 
@@ -661,7 +490,7 @@ export async function openChristmasViewer(canvas, {
     if (!editing || !Object.hasOwn(types, type)) return;
     if (department && (location !== 'noel' || mode === 'top')) goTo('noel');
     const viewpoint = mode === 'walk' ? camera.position : orbit.target;
-    const offset = landmarkOffset('noel');
+    const offset = navigation.landmarkOffset('noel');
     const baseX = clamp(viewpoint.x, standBounds.left + .28 + offset.x, standBounds.right - .28 + offset.x);
     const centerZ = marketShiftZ + offset.z;
     const rear = camera.position.z < centerZ;
@@ -716,17 +545,10 @@ export async function openChristmasViewer(canvas, {
   function inspect() {
     if (!selected || selected.kind) return;
     cancelGesture();
-    const target=new THREE.Vector3(selected.x,selected.y+types[selected.type].size[1]*.51,selected.z);
-    const direction=camera.position.clone().sub(target);
-    direction.y=Math.max(direction.y,.36*direction.length());
-    const size=types[selected.type].size;
-    cameraPose('free',true);
-    adjusted=true;
-    orbit.target.copy(target);
-    const distance=Math.max(.48,Math.max(...size)*2.65 / Math.min(camera.aspect,1));
-    camera.position.copy(target).add(direction.setLength(distance));
-    orbit.update();
-    requestDraw();
+    const size = types[selected.type].size;
+    const target = new THREE.Vector3(selected.x, selected.y + size[1] * 0.51, selected.z);
+    cameraPose('free', { target, size: Math.max(...size) });
+    adjusted = true;
   }
   function shake() {
     tree.shake(performance.now());
@@ -855,8 +677,7 @@ export async function openChristmasViewer(canvas, {
       if (!current.hit.kind) boards = placementSurfaces(items, selected.id, placeableBoards());
       hover(e);
     } else if (mode === 'walk' && current.moved) {
-      yaw -= dx * .0051;
-      pitch = clamp(pitch - dy * .0051, -1.49, 1.42);
+      navigation.look(dx, dy);
       requestDraw();
     }
   }
@@ -998,6 +819,9 @@ export async function openChristmasViewer(canvas, {
     const specs = [...noel, ...(department?.fixtures ?? [])];
     cleanup.push(buildWorld(scene, renderer, materials, department, specs));
     fixtures = createFixtureEditor(scene, specs, bounds, storage.state.fixtures, storage.state.copies);
+    navigation = createCameraNavigation({
+      camera, orbit, bounds, fixtures, showDepartment, fog: scene.fog, canWalk: fixedPath,
+    });
     loadCrates(storage.state.crates, storage.state.copies);
     if (department && hudLayer) {
       hud = createHudScene({
@@ -1013,11 +837,7 @@ export async function openChristmasViewer(canvas, {
           onHudChange?.(selection);
         },
         hides: (ray, distance) => fixtureBlocks(ray, distance, undefined, true) || cratesBlock(ray, distance),
-        aimOnFoot(point) {
-          const dx = camera.position.x - point.x, dz = camera.position.z - point.z;
-          yaw = Math.atan2(dx, dz);
-          pitch = clamp(Math.atan2(point.y - camera.position.y, Math.hypot(dx, dz)), -1.49, 1.42);
-        },
+        aimOnFoot: navigation.aimOnFoot,
       });
       cleanup.push(hud.dispose);
     }
@@ -1025,11 +845,7 @@ export async function openChristmasViewer(canvas, {
     inventory.show(items);
     onCount(items.length);
     orbit.addEventListener('change', () => {
-      if (mode === 'free' && camera.position.y < flightFloor) {
-        orbit.target.y += flightFloor - camera.position.y;
-        camera.position.y = flightFloor;
-        camera.updateMatrixWorld();
-      }
+      if (mode === 'free') navigation.keepAboveFloor();
       requestDraw();
     });
     orbit.addEventListener('start',()=>{
