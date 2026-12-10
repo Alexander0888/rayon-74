@@ -45,6 +45,7 @@ export function periodRange(period, latest, today, custom) {
     return [start, shiftDay(dayString(next), -1)];
   }
   switch (period) {
+    case 'lateDecember2025': return ['2025-12-19', '2025-12-31'];
     case 'latest': return latest ? [latest, latest] : null;
     case 'today': return [today, today];
     case 'yesterday': {

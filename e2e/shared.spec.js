@@ -117,9 +117,9 @@ test('holiday planning links dates and categories, searches all units and compar
   await table.getByRole('button', { name: 'Clémentines et mandarines' }).click();
   await expect(table.getByRole('rowheader', { name: /Clémentine de Corse/ })).toBeVisible();
   await table.getByRole('button', { name: 'Trier par quantité le 2 décembre 2025' }).click();
-  await expect(table.getByRole('columnheader', { name: 'Trier par quantité le 2 décembre 2025' })).toHaveAttribute('aria-sort', 'descending');
+  await expect(table.getByRole('columnheader', { name: '2 décembre 2025', exact: true })).toHaveAttribute('aria-sort', 'descending');
   await period.click();
-  await expect(chart.getByRole('option')).toHaveText(['Décembre 2025', 'Décembre 2026', 'Période personnalisée']);
+  await expect(chart.getByRole('option')).toHaveText(['Décembre 2025', 'Décembre 2026', '19–31 décembre 2025', 'Période personnalisée']);
   await chart.getByRole('option', { name: 'Décembre 2026' }).click();
   await expect(detail.getByText(/Dates de livraison.*31 décembre 2026/)).toBeVisible();
   await detail.getByRole('combobox', { name: 'Affichage' }).click();
@@ -148,6 +148,60 @@ test('holiday planning links dates and categories, searches all units and compar
   await expect(detail.getByText(/Dates de livraison.*12 décembre 2026/)).toBeVisible();
   await expect(table.getByRole('columnheader')).toHaveCount(8);
   await expect(chart.getByText(/Commandes à venir incluses/)).toBeVisible();
+});
+
+test('holiday date columns can be highlighted independently of sorting across the 19–31 December preset', async ({ page }) => {
+  const quantities = { '2025-12-18': 10, '2025-12-19': 14, '2025-12-31': 8, '2026-12-18': 21, '2026-12-19': 17 };
+  await page.route('**/rest/v1/rpc/get_holiday_orders', (route) => {
+    const { p_from, p_to } = route.request().postDataJSON();
+    const days = Object.keys(quantities).filter((day) => p_from <= day && day <= p_to);
+    return route.fulfill({ json: { days, products: [{ reference: 'O', product_name: 'Orange', unit: 7,
+      per_box: 5, package_quantity_unit_id: 5, quantities: Object.fromEntries(days.map((d) => [d, quantities[d]])) }] } });
+  });
+  await page.goto('/#/holiday-orders');
+  const chart = page.getByRole('region', { name: 'Volumes par date de livraison', exact: true });
+  const plot = chart.getByRole('group', { name: /Volumes par date de livraison/ });
+  const table = page.getByRole('table', { name: /Livraisons par produit/ });
+  const day = (date) => table.getByRole('columnheader', { name: date, exact: true });
+  const highlight = (date) => day(date).getByRole('button', { name: /Surligner/ });
+  const first = '19 décembre 2025';
+  const missing = '20 décembre 2025';
+  const last = '31 décembre 2025';
+  await highlight(last).press('Enter');
+  await chart.getByRole('combobox', { name: 'Période', exact: true }).click();
+  await chart.getByRole('option', { name: '19–31 décembre 2025' }).click();
+  await expect(table.getByRole('columnheader')).toHaveCount(15);
+  await expect(table.locator('thead time').first()).toHaveAttribute('datetime', '2025-12-19');
+  await expect(table.locator('thead time').last()).toHaveAttribute('datetime', '2025-12-31');
+  await expect(highlight(last)).toHaveAttribute('aria-pressed', 'true');
+  await plot.press('Home');
+  await expect(plot.getByRole('status')).toContainText(first);
+  await plot.press('End');
+  await expect(plot.getByRole('status')).toContainText(last);
+
+  const firstQuantity = table.locator('tbody tr').first().locator('td:nth-child(3)');
+  const originalColor = await firstQuantity.evaluate((cell) => getComputedStyle(cell).backgroundColor);
+  await highlight(first).click();
+  await expect(firstQuantity).not.toHaveCSS('background-color', originalColor);
+  await expect(highlight(last)).toHaveAttribute('aria-pressed', 'false');
+  await expect(day('Produit')).toHaveAttribute('aria-sort', 'ascending');
+  const rowCount = await table.locator('tbody tr').count();
+  await expect(table.locator('tbody tr > td:nth-child(3)[data-highlighted]')).toHaveCount(rowCount);
+  await day(first).getByRole('button', { name: /Trier/ }).click();
+  await expect(day(first)).toHaveAttribute('aria-sort', 'descending');
+  await expect(highlight(first)).toHaveAttribute('aria-pressed', 'true');
+  await highlight(missing).press('Space');
+  await expect(firstQuantity).toHaveCSS('background-color', originalColor);
+  await expect(table.locator('tbody tr > td.holiday-missing[data-highlighted]')).toHaveCount(rowCount);
+  await expect(day(first)).toHaveAttribute('aria-sort', 'descending');
+  await highlight(missing).click();
+  await expect(table.locator('[data-highlighted]')).toHaveCount(0);
+
+  await chart.getByLabel('Comparer les deux décembres').check();
+  await plot.press('Home');
+  await expect(plot.getByRole('status')).toContainText('19 déc.');
+  await expect(plot.getByRole('status')).toContainText('14 colis');
+  await expect(plot.getByRole('status')).toContainText('17 colis');
 });
 
 test('orders show the Zurich delivery date, categories, statuses and responsive controls', async ({ page }) => {

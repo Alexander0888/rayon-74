@@ -21,9 +21,10 @@ const report = readHolidayReport({
   ],
 });
 
-test('the two December presets cover whole months and ranges containing today include known orders', () => {
+test('December presets cover both full months and the holiday dates, and current ranges include known orders', () => {
   assert.deepEqual(decemberPeriods, ['2025-12', '2026-12']);
   for (const month of decemberPeriods) assert.equal(calendarDays(periodRange(month)).length, 31);
+  assert.deepEqual(periodRange('lateDecember2025'), ['2025-12-19', '2025-12-31']);
   const today = '2026-12-09';
   const lastPlanned = '2026-12-12';
   assert.deepEqual(includeUpcoming(['2026-12-03', today], today, lastPlanned), ['2026-12-03', lastPlanned]);

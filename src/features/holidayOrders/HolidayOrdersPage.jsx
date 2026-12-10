@@ -21,7 +21,7 @@ const defaultCategories = () => new Set([orders.groups.fruits, orders.groups.veg
 const layouts = Object.entries(copy.layouts).map(([id, name]) => ({ id, name }));
 const tableUnits = [{ id: 0, name: copy.allUnits }, ...quantityUnits.map((id) => ({ id, name: copy.units[id] }))];
 const chartMeasures = [{ id: 'count', name: copy.countedUnits }, { id: 'weight', name: copy.units[5] }];
-const presets = [...decemberPeriods, 'custom'];
+const presets = [...decemberPeriods, 'lateDecember2025', 'custom'];
 const dateLimits = { first: '0001-01-01', latest: '9999-12-31' };
 const contains = (outer, inner) => outer && inner && outer[0] <= inner[0] && outer[1] >= inner[1];
 
@@ -77,29 +77,33 @@ function HolidayDashboard({ isDemo }) {
   const [tableUnit, setTableUnit] = useState(0);
   const [layout, setLayout] = useState('category');
   const [search, setSearch] = useState('');
+  const [highlightedDay, setHighlightedDay] = useState(null);
   const [compare, setCompare] = useState(false);
   const [snapshots, setSnapshots] = useState([]);
-  const comparison = compare && decemberPeriods.includes(period);
+  const comparison = compare && period !== 'custom';
   const lastPlanned = snapshots.at(-1)?.lastPlanned;
   const requested = useMemo(() => period === 'custom' && !validCustomRange(custom, dateLimits)
     ? null : periodRange(period, today, today, custom), [period, today, custom]);
   const range = useMemo(() => comparison ? requested : includeUpcoming(requested, today, lastPlanned),
     [comparison, requested, today, lastPlanned]);
-  const otherMonth = decemberPeriods.find((month) => month !== period);
-  const otherRange = useMemo(() => comparison ? periodRange(otherMonth) : null, [comparison, otherMonth]);
+  const selectedMonth = requested?.[0].slice(0, 7);
+  const otherMonth = decemberPeriods.find((month) => month !== selectedMonth);
+  const otherRange = useMemo(() => comparison ? requested.map((day) => otherMonth + day.slice(7)) : null,
+    [comparison, requested, otherMonth]);
   const main = useReport(range, isDemo, snapshots, setSnapshots);
   const other = useReport(otherRange, isDemo, snapshots, setSnapshots);
   const products = useMemo(() => selectedProducts(main.report, selected), [main.report, selected]);
   const series = useMemo(() => {
     if (!range) return [];
-    const primary = { id: period, covered: main.report?.covered, label: periodLabel(period, today),
-      color: period === '2025-12' ? '#52699b' : '#23705a', values: dailyQuantities(products, range, chartMeasure) };
+    const id = comparison ? selectedMonth : period;
+    const primary = { id, covered: main.report?.covered, label: periodLabel(id, today),
+      color: selectedMonth === '2025-12' ? '#52699b' : '#23705a', values: dailyQuantities(products, range, chartMeasure) };
     if (!comparison) return [primary];
     const secondary = { id: otherMonth, covered: other.report?.covered, label: periodLabel(otherMonth, today),
       color: otherMonth === '2025-12' ? '#52699b' : '#23705a',
       values: dailyQuantities(selectedProducts(other.report, selected), otherRange, chartMeasure) };
     return [primary, secondary].sort((a, b) => a.id.localeCompare(b.id));
-  }, [range, period, chartMeasure, today, main.report, products, comparison, otherMonth, other.report, selected, otherRange]);
+  }, [range, period, chartMeasure, today, main.report, products, comparison, selectedMonth, otherMonth, other.report, selected, otherRange]);
   const categories = [...categoryKeys];
   if (selected.has(orders.groups.unclassified) || [main.report, other.report].some((r) => r?.products.some((p) => p.category === 'unclassified'))) {
     categories.push('unclassified');
@@ -116,6 +120,7 @@ function HolidayDashboard({ isDemo }) {
     setTableUnit(0);
     setCompare(false);
     setSearch('');
+    setHighlightedDay(null);
     setLayout('category');
   }
 
@@ -137,7 +142,9 @@ function HolidayDashboard({ isDemo }) {
       {period !== 'custom' && <label className="holiday-compare">
         <input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} />{copy.compare}
       </label>}
-      {range && <p className="waste-note">{comparison ? decemberPeriods.map((p) => periodLabel(p, today)).join(' · ') : rangeLabel(range)}
+      {range && <p className="waste-note">{comparison
+        ? decemberPeriods.map((month) => rangeLabel(month === selectedMonth ? range : otherRange)).join(' · ')
+        : rangeLabel(range)}
         {extended && ` · ${copy.extended(longDay(range[1]))}`}</p>}
       {range && (selected.size === 0 ? <p className="waste-empty" role="status">{waste.noCategories}</p> :
         <ReportContent source={graphSource} isDemo={isDemo} covered={mainCovered || (comparison && hasCoverage(other.report, otherRange))}>
@@ -161,7 +168,8 @@ function HolidayDashboard({ isDemo }) {
       {range && (selected.size === 0 ? <p className="waste-empty" role="status">{waste.noCategories}</p> :
         <ReportContent source={main} isDemo={isDemo} covered={mainCovered}>
           <HolidayMatrix key={`${layout}-${tableUnit}`} report={main.report} products={products} range={range}
-            unit={tableUnit} layout={layout} search={search} today={today} />
+            unit={tableUnit} layout={layout} search={search} today={today} highlightedDay={highlightedDay}
+            onHighlight={(day) => setHighlightedDay((current) => current === day ? null : day)} />
         </ReportContent>)}
     </section>
   </>;

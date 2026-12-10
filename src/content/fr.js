@@ -33,6 +33,7 @@ export const waste = {
     yesterday: 'Hier', today: 'Aujourd’hui', beforeYesterday: 'Avant-hier', date: 'Choisir une date',
     last7: '7 derniers jours', week: 'Cette semaine',
     last30: '30 derniers jours', month: 'Ce mois', previous: 'Mois précédent', custom: 'Période personnalisée',
+    lateDecember2025: '19–31 décembre 2025',
   },
   weekNumber: (number) => `Semaine ${number}`,
   period: 'Période',
@@ -164,7 +165,8 @@ export const holidayOrders = {
   noProducts: 'Aucun produit dans cette sélection.',
   missingNote: 'Un tiret indique une date sans données.',
   pendingNote: 'Les quantités soulignées incluent une commande en attente de confirmation.',
-  sortHint: 'Sélectionnez un jour pour trier les quantités.',
+  sortHint: 'Sélectionnez une date pour surligner sa colonne. Utilisez les flèches pour trier les quantités.',
+  highlightDay: (day) => `Surligner la colonne du ${day}`,
   daySort: (day) => `Trier par quantité le ${day}`,
 };
 

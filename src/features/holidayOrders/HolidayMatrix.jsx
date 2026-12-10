@@ -7,18 +7,28 @@ import { formatNumber, matrixDates, matrixRows } from './holidayData.js';
 
 const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
 
-function SortHeading({ field, sort, onSort, label, future, children }) {
+function SortHeading({ field, sort, onSort, highlighted, onHighlight, future, children }) {
   const active = sort.field === field;
   const Icon = active ? (sort.direction === 1 ? ArrowUp : ArrowDown) : ArrowDownUp;
-  return <th scope="col" className={future ? 'holiday-future-cell' : undefined}
+  const isDate = field !== 'name';
+  const label = isDate ? longDay(field) : orders.product;
+  const sortLabel = isDate ? copy.daySort(label) : label;
+  return <th scope="col" aria-label={label} className={future ? 'holiday-future-cell' : undefined}
+    data-highlighted={highlighted || undefined}
     aria-sort={active ? (sort.direction === 1 ? 'ascending' : 'descending') : undefined}>
-    <button type="button" className="holiday-sort filter-control" aria-label={label} title={label} onClick={() => onSort(field)}>
-      {children}{(active || field === 'name') && <Icon size={12} aria-hidden="true" />}
-    </button>
+    <div className={isDate ? 'holiday-day-actions' : undefined}>
+      {isDate && <button type="button" className="holiday-date-toggle filter-control" aria-pressed={highlighted}
+        aria-label={copy.highlightDay(label)} title={copy.highlightDay(label)} onClick={() => onHighlight(field)}>
+        {children}
+      </button>}
+      <button type="button" className="holiday-sort filter-control" aria-label={sortLabel} title={sortLabel} onClick={() => onSort(field)}>
+        {!isDate && label}<Icon size={13} aria-hidden="true" />
+      </button>
+    </div>
   </th>;
 }
 
-function MatrixRow({ row, days, covered, today, showUnit, expanded, onToggle }) {
+function MatrixRow({ row, days, covered, today, showUnit, expanded, onToggle, highlightedDay }) {
   const family = row.kind === 'family';
   const label = family
     ? <button type="button" className="holiday-family" aria-expanded={expanded} onClick={onToggle}>
@@ -31,7 +41,7 @@ function MatrixRow({ row, days, covered, today, showUnit, expanded, onToggle }) 
       const value = covered.has(day) ? row.values.get(day) ?? 0 : null;
       const pending = row.pending.get(day);
       const classes = [day > today && 'holiday-future-cell', value === null && 'holiday-missing', value === 0 && 'holiday-zero'];
-      return <td key={day} className={classes.filter(Boolean).join(' ')}>
+      return <td key={day} className={classes.filter(Boolean).join(' ')} data-highlighted={day === highlightedDay || undefined}>
         {pending > 0 ? <abbr title={`${copy.awaiting} · ${quantityLabel(pending, row.unit)}`}>{formatNumber(value)}</abbr>
           : value === null ? orders.unavailableValue : formatNumber(value)}
       </td>;
@@ -39,7 +49,7 @@ function MatrixRow({ row, days, covered, today, showUnit, expanded, onToggle }) 
   </tr>;
 }
 
-export function HolidayMatrix({ report, products, range, unit, layout, search, today }) {
+export function HolidayMatrix({ report, products, range, unit, layout, search, today, highlightedDay, onHighlight }) {
   const [order, setOrder] = useState({ field: 'name', direction: 1 });
   const [expanded, setExpanded] = useState(() => new Set());
   const days = useMemo(() => matrixDates(range, report.covered), [range, report]);
@@ -64,7 +74,7 @@ export function HolidayMatrix({ report, products, range, unit, layout, search, t
     const open = row.kind === 'category' || expanded.has(row.key) || (row.kind === 'family' && Boolean(search.trim()));
     return <Fragment key={row.key}>
       <MatrixRow row={row} days={days} covered={report.covered} today={today} showUnit={!unit}
-        expanded={open} onToggle={() => toggle(row.key)} />
+        expanded={open} onToggle={() => toggle(row.key)} highlightedDay={highlightedDay} />
       {open && row.children?.map(renderRow)}
     </Fragment>;
   }
@@ -74,9 +84,10 @@ export function HolidayMatrix({ report, products, range, unit, layout, search, t
     <div className="holiday-grid-scroll" role="region" aria-label={copy.scrollTable} tabIndex={0}>
       <table aria-label={`${copy.detail} · ${copy.units[unit] ?? copy.allUnits}`}>
         <thead><tr>
-          <SortHeading field="name" sort={sort} onSort={sortBy} label={orders.product}>{orders.product}</SortHeading>
+          <SortHeading field="name" sort={sort} onSort={sortBy} />
           <th scope="col">{copy.perBox}</th>
-          {days.map((day) => <SortHeading key={day} field={day} sort={sort} onSort={sortBy} label={copy.daySort(longDay(day))} future={day > today}>
+          {days.map((day) => <SortHeading key={day} field={day} sort={sort} onSort={sortBy} future={day > today}
+            highlighted={day === highlightedDay} onHighlight={onHighlight}>
             <time dateTime={day}><small>{weekday.format(new Date(`${day}T00:00:00Z`))}{spansYears && ` · ${day.slice(0, 4)}`}</small>{shortDay(day)}</time>
           </SortHeading>)}
         </tr></thead>

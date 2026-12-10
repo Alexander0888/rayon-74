@@ -63,7 +63,7 @@
 .holiday-grid-scroll tr.holiday-category-row { --row-bg: #e7f0e9; color: #295b45; font-weight: 650; }
 .holiday-grid-scroll tr.holiday-family-row { --row-bg: #f3f6f2; font-weight: 600; }
 .holiday-grid-scroll th[aria-sort] { color: var(--waste-accent); }
-.holiday-sort, .holiday-family {
+.holiday-sort, .holiday-date-toggle, .holiday-family {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -76,7 +76,11 @@
   font: inherit;
 }
 .holiday-sort { width: 100%; min-height: 34px; }
-.holiday-sort:hover, .holiday-sort:focus { background: #dce9df; }
+.holiday-day-actions { display: flex; justify-content: center; align-items: center; }
+.holiday-date-toggle { min-height: 36px; }
+.holiday-day-actions .holiday-sort { width: 24px; min-height: 28px; }
+.holiday-sort:hover, .holiday-date-toggle:hover { background: #dce9df; }
+.holiday-sort:focus-visible, .holiday-date-toggle:focus-visible { outline: 2px solid var(--waste-accent); outline-offset: -2px; }
 .holiday-grid-scroll th:first-child .holiday-sort, .holiday-family { justify-content: start; text-align: left; }
 .holiday-family { min-height: 28px; }
 .holiday-family[aria-expanded='true'] svg { transform: rotate(90deg); }
@@ -85,6 +89,8 @@
 .holiday-key { margin-top: 9px; }
 @media (max-width: 700px) {
   .holiday-grid-scroll { --name-width: clamp(104px, 32vw, 155px); --pack-width: 65px; }
+  .holiday-day-actions { flex-direction: column; }
+  .holiday-day-actions .holiday-sort { width: 100%; min-height: 24px; }
 }
 .holiday-compare, .holiday-date-caption { display: flex; align-items: center; gap: 7px; }
 .holiday-compare { width: fit-content; margin-top: 12px; font-size: 14px; cursor: pointer; }
@@ -106,4 +112,11 @@
 .holiday-grid-scroll thead time small, .holiday-row-unit { color: var(--waste-muted); font-size: 10px; font-weight: 500; }
 .holiday-row-unit { display: block; margin-top: 2px; }
 .holiday-grid-scroll th.holiday-future-cell, .holiday-grid-scroll td.holiday-future-cell { background: #fbf2df; }
+.holiday-grid-scroll td[data-highlighted], .holiday-grid-scroll th[data-highlighted] {
+  background: #e1effa;
+  color: #254961;
+  box-shadow: inset 1px 0 #94bad5, inset -1px 0 #94bad5;
+}
+.holiday-grid-scroll th[data-highlighted] { background: #c4dff2; border-bottom-color: #507c9d; }
+.holiday-date-toggle[aria-pressed='true'] { text-decoration: underline; text-underline-offset: 2px; }
 .holiday-grid-scroll td abbr { text-decoration: underline dotted #976e29; text-underline-offset: 3px; cursor: help; }
