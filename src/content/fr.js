@@ -165,9 +165,8 @@ export const holidayOrders = {
   noProducts: 'Aucun produit dans cette sélection.',
   missingNote: 'Un tiret indique une date sans données.',
   pendingNote: 'Les quantités soulignées incluent une commande en attente de confirmation.',
-  sortHint: 'Sélectionnez une date pour surligner sa colonne. Utilisez les flèches pour trier les quantités.',
+  highlightHint: 'Sélectionnez une date pour surligner sa colonne.',
   highlightDay: (day) => `Surligner la colonne du ${day}`,
-  daySort: (day) => `Trier par quantité le ${day}`,
 };
 
 export const visit = {

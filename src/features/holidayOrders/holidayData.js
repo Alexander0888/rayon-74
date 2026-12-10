@@ -119,7 +119,7 @@ function groupRow(key, name, kind, unit, children) {
   return { key, name, kind, unit, children, values, pending };
 }
 
-export function matrixRows(available, [from, to], unit, layout, sort, search = '') {
+export function matrixRows(available, [from, to], unit, layout, search = '') {
   const words = fold(search.trim()).split(/\s+/).filter(Boolean);
   const products = available.filter((row) => {
     if (unit && row.unit !== unit) return false;
@@ -127,10 +127,7 @@ export function matrixRows(available, [from, to], unit, layout, sort, search = '
     return [...row.values.keys()].some((day) => day >= from && day <= to);
   });
   const byName = (a, b) => collator.compare(a.name, b.name) || collator.compare(a.key, b.key);
-  const compare = sort.field === 'name'
-    ? (a, b) => sort.direction * byName(a, b)
-    : (a, b) => sort.direction * ((a.values.get(sort.field) ?? 0) - (b.values.get(sort.field) ?? 0)) || byName(a, b);
-  products.sort(compare);
+  products.sort(byName);
   if (layout === 'alphabetical') return products;
   const sections = [];
   for (const category of [...categoryKeys, 'unclassified']) {
@@ -145,7 +142,7 @@ export function matrixRows(available, [from, to], unit, layout, sort, search = '
         }
         children = [...families].map(([name, items]) => groupRow(
           JSON.stringify([category, sectionUnit, name]), name, 'family', sectionUnit, items,
-        )).sort(compare);
+        )).sort(byName);
       }
       sections.push(groupRow(JSON.stringify([category, sectionUnit]), orders.groups[category], 'category', sectionUnit, children));
     }

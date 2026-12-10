@@ -116,8 +116,10 @@ test('holiday planning links dates and categories, searches all units and compar
   await detail.getByRole('option', { name: 'Par famille de produits' }).click();
   await table.getByRole('button', { name: 'Clémentines et mandarines' }).click();
   await expect(table.getByRole('rowheader', { name: /Clémentine de Corse/ })).toBeVisible();
-  await table.getByRole('button', { name: 'Trier par quantité le 2 décembre 2025' }).click();
-  await expect(table.getByRole('columnheader', { name: '2 décembre 2025', exact: true })).toHaveAttribute('aria-sort', 'descending');
+  const rowHeaders = table.getByRole('rowheader');
+  const originalOrder = await rowHeaders.allTextContents();
+  await table.getByRole('button', { name: 'Surligner la colonne du 2 décembre 2025' }).click();
+  expect(await rowHeaders.allTextContents()).toEqual(originalOrder);
   await period.click();
   await expect(chart.getByRole('option')).toHaveText(['Décembre 2025', 'Décembre 2026', '19–31 décembre 2025', 'Période personnalisée']);
   await chart.getByRole('option', { name: 'Décembre 2026' }).click();
@@ -150,7 +152,7 @@ test('holiday planning links dates and categories, searches all units and compar
   await expect(chart.getByText(/Commandes à venir incluses/)).toBeVisible();
 });
 
-test('holiday date columns can be highlighted independently of sorting across the 19–31 December preset', async ({ page }) => {
+test('holiday date headers only toggle the column highlight across the 19–31 December preset', async ({ page }) => {
   const quantities = { '2025-12-18': 10, '2025-12-19': 14, '2025-12-31': 8, '2026-12-18': 21, '2026-12-19': 17 };
   await page.route('**/rest/v1/rpc/get_holiday_orders', (route) => {
     const { p_from, p_to } = route.request().postDataJSON();
@@ -184,16 +186,15 @@ test('holiday date columns can be highlighted independently of sorting across th
   await highlight(first).click();
   await expect(firstQuantity).not.toHaveCSS('background-color', originalColor);
   await expect(highlight(last)).toHaveAttribute('aria-pressed', 'false');
-  await expect(day('Produit')).toHaveAttribute('aria-sort', 'ascending');
+  await expect(day('Produit').getByRole('button')).toHaveCount(0);
+  await expect(table.locator('thead button')).toHaveCount(13);
+  await expect(table.locator('th[aria-sort]')).toHaveCount(0);
   const rowCount = await table.locator('tbody tr').count();
   await expect(table.locator('tbody tr > td:nth-child(3)[data-highlighted]')).toHaveCount(rowCount);
-  await day(first).getByRole('button', { name: /Trier/ }).click();
-  await expect(day(first)).toHaveAttribute('aria-sort', 'descending');
   await expect(highlight(first)).toHaveAttribute('aria-pressed', 'true');
   await highlight(missing).press('Space');
   await expect(firstQuantity).toHaveCSS('background-color', originalColor);
   await expect(table.locator('tbody tr > td.holiday-missing[data-highlighted]')).toHaveCount(rowCount);
-  await expect(day(first)).toHaveAttribute('aria-sort', 'descending');
   await highlight(missing).click();
   await expect(table.locator('[data-highlighted]')).toHaveCount(0);
 

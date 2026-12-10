@@ -66,23 +66,22 @@ test('comparison aligns sparse December data by calendar day and retains pending
 
 test('product search and the category filter keep all units available without adding boxes and pieces', () => {
   const fruits = selectedProducts(report, new Set(['Fruits']));
-  const sort = { field: 'name', direction: 1 };
-  const rows = matrixRows(fruits, range, 0, 'category', sort, 'mandarine');
+  const rows = matrixRows(fruits, range, 0, 'category', 'mandarine');
   assert.deepEqual(rows.map((row) => [row.unit, row.values.get(first)]), [[7, 7], [6, 9]]);
-  assert.deepEqual(matrixRows(fruits, range, 0, 'alphabetical', sort, 'clementine').map((r) => r.name), ['Clémentine']);
-  assert.equal(matrixRows(fruits, range, 0, 'alphabetical', sort, 'tomate').length, 0);
+  assert.deepEqual(matrixRows(fruits, range, 0, 'alphabetical', 'clementine').map((r) => r.name), ['Clémentine']);
+  assert.equal(matrixRows(fruits, range, 0, 'alphabetical', 'tomate').length, 0);
 });
 
-test('the matrix keeps pack changes separate and sorts products and family subtotals by the selected day', () => {
-  const sort = { field: first, direction: -1 };
-  const [fruits, vegetables, freshCut] = matrixRows(report.products, range, 7, 'family', sort);
+test('the matrix keeps pack changes separate and lists products and families alphabetically', () => {
+  const [fruits, vegetables, freshCut] = matrixRows(report.products, range, 7, 'family');
   assert.deepEqual([fruits.name, vegetables.name, freshCut.name], ['Fruits', 'Légumes', '4e gamme']);
   const [citrus, oranges] = fruits.children;
   assert.deepEqual([citrus.name, oranges.name], ['Clémentines et mandarines', 'Oranges']);
   assert.deepEqual([citrus.values.get(first), citrus.values.get(last)], [16, 7]);
-  assert.deepEqual(citrus.children.map((p) => [p.name, p.pack]), [['Clémentine', '5 kg'], ['Mandarine', '12 pièces'], ['Mandarine', '5 kg']]);
-  assert.deepEqual(matrixRows(report.products, range, 6, 'category', sort)[0].values.get(first), 9);
-  const flat = matrixRows(report.products, [last, last], 7, 'alphabetical', { field: 'name', direction: 1 });
+  assert.deepEqual(citrus.children.map((p) => [p.name, p.pack]), [['Clémentine', '5 kg'], ['Mandarine', '5 kg'], ['Mandarine', '12 pièces']]);
+  assert.deepEqual(matrixRows(report.products, range, 6, 'category')[0].values.get(first), 9);
+  const flat = matrixRows(report.products, [last, last], 7, 'alphabetical');
   assert.deepEqual(flat.map((p) => p.name), ['Mandarine', 'Orange']);
-  assert.deepEqual(matrixRows(report.products, range, 7, 'alphabetical', sort).slice(0, 2).map((p) => p.name), ['Tomate en dés', 'Clémentine']);
+  assert.deepEqual(matrixRows(report.products, range, 7, 'alphabetical').map((p) => p.name),
+    ['Clémentine', 'Mandarine', 'Mandarine', 'Orange', 'Tomate', 'Tomate en dés']);
 });
