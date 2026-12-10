@@ -1,0 +1,109 @@
+.holiday-page .waste-empty .button { margin-top: 10px; min-height: 34px; }
+.holiday-grid-scroll {
+  --name-width: clamp(124px, 18vw, 206px);
+  --pack-width: clamp(66px, 8vw, 90px);
+  max-width: 100%;
+  max-height: min(68vh, 650px);
+  overflow: auto;
+  isolation: isolate;
+  margin-top: 14px;
+  border: 1px solid var(--waste-line);
+  border-radius: 8px;
+  overscroll-behavior-x: contain;
+}
+.holiday-grid-scroll:focus-visible { outline: 2px solid var(--waste-accent); outline-offset: 2px; }
+.holiday-grid-scroll table {
+  min-width: 100%;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.holiday-grid-scroll th, .holiday-grid-scroll td {
+  padding: 7px 6px;
+  text-align: center;
+  border-bottom: 1px solid #e6ece7;
+}
+.holiday-grid-scroll tr { --row-bg: white; background: var(--row-bg); }
+.holiday-grid-scroll thead tr { --row-bg: #eef4ef; }
+.holiday-grid-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 2px;
+  min-width: 42px;
+  background: var(--row-bg);
+  color: var(--waste-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.holiday-grid-scroll tr > :nth-child(-n+2) {
+  position: sticky;
+  z-index: 1;
+  background: var(--row-bg);
+  text-align: left;
+}
+.holiday-grid-scroll tr > :first-child {
+  left: 0;
+  min-width: var(--name-width);
+  max-width: var(--name-width);
+  width: var(--name-width);
+  overflow-wrap: anywhere;
+  padding-inline: 9px;
+  font-weight: 550;
+}
+.holiday-grid-scroll tr > :nth-child(2) {
+  left: var(--name-width);
+  min-width: var(--pack-width);
+  width: var(--pack-width);
+  color: var(--waste-muted);
+  font-size: 12px;
+  border-inline-end: 1px solid #d5e0d8;
+}
+.holiday-grid-scroll thead tr > :nth-child(-n+2) { z-index: 3; }
+.holiday-grid-scroll tr.holiday-category-row { --row-bg: #e7f0e9; color: #295b45; font-weight: 650; }
+.holiday-grid-scroll tr.holiday-family-row { --row-bg: #f3f6f2; font-weight: 600; }
+.holiday-grid-scroll th[aria-sort] { color: var(--waste-accent); }
+.holiday-sort, .holiday-family {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.holiday-sort { width: 100%; min-height: 34px; }
+.holiday-sort:hover, .holiday-sort:focus { background: #dce9df; }
+.holiday-grid-scroll th:first-child .holiday-sort, .holiday-family { justify-content: start; text-align: left; }
+.holiday-family { min-height: 28px; }
+.holiday-family[aria-expanded='true'] svg { transform: rotate(90deg); }
+.holiday-zero { color: #748078; }
+.holiday-grid-scroll td.holiday-missing { color: #79847e; background: #f7f8f6; }
+.holiday-key { margin-top: 9px; }
+@media (max-width: 700px) {
+  .holiday-grid-scroll { --name-width: clamp(104px, 32vw, 155px); --pack-width: 65px; }
+}
+.holiday-compare, .holiday-date-caption { display: flex; align-items: center; gap: 7px; }
+.holiday-compare { width: fit-content; margin-top: 12px; font-size: 14px; cursor: pointer; }
+.holiday-compare input { accent-color: var(--waste-accent); width: 16px; height: 16px; }
+.holiday-chart { display: block; overflow: visible; }
+.holiday-chart text { font: 11px system-ui, sans-serif; fill: var(--waste-muted); }
+.holiday-gridline { stroke: #e0e8e2; }
+.holiday-cursor { stroke: #91a096; }
+.holiday-future-zone { fill: #fbf2df; }
+.holiday-boundary { stroke: #b3914e; stroke-dasharray: 3 4; }
+.holiday-chart-legend span + span i { border-top-style: solid; }
+.holiday-chart-legend i.holiday-unit-key { width: 12px; height: 10px; border: 0; border-radius: 2px; }
+.holiday-stack { opacity: .78; }
+.holiday-tip-units { display: block; margin-block: 2px; color: var(--waste-muted); font-size: 11px; }
+.holiday-chart-legend .holiday-zone-key {
+  height: 11px; background: #fbf2df; border: 1px dashed #a8894b; border-radius: 2px;
+}
+.holiday-grid-scroll thead time { display: grid; gap: 1px; white-space: nowrap; padding: 1px 3px; }
+.holiday-grid-scroll thead time small, .holiday-row-unit { color: var(--waste-muted); font-size: 10px; font-weight: 500; }
+.holiday-row-unit { display: block; margin-top: 2px; }
+.holiday-grid-scroll th.holiday-future-cell, .holiday-grid-scroll td.holiday-future-cell { background: #fbf2df; }
+.holiday-grid-scroll td abbr { text-decoration: underline dotted #976e29; text-underline-offset: 3px; cursor: help; }

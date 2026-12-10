@@ -4,7 +4,7 @@ import { formatAxis, formatCurrency, longDay, shortDay } from './wasteFormat.js'
 
 const lossColor = '#297862';
 const averageColor = '#5366a1';
-const layout = (width, height) => ({ x: width < 480 ? 45 : 59, y: 18, right: width - 14, bottom: height - 32 });
+export const chartLayout = (width, height) => ({ x: width < 480 ? 45 : 59, y: 18, right: width - 14, bottom: height - 32 });
 
 function segments(points, amount, x, y) {
   const result = [[]];
@@ -33,7 +33,7 @@ function draw(canvas, points, width, height, selected) {
   const context = canvas.getContext('2d');
   if (!context || !points.length) return;
   context.scale(ratio, ratio);
-  const box = layout(width, height);
+  const box = chartLayout(width, height);
   const values = points.flatMap(({ amount, average }) => [amount, average]).filter((value) => value !== null);
   const top = Math.max(100, ...values);
   const low = Math.min(0, ...values);
@@ -126,9 +126,8 @@ function draw(canvas, points, width, height, selected) {
   }
 }
 
-export function WasteTrend({ points }) {
+export function TrendFrame({ points, chartLabel, children, tooltip }) {
   const frame = useRef(null);
-  const canvas = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [selectedDay, setSelectedDay] = useState(null);
   const index = points.findIndex(({ day }) => day === selectedDay);
@@ -141,14 +140,10 @@ export function WasteTrend({ points }) {
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (size.width && size.height) draw(canvas.current, points, size.width, size.height, chosen ? index : null);
-  }, [chosen, index, points, size]);
-
   function pick(event) {
     if (!event.isPrimary) return;
     const { left, width, height } = event.currentTarget.getBoundingClientRect();
-    const { x, right } = layout(width, height);
+    const { x, right } = chartLayout(width, height);
     const ratio = Math.min(1, Math.max(0, (event.clientX - left - x) / (right - x)));
     setSelectedDay(points[Math.round(ratio * (points.length - 1))]?.day ?? null);
   }
@@ -167,30 +162,41 @@ export function WasteTrend({ points }) {
     setSelectedDay(points[next]?.day ?? null);
   }
 
-  const box = layout(size.width, size.height);
+  const box = chartLayout(size.width, size.height);
   const anchor = box.x + (box.right - box.x) * (points.length <= 1 ? 0.5 : index / (points.length - 1));
   const tooltipLeft = Math.max(6, Math.min(size.width - 218, anchor + (anchor > size.width / 2 ? -222 : 10)));
 
   return (
-    <>
-      <div className="waste-chart-legend">
-        <span><i />{waste.dayLoss}</span>
-        <span><i />{waste.movingAverage}</span>
-      </div>
-      <div className="waste-chart-frame" ref={frame} tabIndex={0} role="group" aria-label={waste.chartLabel}
-        onKeyDown={handleKey} onPointerDown={pick}
-        onPointerMove={(event) => { if (event.pointerType === 'mouse' || event.buttons) pick(event); }}
-        onPointerUp={endContact} onPointerCancel={endContact} onLostPointerCapture={endContact}
-        onPointerLeave={(event) => { if (event.pointerType === 'mouse') setSelectedDay(null); }}>
-        <canvas ref={canvas} aria-hidden="true" />
-        {chosen && (
-          <div className="waste-chart-tip" role="status" style={{ left: tooltipLeft }}>
-            <strong>{longDay(chosen.day)}</strong>
-            <span>{waste.dayLoss}<b>{formatCurrency(chosen.amount)}</b></span>
-            <span>{waste.movingAverage}<b>{formatCurrency(chosen.average)}</b></span>
-          </div>
-        )}
-      </div>
-    </>
+    <div className="waste-chart-frame" ref={frame} tabIndex={0} role="group" aria-label={chartLabel}
+      onKeyDown={handleKey} onPointerDown={pick}
+      onPointerMove={(event) => { if (event.pointerType === 'mouse' || event.buttons) pick(event); }}
+      onPointerUp={endContact} onPointerCancel={endContact} onLostPointerCapture={endContact}
+      onPointerLeave={(event) => { if (event.pointerType === 'mouse') setSelectedDay(null); }}>
+      {children(size, chosen ? index : null)}
+      {chosen && <div className="waste-chart-tip" role="status" style={{ left: tooltipLeft }}>{tooltip(chosen)}</div>}
+    </div>
   );
+}
+
+function WasteCanvas({ points, size, index }) {
+  const canvas = useRef(null);
+  useEffect(() => {
+    if (size.width && size.height) draw(canvas.current, points, size.width, size.height, index);
+  }, [points, size, index]);
+  return <canvas ref={canvas} aria-hidden="true" />;
+}
+
+export function WasteTrend({ points }) {
+  return <>
+    <div className="waste-chart-legend">
+      <span><i />{waste.dayLoss}</span><span><i />{waste.movingAverage}</span>
+    </div>
+    <TrendFrame points={points} chartLabel={waste.chartLabel} tooltip={(point) => <>
+      <strong>{longDay(point.day)}</strong>
+      <span>{waste.dayLoss}<b>{formatCurrency(point.amount)}</b></span>
+      <span>{waste.movingAverage}<b>{formatCurrency(point.average)}</b></span>
+    </>}>
+      {(size, index) => <WasteCanvas points={points} size={size} index={index} />}
+    </TrendFrame>
+  </>;
 }

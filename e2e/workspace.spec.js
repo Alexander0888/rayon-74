@@ -14,11 +14,11 @@ test('home, direct links, refresh, browser history and unknown addresses', async
   await expect(footer).toHaveText('Créé par nous, pour un avenir meilleur, ensemble.');
   const menu = page.getByRole('list', { name: 'Outils du rayon' });
   const headings = menu.getByRole('heading');
-  await expect(headings).toHaveCount(16);
+  await expect(headings).toHaveCount(17);
   await expect(menu.getByRole('link').getByRole('heading')).toHaveText([
-    'Herbes fraîches', 'Analyse des déchets', 'Analyse des commandes', 'Visite virtuelle',
+    'Herbes fraîches', 'Analyse des déchets', 'Analyse des commandes', 'Aide aux commandes de fin d’année', 'Visite virtuelle',
   ]);
-  await expect(headings.nth(3)).toHaveText('Visite virtuelle');
+  await expect(headings.nth(4)).toHaveText('Visite virtuelle');
   await expect(menu.getByText('En développement', { exact: true })).toHaveCount(13);
   const visit = menu.getByRole('link', { name: /Visite virtuelle/ });
   await expect(visit).toContainText('En développement');
@@ -27,6 +27,13 @@ test('home, direct links, refresh, browser history and unknown addresses', async
   await expect(menu.getByRole('article').getByRole('button')).toHaveCount(0);
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath('home.png'), fullPage: true });
+  const winterCard = menu.getByRole('link', { name: /Aide aux commandes de fin d’année/ });
+  await expect(winterCard.locator('.holiday-snow')).toHaveCount(1);
+  await winterCard.click();
+  await expect(page).toHaveURL(/#\/holiday-orders$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aide aux commandes de fin d’année');
+  await expect(page.locator('.holiday-snow')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Accueil', exact: true }).click();
   await page.getByRole('link', { name: /Analyse des déchets/ }).click();
   await expect(page).toHaveURL(/#\/waste$/);
   await expect(page.getByText('Connectez l’application à Supabase pour consulter les pertes.')).toBeVisible();

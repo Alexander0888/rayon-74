@@ -105,6 +105,13 @@ for (const product of ['avocado', 'pineapple', 'yellowDragon']) {
 assert.equal((await manager.rpc('get_cart_product_hud', { p_product: 'other' })).error?.code, '22023');
 const today = todayInZurich();
 const demoPeriod = { p_from: today, p_to: today };
+const workingHoliday = { ...demoPeriod, p_demo: false };
+const demoHoliday = { ...demoPeriod, p_demo: true };
+assert.equal(checked(await anonymous.rpc('get_holiday_orders', workingHoliday)), null);
+assert.equal(checked(await employee.rpc('get_holiday_orders', workingHoliday)), null);
+assert.equal(checked(await manager.rpc('get_holiday_orders', demoHoliday)), null);
+assert.ok(Array.isArray(checked(await manager.rpc('get_holiday_orders', workingHoliday)).products));
+assert.ok(Array.isArray(checked(await anonymous.rpc('get_holiday_orders', demoHoliday)).products));
 assert.ok((await employee.rpc('get_demo_orders', demoPeriod)).error);
 assert.ok((await employee.rpc('get_demo_product_hud', hudProduct)).error);
 assert.ok((await manager.rpc('get_demo_orders', demoPeriod)).error);

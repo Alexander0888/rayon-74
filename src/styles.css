@@ -640,6 +640,58 @@ main[tabindex="-1"]:focus { outline: none; }
 }
 .section-ready { border-color: #8da996; background: #f4f8f3; }
 .section-ready .section-icon { color: var(--green); }
+.section-holiday {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: #40434b;
+  color: #f4f4f7;
+  background: linear-gradient(115deg, #292a30, #1b1c21 72%, #262831);
+  box-shadow: inset 0 0 0 2px #ffffff0e, inset 0 -2px 5px #b9cbdd39;
+}
+.section-holiday .section-icon, .section-holiday .section-open { color: #e4ecf3; }
+.section-holiday p { color: #c6c9d0; }
+.section-holiday::before, .section-holiday::after, .holiday-snow {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.section-holiday::before {
+  content: '';
+  inset: 0;
+  opacity: .49;
+  background:
+    repeating-conic-gradient(from 19deg at 97% 2%, transparent 0 13deg, #d7e2ea80 14deg, transparent 15deg 25deg),
+    repeating-linear-gradient(44deg, transparent 0 8px, #adc2da68 8.5px, transparent 9.5px 17px),
+    repeating-linear-gradient(-63deg, transparent 0 5px, #afbfcf55 6px, transparent 7px 13px);
+  mask-image: radial-gradient(ellipse 102px 88px at 100% 0%, #000, transparent),
+    radial-gradient(ellipse 72px 97px at 0% 100%, #000, transparent);
+}
+.section-holiday::after {
+  content: '';
+  inset: auto -1px -1px;
+  height: 11px;
+  background:
+    radial-gradient(ellipse 39% 15px at 3% 20px, #edf3f7 94%, transparent),
+    radial-gradient(ellipse 46% 9px at 63% 14px, #d1dce5 95%, transparent),
+    radial-gradient(ellipse 32% 15px at 104% 17px, #f2f5f7 96%, transparent);
+}
+.holiday-snow { inset: 0; overflow: hidden; container-type: size; }
+.holiday-snow i {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #eef4fc;
+  animation: holiday-snowfall var(--fall) var(--delay) linear infinite;
+}
+@keyframes holiday-snowfall {
+  from { transform: translate(0, -5px); }
+  to { transform: translate(var(--drift), calc(100cqh + 5px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holiday-snow i { animation-play-state: paused; }
+}
 .section-planned { background: #fafbf9; }
 .section-draft {
   position: relative;
@@ -690,6 +742,7 @@ main[tabindex="-1"]:focus { outline: none; }
 .recovery-link { margin-top: 20px; text-decoration: none; }
 @media (hover: hover) {
   .section-card:any-link:hover { background: #eaf2e8; border-color: var(--green); }
+  .section-holiday:any-link:hover { background: linear-gradient(115deg, #30323a, #202127 72%, #2d303b); border-color: #777e8b; }
   .section-draft:any-link:hover { background: #fff8e3; border-color: #aa8e45; }
   .breadcrumb a:hover { text-decoration: underline; text-underline-offset: 3px; }
 }

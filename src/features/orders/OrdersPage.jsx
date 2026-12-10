@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, Search } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import { AppHeader } from '../../app/AppHeader.jsx';
-import { isSunday, shiftDay } from '../../app/calendar.js';
+import { shiftDay } from '../../app/calendar.js';
 import { SectionBreadcrumb } from '../../app/SectionBreadcrumb.jsx';
 import { ChoiceSelect } from '../../components/ChoiceSelect.jsx';
 import { fr, locale, orders, pageTitle } from '../../content/fr.js';
@@ -27,7 +27,7 @@ async function loadDeliveryDay(date, signal) {
 
 async function loadDeliveryPeriod(from, to, signal) {
   const first = await loadDeliveryDay(from, signal);
-  const deliveries = isSunday(from) ? [] : [{ date: from, lines: first.lines }];
+  const deliveries = [{ date: from, lines: first.lines }];
   const end = first.latestDate && first.latestDate < to ? first.latestDate : to;
   let date = from;
   while (first.latestDate && date < end) {
@@ -35,7 +35,7 @@ async function loadDeliveryPeriod(from, to, signal) {
     const batch = [];
     while (batch.length < batchSize && date < end) {
       date = shiftDay(date, 1);
-      if (!isSunday(date)) batch.push(date);
+      batch.push(date);
     }
     deliveries.push(...await Promise.all(batch.map(async (date) => ({
       date, lines: (await loadDeliveryDay(date, signal)).lines,

@@ -90,11 +90,11 @@ export function FilterMenu({ label, caption, options, selected, onChange, allLab
   );
 }
 
-export function CategoryFilter({ available = categories, selected, onChange, column = false }) {
+export function CategoryFilter({ available = categories, selected, onChange, column = false, selectionLabel }) {
   const categoryOptions = available.map(({ name }) => ({ id: name, name }));
   const [draft, setDraft] = useState(selected);
   const filtered = selected.size !== categoryOptions.length;
-  const caption = filtered ? waste.selectedCategories(selected.size) : waste.allCategories;
+  const caption = filtered ? selectionLabel ?? waste.selectedCategories(selected.size) : waste.allCategories;
 
   function apply(event) {
     if (draft.size !== selected.size || [...draft].some((id) => !selected.has(id))) onChange(draft);
@@ -151,7 +151,7 @@ export function ReportLabel({ row, expanded, toggle, detail }) {
   </button>;
 }
 
-export function PeriodFilter({ history, today, period, onPeriod, custom, onCustom, maxDays }) {
+export function PeriodFilter({ history, today, period, onPeriod, custom, onCustom, maxDays, presets = periods }) {
   const valid = validCustomRange(custom, history, maxDays);
   const overLimit = !valid && maxDays && validCustomRange(custom, history);
   const limitEnd = maxDays && custom[0] >= history.first && custom[0] <= history.latest;
@@ -159,7 +159,7 @@ export function PeriodFilter({ history, today, period, onPeriod, custom, onCusto
   return (
     <>
       <WasteSelect label={waste.period} value={period} onSelect={onPeriod} caption
-        options={periods.map((id) => ({ id, name: periodLabel(id, today) }))} />
+        options={presets.map((id) => ({ id, name: periodLabel(id, today) }))} />
       {period === 'custom' && (
         <>
           {[waste.from, waste.to].map((label, index) => (

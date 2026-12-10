@@ -33,7 +33,7 @@ export const november2026 = '2026-11';
 
 export function periodMonth(period, today) {
   if (period === 'month') return today.slice(0, 7);
-  return period === november2026 ? period : null;
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? period : null;
 }
 
 export function periodRange(period, latest, today, custom) {

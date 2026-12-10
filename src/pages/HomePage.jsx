@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link, useOutletContext } from 'react-router';
 import {
   ArrowRight, Bell, BookOpen, Box, Camera, ChartNoAxesColumn, ClipboardCheck,
-  ClipboardList, Leaf, Map, MessageCircle, PackagePlus, ScanLine, ShoppingCart, Tag, Tags,
+  ClipboardList, Leaf, Map, MessageCircle, PackagePlus, ScanLine, ShoppingCart, Snowflake, Tag, Tags,
 } from 'lucide-react';
 import { AppHeader } from '../app/AppHeader.jsx';
 import { fr, pageTitle } from '../content/fr.js';
@@ -11,6 +11,7 @@ const sections = [
   { id: 'herbs', Icon: Leaf, to: '/herbs' },
   { id: 'waste', Icon: ChartNoAxesColumn, to: '/waste' },
   { id: 'orders', Icon: ClipboardList, to: '/orders' },
+  { id: 'holidayOrders', Icon: Snowflake, to: '/holiday-orders' },
   { id: 'visit', Icon: Map, to: '/visit', draft: true },
   { id: 'automaticOrders', Icon: ShoppingCart, ai: true },
   { id: 'chatbot', Icon: MessageCircle, ai: true },
@@ -25,6 +26,18 @@ const sections = [
   { id: 'simulation', Icon: Box },
   { id: 'teamTasks', Icon: ClipboardCheck },
 ];
+
+function CardSnow() {
+  return (
+    <span className="holiday-snow" aria-hidden="true">
+      {Array.from({ length: 26 }, (_, i) => <i key={i} style={{
+        left: `${(i * 37 + 3) % 100}%`, '--size': `${1.3 + (i % 4) * 0.6}px`,
+        '--fall': `${6 + i % 7}s`, '--delay': `-${((i * 1.71) % (6 + i % 7)).toFixed(2)}s`,
+        '--drift': `${(i % 5 - 2) * 7}px`, opacity: 0.35 + (i % 4) * 0.13,
+      }} />)}
+    </span>
+  );
+}
 
 export default function HomePage() {
   const account = useOutletContext();
@@ -46,10 +59,12 @@ export default function HomePage() {
             const classes = ['section-card', to ? 'section-ready' : 'section-planned'];
             if (ai) classes.push('section-ai');
             if (draft) classes.push('section-draft');
+            if (id === 'holidayOrders') classes.push('section-holiday');
 
             return (
               <li key={id}>
                 <Card className={classes.join(' ')} to={to}>
+                  {id === 'holidayOrders' && <CardSnow />}
                   <Icon className="section-icon" size={24} strokeWidth={1.5} aria-hidden="true" />
                   {ai && <span className="section-ai-badge">{fr.aiBadge}</span>}
                   <h2>{title}</h2>

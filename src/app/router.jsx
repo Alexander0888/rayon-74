@@ -24,6 +24,7 @@ export const router = createHashRouter([
       { path: 'visit/rayon', element: <Navigate to="/visit" replace /> },
       { path: 'waste', lazy: async () => ({ Component: (await import('../features/waste/WastePage.jsx')).default }) },
       { path: 'orders', lazy: async () => ({ Component: (await import('../features/orders/OrdersPage.jsx')).default }) },
+      { path: 'holiday-orders', lazy: async () => ({ Component: (await import('../features/holidayOrders/HolidayOrdersPage.jsx')).default }) },
       { path: '*', Component: NotFoundPage },
     ],
   },
