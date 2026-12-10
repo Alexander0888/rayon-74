@@ -9,7 +9,8 @@ insert into public.klarys_orders (id, marketplace_id, department, delivery_locat
 values (-7401201, 139, 'RY74', 7636, '2001-11-30', '2001-12-02', 'validated', now());
 insert into public.klarys_order_lines (id, order_id, product_name, manor_variant, ordered_quantity, ordered_unit_id,
   per_box, package_quantity_unit_id, validated_quantity, validated_unit_id, status, counting_status, details, source_captured_at)
-select -7401200 - n, -7401201, 'Mandarine test', 'holiday-test-variant', 50, 7, pack, 5, quantity, unit, 'accepted', status, '{}', now()
+select -7401200 - n, -7401201, 'Mandarine test', 'holiday-test-variant', 50, 7, pack, 5, quantity, unit, 'accepted', status,
+  case when n = 3 then '{"is_bio":true}'::jsonb else '{}'::jsonb end, now()
 from (values
   (1, 5, 3, 7, 'active'), (2, 5, 2, 7, 'active'), (3, 8, 1, 7, 'active'),
   (4, 5, 4, 6, 'active'), (5, 5, 2.5, 5, 'active'), (6, 5, null, null, 'active'),
@@ -31,7 +32,7 @@ insert into rayon_demo.products (id, waste_name, order_name, category, product_g
   manor_article, manor_variant, internal_ref, gtin, is_bio, ordered_unit_id, per_box, package_quantity_unit_id, currency_id,
   unit_pa, unit_ventes, typical_waste, typical_order, orders_per_week, weekdays, cancel_rate, partial_rate, partial_fraction)
 values (9999912, 'Démo', 'Orange démo', 'Fruits', 'Oranges', 'Oranges', 'KG',
-  '913', '912', '911', '910', false, 7, 6, 5, 2, 1, 2, 1, 4, 3, array[1,1,1,1,1,1], 0, 0, 1);
+  '913', '912', '911', '910', true, 7, 6, 5, 2, 1, 2, 1, 4, 3, array[1,1,1,1,1,1], 0, 0, 1);
 insert into rayon_demo.orders values (9999912, '2001-12-02', 'Fruits', 1);
 insert into rayon_demo.order_lines values (99999912, 9999912, 9999912, 12, 9, '2001-12-01');
 insert into rayon_demo.months values ('2002-12-01', true);
@@ -48,7 +49,7 @@ begin
   result := public.get_holiday_orders('2001-12-01', '2001-12-04', true);
   if public.get_holiday_orders('2001-12-01', '2001-12-04', false) is not null
     or jsonb_array_length(result->'products') is distinct from 1
-    or not (result->'products' @> '[{"product_name":"Orange démo","unit":7,"quantities":{"2001-12-02":9}}]')
+    or not (result->'products' @> '[{"product_name":"Orange démo","is_bio":true,"unit":7,"quantities":{"2001-12-02":9}}]')
     or not (public.get_demo_orders('2001-12-02', '2001-12-02')->'totals' @> '[["Fruits","confirmed",7,9]]')
   then raise exception 'Guest report differs from the synthetic archive'; end if;
   result := public.get_holiday_orders('2002-12-09', '2002-12-09', true);
@@ -75,8 +76,8 @@ begin
   if (result->'days') is distinct from '["2001-12-01","2001-12-02","2001-12-03"]'::jsonb
   then raise exception 'Missing dates were counted as covered, or an imported zero was lost'; end if;
   if jsonb_array_length(result->'products') <> 4 or not (result->'products' @> '[
-    {"per_box":5,"unit":7,"quantities":{"2001-12-02":5}},
-    {"per_box":8,"unit":7,"quantities":{"2001-12-02":1}},
+    {"per_box":5,"is_bio":false,"unit":7,"quantities":{"2001-12-02":5}},
+    {"per_box":8,"is_bio":true,"unit":7,"quantities":{"2001-12-02":1}},
     {"unit":6,"quantities":{"2001-12-02":4}},
     {"unit":5,"quantities":{"2001-12-02":2.5}}]'::jsonb)
   then raise exception 'Confirmed amounts, packing or units differ from Klarys'; end if;

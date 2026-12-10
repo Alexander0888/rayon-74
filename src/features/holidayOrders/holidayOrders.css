@@ -104,6 +104,7 @@
 .holiday-grid-scroll thead time { display: grid; gap: 1px; white-space: nowrap; padding: 1px 3px; }
 .holiday-grid-scroll thead time small, .holiday-row-unit { color: var(--waste-muted); font-size: 10px; font-weight: 500; }
 .holiday-row-unit { display: block; margin-top: 2px; }
+.holiday-grid-scroll .orders-bio { text-transform: uppercase; }
 .holiday-grid-scroll th.holiday-future-cell, .holiday-grid-scroll td.holiday-future-cell { background: #fbf2df; }
 .holiday-grid-scroll td[data-highlighted], .holiday-grid-scroll th[data-highlighted] {
   background: #e1effa;

@@ -72,6 +72,22 @@ test('product search and the category filter keep all units available without ad
   assert.equal(matrixRows(fruits, range, 0, 'alphabetical', 'tomate').length, 0);
 });
 
+test('the holiday matrix keeps organic variants distinct and groups mushroom abbreviations under Champignons', () => {
+  const line = { ...box, category: 'Légumes', product_name: 'Champ. Paris blanc', reference: 'white', quantities: { [first]: 2 } };
+  const { products } = readHolidayReport({ days: [first], products: [
+    line,
+    { ...line, is_bio: true, quantities: { [first]: 3 } },
+    { ...line, reference: 'brown', product_name: 'Champignons - Bruns 225g', is_bio: true },
+    { ...line, reference: 'pleurotes', product_name: 'Pleurotes', product_group: 'Champ' },
+    { ...line, reference: 'other', product_name: 'Champagne', product_group: 'Autres' },
+  ] });
+  const [section] = matrixRows(products, range, 7, 'family');
+  assert.deepEqual(section.children.map((r) => [r.name, r.values.get(first)]), [['Autres', 2], ['Champignons', 9]]);
+  const bio = matrixRows(products, range, 7, 'alphabetical', 'champ bio');
+  assert.deepEqual(bio.map((r) => [r.reference, r.values.get(first)]), [['white', 3], ['brown', 2]]);
+  assert.equal(products.find((r) => r.reference === 'white' && !r.bio).values.get(first), 2);
+});
+
 test('the matrix keeps pack changes separate and lists products and families alphabetically', () => {
   const [fruits, vegetables, freshCut] = matrixRows(report.products, range, 7, 'family');
   assert.deepEqual([fruits.name, vegetables.name, freshCut.name], ['Fruits', 'Légumes', '4e gamme']);

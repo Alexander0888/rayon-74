@@ -26,7 +26,10 @@ function MatrixRow({ row, days, covered, today, showUnit, expanded, onToggle, hi
       <ChevronRight size={14} aria-hidden="true" />{row.name}</button>
     : row.name;
   return <tr className={row.kind ? `holiday-${row.kind}-row` : undefined}>
-    <th scope="row" title={row.reference}>{label}{showUnit && <small className="holiday-row-unit">{copy.units[row.unit]}</small>}</th>
+    <th scope="row" title={row.reference}>
+      {label}{row.bio && <> <span className="orders-bio">{orders.bio}</span></>}
+      {showUnit && <small className="holiday-row-unit">{copy.units[row.unit]}</small>}
+    </th>
     <td>{row.pack}</td>
     {days.map((day) => {
       const value = covered.has(day) ? row.values.get(day) ?? 0 : null;

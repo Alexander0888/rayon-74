@@ -160,6 +160,7 @@ export const holidayOrders = {
   clementines: 'Clémentines et mandarines',
   oranges: 'Oranges',
   tomatoes: 'Tomates',
+  mushrooms: 'Champignons',
   noHistory: 'Aucun historique Klarys pour cette période.',
   noDemoHistory: 'Aucune livraison simulée pour cette période.',
   noProducts: 'Aucun produit dans cette sélection.',

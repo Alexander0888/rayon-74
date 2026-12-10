@@ -1,6 +1,6 @@
 import { shiftDay } from '../../app/calendar.js';
 import { holidayOrders as copy, locale, orders } from '../../content/fr.js';
-import { categoryKeys, orderCategory, quantityLabel } from '../orders/ordersData.js';
+import { categoryKeys, isBio, orderCategory, quantityLabel } from '../orders/ordersData.js';
 
 export const decemberPeriods = ['2025-12', '2026-12'];
 export const quantityUnits = [7, 6, 5];
@@ -41,10 +41,10 @@ function productFamily(product) {
   if (/^(?:clementines?|mandarines?)\b/.test(folded)) return copy.clementines;
   if (/^oranges?\b/.test(folded)) return copy.oranges;
   if (/^tomates?\b/.test(folded)) return copy.tomatoes;
-  if (product.product_group) return product.product_group;
   // Unmatched Klarys variants still share a family, including multi-word product names.
   const family = name.match(/^(?:pommes? de terre|fruits? de la passion|feuilles? de chêne|choux? de Bruxelles|patates? douces?|[\p{L}-]+)/iu);
-  return family?.[0] || name;
+  const group = product.product_group || family?.[0] || name;
+  return /^champ(?:\.|ignons?)?$/i.test(group.trim()) ? copy.mushrooms : group;
 }
 
 function add(map, day, value) {
@@ -55,13 +55,14 @@ export function readHolidayReport({ days, products }) {
   const rows = new Map();
   for (const product of products) {
     const category = orderCategory(product);
-    const key = JSON.stringify([category, product.reference, product.unit, product.per_box, product.package_quantity_unit_id]);
+    const bio = isBio(product);
+    const key = JSON.stringify([category, product.reference, product.unit, product.per_box, product.package_quantity_unit_id, bio]);
     if (!rows.has(key)) {
       const pack = product.per_box > 0 && [5, 6].includes(product.package_quantity_unit_id)
         ? quantityLabel(product.per_box, product.package_quantity_unit_id) : orders.unavailableValue;
       rows.set(key, {
         key, name: product.product_name, reference: product.reference, category, family: productFamily(product),
-        pack, unit: product.unit, values: new Map(), pending: new Map(),
+        pack, bio, unit: product.unit, values: new Map(), pending: new Map(),
       });
     }
     const row = rows.get(key);
@@ -123,7 +124,8 @@ export function matrixRows(available, [from, to], unit, layout, search = '') {
   const words = fold(search.trim()).split(/\s+/).filter(Boolean);
   const products = available.filter((row) => {
     if (unit && row.unit !== unit) return false;
-    if (words.length && !words.every((word) => fold(`${row.name} ${row.reference}`).includes(word))) return false;
+    const label = fold(`${row.name} ${row.reference} ${row.bio ? orders.bio : ''}`);
+    if (!words.every((word) => label.includes(word))) return false;
     return [...row.values.keys()].some((day) => day >= from && day <= to);
   });
   const byName = (a, b) => collator.compare(a.name, b.name) || collator.compare(a.key, b.key);

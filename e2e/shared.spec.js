@@ -157,13 +157,14 @@ test('holiday date headers only toggle the column highlight across the 19–31 D
   await page.route('**/rest/v1/rpc/get_holiday_orders', (route) => {
     const { p_from, p_to } = route.request().postDataJSON();
     const days = Object.keys(quantities).filter((day) => p_from <= day && day <= p_to);
-    return route.fulfill({ json: { days, products: [{ reference: 'O', product_name: 'Orange', unit: 7,
+    return route.fulfill({ json: { days, products: [{ reference: 'O', product_name: 'Orange', is_bio: true, unit: 7,
       per_box: 5, package_quantity_unit_id: 5, quantities: Object.fromEntries(days.map((d) => [d, quantities[d]])) }] } });
   });
   await page.goto('/#/holiday-orders');
   const chart = page.getByRole('region', { name: 'Volumes par date de livraison', exact: true });
   const plot = chart.getByRole('group', { name: /Volumes par date de livraison/ });
   const table = page.getByRole('table', { name: /Livraisons par produit/ });
+  await expect(table.getByRole('rowheader', { name: /Orange/ }).getByText('Bio', { exact: true })).toBeVisible();
   const day = (date) => table.getByRole('columnheader', { name: date, exact: true });
   const highlight = (date) => day(date).getByRole('button', { name: /Surligner/ });
   const first = '19 décembre 2025';

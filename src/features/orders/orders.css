@@ -201,10 +201,8 @@
 .orders-product > span:not(:first-child) { display: inline-block; margin-inline-start: 6px; }
 .orders-number { font-variant-numeric: tabular-nums; }
 .orders-secondary { color: #526159; }
-.orders-bio, .orders-cancelled-label { border-radius: 5px; padding: 2px 6px; font-size: 11px; font-weight: 700; }
-.orders-bio { color: #264e20; background: #cce8b6; }
 .orders-cancelled { background: #f0f1f0; color: #505952; }
-.orders-cancelled-label { background: #f5d8d5; color: #8c332e; }
+.orders-cancelled-label { border-radius: 5px; padding: 2px 6px; font-size: 11px; font-weight: 700; background: #f5d8d5; color: #8c332e; }
 .orders-pending, .orders-origin-note { color: var(--muted); font-size: 12px; }
 .orders-adjusted { color: #8f4c13; font-weight: 650; }
 .orders-origin { position: relative; display: inline-flex; }
