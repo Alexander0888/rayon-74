@@ -20,7 +20,7 @@ const employee = accounts.find(({ role }) => role === 'employee');
 
 async function login(page, credentials = account) {
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
-  await page.getByLabel('Adresse e-mail', { exact: true }).fill(credentials.email);
+  await page.getByLabel('Identifiant', { exact: true }).fill(credentials.username?.toUpperCase() ?? credentials.email);
   await page.getByLabel('Mot de passe', { exact: true }).fill(credentials.password);
   await page.getByRole('dialog').getByRole('button', { name: 'Se connecter', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible();
@@ -329,6 +329,17 @@ test('orders show the Zurich delivery date, categories, statuses and responsive 
   await page.getByRole('button', { name: 'Choisir une période' }).click();
   await page.getByLabel('Au', { exact: true }).fill('2026-11-23');
   await expect(fruitRegion.locator('time')).toHaveText(['dimanche 22 novembre 2026', 'lundi 23 novembre 2026']);
+});
+
+test('team logins keep their own permissions when the account changes', async ({ page }) => {
+  await page.goto('/');
+  for (const member of [employee, account, supervisor]) {
+    await login(page, member);
+    await expect(page.getByRole('link', { name: /Analyse des commandes/ }))
+      .toHaveCount(member.role === 'employee' ? 0 : 1);
+    await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Se connecter', exact: true })).toBeVisible();
+  }
 });
 
 test('shared login persists through routes; publication updates a separate public session', async ({ page, browser }) => {

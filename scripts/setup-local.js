@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { initialPlans } from '../src/features/herbs/data/plans.js';
 import { createSharedPlanStore } from '../src/features/herbs/data/sharedPlanStore.js';
+import { loginEmail } from '../src/services/login.js';
 import { checked, localSettings, sessionlessClient } from './localSupabase.js';
 
 const { url, key, secretKey } = localSettings(process.argv[2]);
@@ -12,7 +13,8 @@ const existing = existsSync(credentialFile) ? JSON.parse(readFileSync(credential
 const accounts = ['manager', 'employee', 'super_manager'].map((role) =>
   existing.find((account) => account.role === role) ?? {
     role,
-    email: `${role}@herbes.example.com`,
+    username: role,
+    email: loginEmail(role),
     password: randomBytes(18).toString('base64url'),
   });
 const added = accounts.filter((account) => !existing.includes(account));

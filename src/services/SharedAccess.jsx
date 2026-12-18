@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fr } from '../content/fr.js';
+import { loginEmail } from './login.js';
 import { permissionsFor } from './permissions.js';
 
 export function AccessScreen({ children }) {
@@ -26,11 +27,16 @@ function SignIn({ client, membership, onSuccess, onClose }) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    const email = loginEmail(form.get('username'));
+    if (!email) {
+      setError(fr.invalidCredentials);
+      return;
+    }
     setPending(true);
     setError('');
     try {
       const { data, error: failure } = await client.auth.signInWithPassword({
-        email: form.get('email').trim(),
+        email,
         password: form.get('password'),
       });
       if (failure) {
@@ -53,7 +59,8 @@ function SignIn({ client, membership, onSuccess, onClose }) {
       onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}>
       <h2 id="sign-in-title">{fr.teamSignIn}</h2>
       <form className="access-form" onSubmit={submit}>
-        <label>{fr.email}<input name="email" type="email" autoComplete="username" autoFocus required /></label>
+        <label>{fr.username}<input name="username" type="text" autoComplete="username"
+          autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus required /></label>
         <label>{fr.password}<input name="password" type="password" autoComplete="current-password" required /></label>
         {message && <p className="notice error" role="alert">{message}</p>}
         <div className="dialog-actions">
