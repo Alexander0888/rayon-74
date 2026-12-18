@@ -365,7 +365,7 @@ export default function OrdersPage() {
         <SectionBreadcrumb title={title} />
         <header className="page-heading orders-heading"><h1>{title}</h1></header>
         {account.signOutError && <p className="notice error" role="alert">{fr.connectionError}</p>}
-        {supabase && (account.canEdit || account.isDemo)
+        {supabase && (account.canReadReports || account.isDemo)
           ? <OrdersDashboard key={account.workspaceKey} isDemo={account.isDemo} />
           : <p className="orders-message" role="status">{account.accessPending ? fr.loading : supabase ? orders.access : orders.unavailable}</p>}
       </main>

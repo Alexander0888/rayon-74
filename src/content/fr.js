@@ -13,7 +13,7 @@ export const waste = {
   lastDay: 'Dernier jour chargé',
   lastSimulatedDay: 'Dernier jour simulé',
   simulatedThrough: 'Données simulées jusqu’au',
-  access: 'Connectez-vous avec un compte gestionnaire pour consulter les pertes.',
+  access: 'L’analyse des pertes est réservée aux gestionnaires.',
   unavailable: 'Connectez l’application à Supabase pour consulter les pertes.',
   emptyHistory: 'Aucun rapport de pertes n’a encore été importé.',
   emptyDemo: 'Les données de démonstration seront bientôt disponibles.',
@@ -78,7 +78,7 @@ export const waste = {
 };
 
 export const orders = {
-  access: 'Connectez-vous avec un compte gestionnaire pour consulter les commandes.',
+  access: 'L’analyse des commandes est réservée aux gestionnaires.',
   unavailable: 'Connectez l’application à Supabase pour consulter les commandes.',
   loadError: 'Impossible de charger les commandes de cette date.',
   periodLoadError: 'Impossible de charger les commandes de cette période.',
@@ -189,7 +189,7 @@ export const visitPublication = {
   saveAndLeave: 'Enregistrer et quitter',
   discardAndLeave: 'Quitter sans enregistrer',
   stay: 'Rester dans le tour',
-  signInToPublish: 'Connectez-vous avec un compte autorisé pour publier la disposition.',
+  preview: 'Essai temporaire. Vos modifications seront perdues en quittant le tour.',
 };
 
 export const productHud = {
@@ -262,7 +262,7 @@ export const productHud = {
   ordersMissing: 'Aucun relevé Klarys chargé.',
   noRate: 'Taux indisponible sans données comparables sur la période.',
   loading: 'Chargement des données du produit…',
-  restricted: 'Les données du rayon sont réservées aux responsables.',
+  restricted: 'Les données du produit sont réservées à l’équipe du rayon.',
   unavailable: 'Impossible de charger les données de ce produit.',
 };
 
@@ -735,12 +735,12 @@ export const fr = {
   namePlaceholder: 'Ex. Mise en rayon du samedi',
   requiredName: 'Saisissez un nom.',
   signIn: 'Se connecter',
-  managerSignIn: 'Connexion gestionnaire',
+  teamSignIn: 'Connexion de l’équipe',
   signOut: 'Se déconnecter',
   email: 'Adresse e-mail',
   password: 'Mot de passe',
   invalidCredentials: 'Adresse e-mail ou mot de passe incorrect.',
-  noManagerAccess: 'Un compte gestionnaire est nécessaire pour accéder à l’éditeur.',
+  noMemberAccess: 'Ce compte n’a pas accès au rayon.',
   loading: 'Chargement…',
   saving: 'Enregistrement en cours…',
   retry: 'Réessayer',

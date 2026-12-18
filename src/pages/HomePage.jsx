@@ -9,9 +9,9 @@ import { fr, pageTitle } from '../content/fr.js';
 
 const sections = [
   { id: 'herbs', Icon: Leaf, to: '/herbs' },
-  { id: 'waste', Icon: ChartNoAxesColumn, to: '/waste' },
-  { id: 'orders', Icon: ClipboardList, to: '/orders' },
-  { id: 'holidayOrders', Icon: Snowflake, to: '/holiday-orders' },
+  { id: 'waste', Icon: ChartNoAxesColumn, to: '/waste', report: true },
+  { id: 'orders', Icon: ClipboardList, to: '/orders', report: true },
+  { id: 'holidayOrders', Icon: Snowflake, to: '/holiday-orders', report: true },
   { id: 'visit', Icon: Map, to: '/visit', draft: true },
   { id: 'automaticOrders', Icon: ShoppingCart, ai: true },
   { id: 'chatbot', Icon: MessageCircle, ai: true },
@@ -53,7 +53,8 @@ export default function HomePage() {
         </header>
         {account.signOutError && <p className="notice error" role="alert">{fr.connectionError}</p>}
         <ul className="section-grid" aria-label={fr.sectionsLabel}>
-          {sections.map(({ id, Icon, to, ai, draft }) => {
+          {sections.map(({ id, Icon, to, ai, draft, report }) => {
+            if (report && account.isMember && !account.canReadReports) return null;
             const { title, description } = fr.sections[id];
             const Card = to ? Link : 'article';
             const classes = ['section-card', to ? 'section-ready' : 'section-planned'];

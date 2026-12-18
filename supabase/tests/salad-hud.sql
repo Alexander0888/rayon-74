@@ -68,6 +68,7 @@ declare
   manager_id uuid := gen_random_uuid();
   employee_id uuid := gen_random_uuid();
   snapshot jsonb;
+  employee_snapshot jsonb;
   demo jsonb;
 begin
   if (select count(*) from rayon_demo.salad_hud_products) <> 17
@@ -91,14 +92,16 @@ begin
 
   perform set_config('request.jwt.claim.sub', employee_id::text, true);
   set local role authenticated;
-  snapshot := public.get_cart_product_hud('salad-romaine');
+  employee_snapshot := public.get_cart_product_hud('salad-romaine');
   reset role;
-  if snapshot is not null then raise exception 'Employee can read working history'; end if;
 
   perform set_config('request.jwt.claim.sub', manager_id::text, true);
   set local role authenticated;
   snapshot := public.get_cart_product_hud('salad-romaine');
   reset role;
+  if employee_snapshot is null or employee_snapshot is distinct from snapshot then
+    raise exception 'Employee must see the same working HUD as the manager';
+  end if;
   if snapshot->'orders' is distinct from '[
     {"day":"2054-11-23","kind":"confirmed","unit":"PCE","quantity":8},
     {"day":"2054-11-23","kind":"ordered","unit":"PCE","quantity":8},

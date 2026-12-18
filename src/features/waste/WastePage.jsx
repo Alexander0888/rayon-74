@@ -131,7 +131,7 @@ function WasteReport({ account }) {
   if (!supabase) return <WasteStatus>{waste.unavailable}</WasteStatus>;
   if (account.accessPending) return <WasteStatus>{fr.loading}</WasteStatus>;
   if (account.isDemo) return <SharedWaste key="demo" isDemo />;
-  if (account.canEdit) return <SharedWaste key={account.workspaceKey} />;
+  if (account.canReadReports) return <SharedWaste key={account.workspaceKey} />;
   return <WasteStatus>{waste.access}</WasteStatus>;
 }
 

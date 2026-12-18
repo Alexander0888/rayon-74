@@ -8,16 +8,20 @@ const { url, key, secretKey } = localSettings(process.argv[2]);
 const admin = sessionlessClient(url, secretKey);
 const credentialFile = 'supabase/demo-accounts.local';
 
-if (!existsSync(credentialFile)) {
-  const accounts = ['manager', 'employee'].map((role) => ({
+const existing = existsSync(credentialFile) ? JSON.parse(readFileSync(credentialFile, 'utf8')) : [];
+const accounts = ['manager', 'employee', 'super_manager'].map((role) =>
+  existing.find((account) => account.role === role) ?? {
     role,
     email: `${role}@herbes.example.com`,
     password: randomBytes(18).toString('base64url'),
-  }));
-  writeFileSync(credentialFile, JSON.stringify(accounts, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  });
+const added = accounts.filter((account) => !existing.includes(account));
+if (added.length) {
+  writeFileSync(credentialFile, JSON.stringify([...existing, ...added], null, 2) + '\n', {
+    flag: existsSync(credentialFile) ? 'w' : 'wx', mode: 0o600,
+  });
 }
 
-const accounts = JSON.parse(readFileSync(credentialFile, 'utf8'));
 const manager = sessionlessClient(url, key);
 
 for (const { role, email, password } of accounts) {

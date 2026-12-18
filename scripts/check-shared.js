@@ -26,10 +26,12 @@ async function signIn(role) {
 }
 
 const { client: manager } = await signIn('manager');
+const { client: supervisor } = await signIn('super_manager');
 const { client: employee, id: employeeId } = await signIn('employee');
 const managerStore = createSharedPlanStore(manager);
 const employeeStore = createSharedPlanStore(employee);
 const initial = await managerStore.load(true);
+assert.deepEqual(await createSharedPlanStore(supervisor).load(true), initial);
 assert.ok(initial.published, 'Publish a plan before running this check');
 assert.ok(initial.templates.length >= 1, 'Create a template before running this check');
 const model = initial.templates[0];
@@ -59,6 +61,12 @@ assert.deepEqual(await employeeStore.load(false), { templates: [], published: in
 assert.ok((await anonymous.rpc('get_waste_dashboard')).error);
 assert.equal(checked(await employee.rpc('get_waste_dashboard')), null);
 const wasteSnapshot = checked(await manager.rpc('get_waste_dashboard'));
+assert.deepEqual(checked(await supervisor.rpc('get_waste_dashboard')), wasteSnapshot);
+const emptyImport = { p_report: {}, p_rows: [], p_replace: false };
+assert.equal((await employee.rpc('apply_waste_import', emptyImport)).error?.code, '42501');
+for (const client of [manager, supervisor]) {
+  assert.equal((await client.rpc('apply_waste_import', emptyImport)).error?.message, 'Invalid waste report');
+}
 assert.ok(Array.isArray(wasteSnapshot.coverage));
 assert.ok(Array.isArray(wasteSnapshot.products));
 assert.ok(Array.isArray(wasteSnapshot.entries));
@@ -91,13 +99,17 @@ const ordersDate = { p_delivery_date: '2026-11-23' };
 assert.ok((await anonymous.rpc('get_orders_for_delivery', ordersDate)).error);
 assert.equal(checked(await employee.rpc('get_orders_for_delivery', ordersDate)), null);
 assert.ok(Array.isArray(checked(await manager.rpc('get_orders_for_delivery', ordersDate)).lines));
+assert.ok(Array.isArray(checked(await supervisor.rpc('get_orders_for_delivery', ordersDate)).lines));
 assert.ok((await manager.from('klarys_order_lines').select('id')).error);
 
 const hudProduct = { p_product: 'avocado' };
 assert.ok((await anonymous.rpc('get_cart_product_hud', hudProduct)).error);
-assert.equal(checked(await employee.rpc('get_cart_product_hud', hudProduct)), null);
-for (const product of ['avocado', 'pineapple', 'yellowDragon']) {
+assert.equal(checked(await employee.rpc('get_cart_product_hud', { p_product: '999999999' })), null);
+for (const product of ['avocado', 'pineapple', 'yellowDragon', 'carrot-loose', 'salad-romaine']) {
   const hud = checked(await manager.rpc('get_cart_product_hud', { p_product: product }));
+  for (const client of [employee, supervisor]) {
+    assert.deepEqual(checked(await client.rpc('get_cart_product_hud', { p_product: product })), hud);
+  }
   assert.match(hud.today, /^\d{4}-\d{2}-\d{2}$/);
   for (const section of ['orders', 'waste', 'orderDays', 'wasteDays']) assert.ok(Array.isArray(hud[section]));
   for (const row of hud.orders) assert.deepEqual(Object.keys(row).sort(), ['day', 'kind', 'quantity', 'unit']);
@@ -111,6 +123,7 @@ assert.equal(checked(await anonymous.rpc('get_holiday_orders', workingHoliday)),
 assert.equal(checked(await employee.rpc('get_holiday_orders', workingHoliday)), null);
 assert.equal(checked(await manager.rpc('get_holiday_orders', demoHoliday)), null);
 assert.ok(Array.isArray(checked(await manager.rpc('get_holiday_orders', workingHoliday)).products));
+assert.ok(Array.isArray(checked(await supervisor.rpc('get_holiday_orders', workingHoliday)).products));
 assert.ok(Array.isArray(checked(await anonymous.rpc('get_holiday_orders', demoHoliday)).products));
 assert.ok((await employee.rpc('get_demo_orders', demoPeriod)).error);
 assert.ok((await employee.rpc('get_demo_product_hud', hudProduct)).error);

@@ -3,7 +3,7 @@ import { supabase } from '../../../services/supabase.js';
 export function productHudRpc(account) {
   if (!supabase) return null;
   if (account?.isDemo) return 'get_demo_product_hud';
-  return account?.canEdit ? 'get_cart_product_hud' : null;
+  return account?.canReadProductHud ? 'get_cart_product_hud' : null;
 }
 
 export const hasOfflineHud = (account) => account?.isDemo && !supabase;

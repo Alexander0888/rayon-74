@@ -13,12 +13,15 @@ const settings = parseEnv(readFileSync('.env.shared.local', 'utf8'));
 if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(settings.VITE_SUPABASE_URL).hostname)) {
   throw new Error('Shared UI checks must never target a hosted database.');
 }
-const account = JSON.parse(readFileSync('supabase/demo-accounts.local', 'utf8')).find(({ role }) => role === 'manager');
+const accounts = JSON.parse(readFileSync('supabase/demo-accounts.local', 'utf8'));
+const account = accounts.find(({ role }) => role === 'manager');
+const supervisor = accounts.find(({ role }) => role === 'super_manager');
+const employee = accounts.find(({ role }) => role === 'employee');
 
-async function login(page) {
+async function login(page, credentials = account) {
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
-  await page.getByLabel('Adresse e-mail', { exact: true }).fill(account.email);
-  await page.getByLabel('Mot de passe', { exact: true }).fill(account.password);
+  await page.getByLabel('Adresse e-mail', { exact: true }).fill(credentials.email);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(credentials.password);
   await page.getByRole('dialog').getByRole('button', { name: 'Se connecter', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible();
 }
@@ -973,7 +976,7 @@ test.describe('walking with a product HUD on a touchscreen', () => {
   }
 });
 
-test('the virtual visit protects a draft and publishes it for a new visitor', async ({ page, browser }) => {
+test('a super manager can protect a draft and publish it for a new visitor', async ({ page, browser }) => {
   test.setTimeout(160_000);
   const client = createClient(settings.VITE_SUPABASE_URL, settings.VITE_SUPABASE_PUBLISHABLE_KEY,
     { auth: { persistSession: false, autoRefreshToken: false } });
@@ -996,7 +999,7 @@ test('the virtual visit protects a draft and publishes it for a new visitor', as
     await page.getByRole('button', { name: 'Compris' }).click();
     await expect(page.getByRole('button', { name: 'À pied', exact: true })).toBeEnabled({ timeout: 60_000 });
     await expect(moveMode).toHaveCount(0);
-    await login(page);
+    await login(page, supervisor);
     await expect(moveMode).toBeEnabled({ timeout: 60_000 });
     await expect(save).toHaveCount(0);
     await moveMode.click();
@@ -1058,7 +1061,7 @@ test('the virtual visit protects a draft and publishes it for a new visitor', as
   } finally {
     const current = await publishedLayout();
     if (current.revision === initial.revision + 1 && current.layout?.fixtures['fence-15']?.x === movedFence.x) {
-      const { error: signInError } = await client.auth.signInWithPassword({ email: account.email, password: account.password });
+      const { error: signInError } = await client.auth.signInWithPassword({ email: supervisor.email, password: supervisor.password });
       expect(signInError).toBeNull();
       const { error } = await client.rpc('publish_visit_layout', { expected_revision: current.revision, snapshot: base });
       expect(error).toBeNull();
@@ -1148,18 +1151,72 @@ test('guests browse several demo months and open a HUD for another catalog item'
   await expect(wasteRows).toHaveCount(30);
 });
 
-test('an employee keeps restricted access to the working orders and waste', async ({ page }) => {
-  const employee = JSON.parse(readFileSync('supabase/demo-accounts.local', 'utf8')).find(({ role }) => role === 'employee');
-  await page.goto('/#/orders');
-  await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Adresse e-mail', { exact: true }).fill(employee.email);
-  await dialog.getByLabel('Mot de passe', { exact: true }).fill(employee.password);
-  await dialog.getByRole('button', { name: 'Se connecter', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Un compte gestionnaire est nécessaire');
-  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
-  await expect(page.getByText('Connectez-vous avec un compte gestionnaire pour consulter les commandes.')).toBeVisible();
-  await page.goto('/#/waste');
-  await expect(page.getByText('Connectez-vous avec un compte gestionnaire pour consulter les pertes.')).toBeVisible();
-  await expect(page.getByText('Mode démo', { exact: true })).toHaveCount(0);
+test('an employee can sign in, read product HUD data and sign out without report access', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.goto('/');
+  await login(page, employee);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const reports = [];
+  page.on('request', (request) => {
+    if (/\/rpc\/get_(orders_for_delivery|holiday_orders|waste_dashboard|demo_)/.test(request.url())) reports.push(request.url());
+  });
+  for (const path of ['orders', 'holiday-orders', 'waste']) {
+    await expect(page.locator(`a[href="#/${path}"]`)).toHaveCount(0);
+  }
+  for (const path of ['orders', 'holiday-orders', 'waste']) {
+    await page.goto('/#/' + path);
+    await expect(page.getByText(/réservée aux gestionnaires/)).toBeVisible();
+    await expect(page.getByText('Mode démo', { exact: true })).toHaveCount(0);
+  }
+  await page.goto('/#/herbs');
+  await expect(page.locator('.stand-heading h2')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Éditeur' })).toHaveCount(0);
+  await page.goto('/#/visit');
+  const hud = page.getByRole('button', { name: 'Mode HUD', exact: true });
+  await expect(hud).toBeEnabled({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Mode déplacement' })).toHaveCount(0);
+  await hud.click();
+  const response = page.waitForResponse(/\/rpc\/get_cart_product_hud$/);
+  await page.getByRole('button', { name: /Voir les données.*Avocat Hass/ }).click();
+  const working = await response;
+  expect(working.ok()).toBeTruthy();
+  expect((await working.json()).orders).toBeInstanceOf(Array);
+  await expect(page.getByRole('button', { name: '30 jours' })).toBeVisible();
+  expect(reports).toEqual([]);
+  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await expect(page.getByText('Mode démo', { exact: true }).first()).toBeVisible();
+});
+
+test('a manager can rearrange the tour temporarily but cannot save or export changes', async ({ page }) => {
+  test.setTimeout(120_000);
+  const writes = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/rpc/publish_visit_layout')) writes.push(request.url());
+  });
+  await page.goto('/');
+  await login(page);
+  await page.goto('/#/visit');
+  const moveMode = page.getByRole('button', { name: 'Mode déplacement' });
+  await expect(moveMode).toBeEnabled({ timeout: 60_000 });
+  await moveMode.click();
+  await expect(page.getByText(/Essai temporaire/)).toBeVisible();
+  const changed = defaultVisitLayout();
+  changed.fixtures = { ...changed.fixtures, 'fence-15': { x: 3, z: 4, yaw: 0 } };
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'layout.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(changed)),
+  });
+  await page.getByRole('dialog').getByRole('button', { name: 'Importer la disposition' }).click();
+  await expect(page.getByRole('button', { name: 'Enregistrer les modifications' })).toHaveCount(0);
+  await moveMode.click();
+  const actions = page.getByLabel('Actions de la scène', { exact: true });
+  await actions.click();
+  await expect(page.getByRole('button', { name: 'Exporter la disposition' })).toBeDisabled();
+  await actions.click();
+  await page.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Accueil', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Les outils du rayon' })).toBeVisible();
+  await page.goto('/#/visit');
+  await expect(moveMode).toBeEnabled({ timeout: 60_000 });
+  await actions.click();
+  await expect(page.getByRole('button', { name: 'Exporter la disposition' })).toBeEnabled();
+  expect(writes).toEqual([]);
 });

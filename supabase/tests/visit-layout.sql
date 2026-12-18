@@ -3,7 +3,7 @@ begin;
 do $$
 declare
   manager_id uuid := gen_random_uuid();
-  admin_id uuid := gen_random_uuid();
+  supervisor_id uuid := gen_random_uuid();
   employee_id uuid := gen_random_uuid();
   first_layout jsonb := '{"format":"rayon74-visit-layout","version":1,"sceneRevision":1,
     "fixtures":{"fence-15":{"x":3,"z":4,"yaw":0}},"crates":{},"copies":{}}';
@@ -12,9 +12,14 @@ declare
   saved public.published_visit_layout;
 begin
   select revision into strict starting_revision from public.published_visit_layout where id = 1;
-  insert into auth.users (id) values (manager_id), (admin_id), (employee_id);
+  insert into auth.users (id) values (manager_id), (supervisor_id), (employee_id);
   insert into public.rayon_members (user_id, role)
-  values (manager_id, 'manager'), (admin_id, 'admin'), (employee_id, 'employee');
+  values (manager_id, 'manager'), (supervisor_id, 'super_manager'), (employee_id, 'employee');
+  begin
+    update public.rayon_members set role = 'admin' where user_id = employee_id;
+    raise exception 'Removed role still accepted';
+  exception when check_violation then null;
+  end;
 
   set local role anon;
   if not exists (select 1 from public.published_visit_layout where id = 1) then
@@ -37,8 +42,20 @@ begin
 
   perform set_config('request.jwt.claim.sub', manager_id::text, true);
   begin
+    perform public.publish_visit_layout(starting_revision, first_layout);
+    raise exception 'Manager previews must not be published';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.rayon_members set role = 'super_manager' where user_id = manager_id;
+    raise exception 'A manager must not promote themselves';
+  exception when insufficient_privilege then null;
+  end;
+
+  perform set_config('request.jwt.claim.sub', supervisor_id::text, true);
+  begin
     update public.published_visit_layout set layout = first_layout where id = 1;
-    raise exception 'A manager must publish through the revision-checked function';
+    raise exception 'A super manager must publish through the revision-checked function';
   exception when insufficient_privilege then null;
   end;
   begin
@@ -48,14 +65,13 @@ begin
   end;
   saved := public.publish_visit_layout(starting_revision, first_layout);
   if saved.revision <> starting_revision + 1 or saved.layout <> first_layout then
-    raise exception 'The manager publication must update the layout and revision';
+    raise exception 'The super manager publication must update the layout and revision';
   end if;
   saved := public.publish_visit_layout(starting_revision, first_layout);
   if saved.revision <> starting_revision + 1 then
     raise exception 'Retrying the same publication must keep its revision';
   end if;
 
-  perform set_config('request.jwt.claim.sub', admin_id::text, true);
   begin
     perform public.publish_visit_layout(starting_revision, second_layout);
     raise exception 'An older draft must not overwrite a newer publication';
@@ -63,7 +79,7 @@ begin
   end;
   saved := public.publish_visit_layout(starting_revision + 1, second_layout);
   if saved.revision <> starting_revision + 2 then
-    raise exception 'An administrator must be able to publish';
+    raise exception 'A super manager must be able to publish';
   end if;
   reset role;
 

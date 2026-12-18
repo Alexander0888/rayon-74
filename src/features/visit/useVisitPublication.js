@@ -72,11 +72,11 @@ export function useVisitPublication(canPublish) {
     }
   }
 
-  function discard() {
+  const discard = useCallback(() => {
     const saved = session.current?.saved;
     if (saved) change(saved);
     return saved;
-  }
+  }, [change]);
 
   return { shared: Boolean(supabase), dirty, saving, loadFailed, notice, open, change, save, discard };
 }

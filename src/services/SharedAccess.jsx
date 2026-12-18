@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { fr } from '../content/fr.js';
+import { permissionsFor } from './permissions.js';
 
 export function AccessScreen({ children }) {
   return (
@@ -45,12 +46,12 @@ function SignIn({ client, membership, onSuccess, onClose }) {
     }
   }
 
-  const message = error || (membership?.error ? fr.connectionError : membership ? fr.noManagerAccess : '');
+  const message = error || (membership?.error ? fr.connectionError : membership ? fr.noMemberAccess : '');
 
   return (
     <dialog ref={dialog} aria-labelledby="sign-in-title"
       onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }}>
-      <h2 id="sign-in-title">{fr.managerSignIn}</h2>
+      <h2 id="sign-in-title">{fr.teamSignIn}</h2>
       <form className="access-form" onSubmit={submit}>
         <label>{fr.email}<input name="email" type="email" autoComplete="username" autoFocus required /></label>
         <label>{fr.password}<input name="password" type="password" autoComplete="current-password" required /></label>
@@ -97,12 +98,12 @@ export function SharedAccess({ client, children }) {
 
   const currentMembership = userId && membership?.userId === userId && membership.attempt === attempt
     ? membership : null;
-  const canEdit = currentMembership?.role === 'manager';
-  const canPublishVisit = canEdit || currentMembership?.role === 'admin';
+  const permissions = permissionsFor(currentMembership?.role);
+  const { canEdit, isMember } = permissions;
 
   useEffect(() => {
-    if (canPublishVisit) setLoginOpen(false);
-  }, [canPublishVisit]);
+    if (isMember) setLoginOpen(false);
+  }, [isMember]);
 
   async function signOut() {
     setSignOutError(false);
@@ -119,16 +120,16 @@ export function SharedAccess({ client, children }) {
   return (
     <>
       {children({
-        workspaceKey: canPublishVisit ? userId : 'public',
-        canEdit, canPublishVisit,
+        workspaceKey: isMember ? userId : 'public',
+        ...permissions,
         isDemo: userId === null,
         accessPending: userId === undefined || Boolean(userId && !currentMembership),
         startEditing: canEdit && loginOpen,
-        signIn: canPublishVisit ? undefined : () => setLoginOpen(true),
-        signOut: canPublishVisit ? signOut : undefined,
+        signIn: isMember ? undefined : () => setLoginOpen(true),
+        signOut: userId && currentMembership ? signOut : undefined,
         signOutError,
       })}
-      {loginOpen && !canPublishVisit && (
+      {loginOpen && !isMember && (
         <SignIn client={client} membership={currentMembership} onClose={() => setLoginOpen(false)} onSuccess={(id) => {
           setUserId(id);
           setAttempt((value) => value + 1);

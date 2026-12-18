@@ -184,7 +184,7 @@ export default function HolidayOrdersPage() {
       <SectionBreadcrumb title={title} />
       <header className="page-heading waste-heading"><h1>{title}</h1></header>
       {account.signOutError && <p className="notice error" role="alert">{fr.connectionError}</p>}
-      {supabase && (account.canEdit || account.isDemo)
+      {supabase && (account.canReadReports || account.isDemo)
         ? <HolidayDashboard key={account.workspaceKey} isDemo={account.isDemo} />
         : <p className="waste-panel waste-status" role="status">{account.accessPending ? fr.loading : supabase ? orders.access : orders.unavailable}</p>}
     </main>

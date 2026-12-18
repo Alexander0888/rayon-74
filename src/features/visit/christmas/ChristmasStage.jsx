@@ -193,15 +193,34 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
   const hud = useProductHud(viewer, canvas, ready && showDepartment, account);
   const { layer: hudLayer, setSelection: setHudSelection } = hud;
   const publication = useVisitPublication(account.canPublishVisit);
-  const { open: openLayout, change: changeLayout, dirty, saving } = publication;
-  const editable = !publication.shared || (account.canPublishVisit && !publication.loadFailed);
-  const leaveBlocked = dirty || saving;
+  const { open: openLayout, change: changeLayout, discard, dirty, saving } = publication;
+  const editable = !publication.shared || (account.canEditVisit && !publication.loadFailed);
+  const canPublish = account.canPublishVisit && editable;
+  const temporaryLayout = publication.shared && editable && !canPublish;
+  const canExport = !publication.shared || canPublish || (!dirty && !editing);
+  const leaveBlocked = (canPublish && dirty) || saving;
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     leaveBlocked && currentLocation.pathname !== nextLocation.pathname);
   const leavingPage = blocker.state === 'blocked';
   const leaveDialog = leavingPage || confirmSignOut;
 
   useEffect(() => { document.title = pageTitle(scene.title); }, [scene.title]);
+  // Changing accounts in another tab must not carry over a draft or its undo history.
+  const previousWorkspace = useRef(account.workspaceKey);
+  useEffect(() => {
+    const previous = previousWorkspace.current;
+    previousWorkspace.current = account.workspaceKey;
+    if (previous === account.workspaceKey || previous === 'public') return;
+    const saved = discard();
+    if (saved) viewer.current?.resetLayout(saved);
+    viewer.current?.setEditing(false);
+    setEditing(false);
+    setConfirmSignOut(false);
+    setConfirmation(null);
+    setImportText(null);
+    setShowCatalog(false);
+    setNotice('');
+  }, [account.workspaceKey, discard]);
   useEffect(() => {
     if (blocker.state === 'blocked' && !leaveBlocked) blocker.proceed();
   }, [blocker, leaveBlocked]);
@@ -306,7 +325,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
     void account.signOut?.();
   }
   function requestSignOut() {
-    if (dirty) setConfirmSignOut(true);
+    if (dirty && canPublish) setConfirmSignOut(true);
     else signOut();
   }
   async function saveAndLeave() {
@@ -321,7 +340,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
       blocker.proceed();
       return;
     }
-    const saved = publication.discard();
+    const saved = discard();
     if (saved) viewer.current?.resetLayout(saved);
     signOut();
   }
@@ -343,6 +362,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
     setConfirmation(command);
   }
   function downloadLayout() {
+    if (!canExport) return;
     const data = viewer.current?.exportArrangement();
     if (!data) return;
     closeOperations();
@@ -397,7 +417,8 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
   const placementBlocked = product?.blocked ?? (crate ? departmentVisit.cratePlaceBlocked : copy.fixturePlaceBlocked);
   const placementNote = selection?.placementBlocked ? placementBlocked : selection?.moving ? placementHelp : '';
   const layoutNotice = publication.notice?.message || (publication.loadFailed ? visitPublication.loadFailed : '') ||
-    notice || (storageBlocked ? copy.saveFailure : '');
+    notice || (storageBlocked ? copy.saveFailure : '') ||
+    (temporaryLayout && (editing || dirty) ? visitPublication.preview : '');
   const dialogCopy = confirmation === 'importArrangement' ? copy : scene;
   const editRequired = editing ? undefined : copy.enableEdit;
   return <>
@@ -408,7 +429,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
       <header className="noel-heading">
         <h1>{scene.title}</h1>
         <div className="noel-heading-actions">
-          {dirty && editable && (
+          {dirty && canPublish && (
             <button type="button" className="noel-add noel-publish-layout" aria-label={visitPublication.save}
               title={visitPublication.save} aria-busy={saving} disabled={saving || selection?.moving}
               onClick={() => void publication.save()}>
@@ -458,7 +479,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
                   </button>
                 </>
               )}
-              <button type="button" disabled={!ready} onClick={downloadLayout}>
+              <button type="button" disabled={!ready || !canExport} onClick={downloadLayout}>
                 <Download size={16} aria-hidden="true" />{copy.exportArrangement}
               </button>
               {editable && <button type="button" disabled={!ready || !editing} title={editRequired} onClick={() => {
@@ -607,12 +628,12 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
             setConfirmation(null);
           }} />
       )}
-      {leaveDialog && (
+      {leaveDialog && canPublish && (
         <PlanDialog title={visitPublication.leaveTitle}
-          descriptions={[editable ? visitPublication.leaveDescription : visitPublication.signInToPublish]}
+          descriptions={[visitPublication.leaveDescription]}
           action={saving ? fr.saving : visitPublication.saveAndLeave} cancelLabel={visitPublication.stay}
           extraAction={{ label: visitPublication.discardAndLeave, onClick: discardAndLeave }}
-          pending={saving} confirmDisabled={!editable} error={publication.notice?.error ? publication.notice.message : null}
+          pending={saving} error={publication.notice?.error ? publication.notice.message : null}
           onClose={stay} onConfirm={saveAndLeave} />
       )}
     </main>
