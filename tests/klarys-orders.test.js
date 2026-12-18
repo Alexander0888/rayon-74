@@ -93,6 +93,45 @@ test('SQL импорта сохраняет период выгрузки даж
   assert.match(sql, /commit;\n$/)
 })
 
+test('поиск в HAR отделён от общей выдачи и не добавляет покрытие периода', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'klarys-filter-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const url = `https://klarys.app/api/buyer/orders/?delivery_location_id=7636&buyer_company_id=71408&from_delivery_date=${date}&to_delivery_date=${date}`
+  const entry = (suffix, body) => ({
+    request: { method: 'GET', url: url + suffix },
+    response: { status: 200, content: { text: JSON.stringify(body) } },
+    startedDateTime: '2026-08-10T05:00:00Z',
+  })
+  const selected = entry('&q_items=oliv', page([order(1, [item(10), item(11)])]))
+  const har = { log: { entries: [entry('', page([])), selected, entry('&q_items=autre', page([]))] } }
+  assert.equal(pagesFromHar(har, date, date).pages[0].count, 0)
+  assert.throws(() => pagesFromHar({ log: { entries: [selected] } }, date, date))
+  assert.throws(() => pagesFromHar(har, date, date, 'oli'))
+  const file = join(dir, 'orders.har')
+  writeFileSync(file, JSON.stringify(har))
+  const input = execFileSync(process.execPath, ['scripts/read-klarys-orders.js', date, '1', file,
+    '--q-items', 'oliv', '--out', dir], { encoding: 'utf8' }).trim().split('\n').at(-1)
+  const snapshot = JSON.parse(readFileSync(input))
+  assert.equal(snapshot.q_items, 'oliv')
+  assert.equal(snapshot.line_count, 2)
+  const output = join(dir, 'olives.sql')
+  const prepare = (...args) => execFileSync(process.execPath,
+    ['scripts/prepare-klarys-import.js', input, output, ...args], { stdio: 'pipe' })
+  assert.throws(() => prepare('--category', 'À classer'))
+  prepare('--category', 'Olives')
+  const sql = readFileSync(output, 'utf8')
+  assert.doesNotMatch(sql, /klarys_imports/)
+  assert.match(sql, /category_override = excluded.category_override/)
+  assert.equal(sql.match(/E'Olives'/g).length, 2)
+  delete snapshot.q_items
+  writeFileSync(input, JSON.stringify(snapshot))
+  const plain = join(dir, 'plain.sql')
+  const args = ['scripts/prepare-klarys-import.js', input, plain]
+  assert.throws(() => execFileSync(process.execPath, [...args, '--category', 'Olives'], { stdio: 'pipe' }), /категорий/)
+  execFileSync(process.execPath, args)
+  assert.doesNotMatch(readFileSync(plain, 'utf8'), /category_override/)
+})
+
 test('HAR отбирает страницы нужного периода и учитывает выставленные счета', () => {
   const from = '2026-08-01'
   const to = '2026-08-31'

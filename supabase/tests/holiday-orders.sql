@@ -17,6 +17,9 @@ from (values
   (7, 5, 40, 7, 'cancelled'), (8, 5, 21, 7, 'unclassified')
 ) f(n, pack, quantity, unit, status);
 
+-- Only this line gets the confirmed category, even for identical variants.
+update public.klarys_order_lines set category_override = 'Olives' where id = -7401203;
+
 insert into public.klarys_orders (id, marketplace_id, department, delivery_location_id, order_date, delivery_date, status, source_captured_at)
 values (-7401202, 139, 'RY74', 7636, '2002-12-07', '2002-12-09', 'ordered', now());
 insert into public.klarys_order_lines (id, order_id, product_name, manor_variant, ordered_quantity, ordered_unit_id,
@@ -76,11 +79,15 @@ begin
   if (result->'days') is distinct from '["2001-12-01","2001-12-02","2001-12-03"]'::jsonb
   then raise exception 'Missing dates were counted as covered, or an imported zero was lost'; end if;
   if jsonb_array_length(result->'products') <> 4 or not (result->'products' @> '[
-    {"per_box":5,"is_bio":false,"unit":7,"quantities":{"2001-12-02":5}},
-    {"per_box":8,"is_bio":true,"unit":7,"quantities":{"2001-12-02":1}},
+    {"per_box":5,"category":null,"is_bio":false,"unit":7,"quantities":{"2001-12-02":5}},
+    {"per_box":8,"category":"Olives","is_bio":true,"unit":7,"quantities":{"2001-12-02":1}},
     {"unit":6,"quantities":{"2001-12-02":4}},
     {"unit":5,"quantities":{"2001-12-02":2.5}}]'::jsonb)
   then raise exception 'Confirmed amounts, packing or units differ from Klarys'; end if;
+  if not (public.get_orders_for_delivery('2001-12-02')->'lines' @> '[
+    {"id":-7401203,"category":"Olives","product_name":"Mandarine test"},
+    {"id":-7401202,"category":null}]')
+  then raise exception 'Line category differs between the two order reports'; end if;
   result := public.get_holiday_orders('2002-12-09', '2002-12-09', false);
   if jsonb_array_length(result->'products') <> 2 or not (result->'products' @> '[
     {"unit":7,"quantities":{"2002-12-09":4},"pending_quantities":{"2002-12-09":12}},

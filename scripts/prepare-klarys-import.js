@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { isDate } from './read-klarys-orders.js'
+import { orders as labels } from '../src/content/fr.js'
 
 function sqlLiteral(value) {
   if (value == null) return 'null'
@@ -21,7 +22,7 @@ function upsert(table, rows, keys = ['id']) {
 
 async function main() {
   const { positionals: [input, output], values } = parseArgs({ allowPositionals: true, options: {
-    'bio-only': { type: 'boolean' },
+    'bio-only': { type: 'boolean' }, category: { type: 'string' },
   } })
   if (!input || !output) throw new Error('Укажите путь к снимку JSON и путь к новому файлу SQL')
   const snapshot = JSON.parse(await readFile(input, 'utf8'))
@@ -30,6 +31,16 @@ async function main() {
       snapshot.delivery_location_id !== 7636 || !Number.isFinite(Date.parse(capturedAt)) ||
       !Array.isArray(snapshot.orders) || snapshot.orders.length !== snapshot.order_count) {
     throw new Error('Ожидается проверенный снимок заказов отдела 74')
+  }
+
+  const filtered = Object.hasOwn(snapshot, 'q_items')
+  if (filtered && (typeof snapshot.q_items !== 'string' || !snapshot.q_items.trim())) {
+    throw new Error('В снимке не указан фильтр товара')
+  }
+  const category = values.category
+  if (category !== undefined && (!filtered || values['bio-only'] || category === labels.groups.unclassified ||
+      !Object.values(labels.groups).includes(category))) {
+    throw new Error('Укажите одну из шести категорий только для отдельной выборки по товару')
   }
 
   const orders = snapshot.orders.map(order => ({
@@ -61,6 +72,8 @@ async function main() {
       price_at_order_creation: line.price_at_order_creation,
     },
     source_captured_at: capturedAt,
+    // Omit this column on normal reimports so a confirmed category survives.
+    ...(category === undefined ? {} : { category_override: category }),
   })))
   if (lines.length !== snapshot.line_count) throw new Error('Число строк не совпадает со счётчиком снимка')
   if (values['bio-only']) {
@@ -85,7 +98,7 @@ async function main() {
       orders.some(({ delivery_date }) => !isDate(delivery_date) || delivery_date < from || delivery_date > to)) {
     throw new Error('Даты доставки не совпадают с периодом снимка Klarys')
   }
-  const coverage = upsert('klarys_imports', [{
+  const coverage = filtered ? '' : upsert('klarys_imports', [{
     department: snapshot.department, delivery_location_id: snapshot.delivery_location_id,
     covered_from: from, covered_to: to, source_captured_at: capturedAt,
   }], ['department', 'delivery_location_id', 'covered_from', 'covered_to'])
@@ -93,6 +106,7 @@ async function main() {
     upsert('klarys_orders', orders) + upsert('klarys_order_lines', lines) + coverage + 'commit;\n'
   await writeFile(output, sql, { mode: 0o600, flag: 'wx' })
   console.log(`Подготовлено заказов ${orders.length}, товарных строк ${lines.length}`)
+  if (filtered) console.log('Выборка по товару. Полное покрытие периода не регистрируется.')
 }
 
 main().catch(error => {

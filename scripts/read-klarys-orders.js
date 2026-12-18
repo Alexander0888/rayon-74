@@ -130,7 +130,7 @@ async function readJson(file) {
   try { return JSON.parse(raw) } catch { throw new Error(`Файл ${file} не содержит корректный JSON`) }
 }
 
-export function pagesFromHar(har, from, to) {
+export function pagesFromHar(har, from, to, itemFilter = '') {
   check(Array.isArray(har?.log?.entries), 'В файле HAR нет списка запросов')
   const responses = new Map()
   for (const { request, response, startedDateTime } of har.log.entries) {
@@ -140,7 +140,8 @@ export function pagesFromHar(har, from, to) {
     const query = url.searchParams
     if (query.get('from_delivery_date') !== from || query.get('to_delivery_date') !== to ||
       query.get('delivery_location_id') !== '7636' || query.get('buyer_company_id') !== '71408' ||
-      query.get('status') || query.get('created_by_users_id')) continue
+      query.get('status') || query.get('created_by_users_id') ||
+      (query.get('q_items') ?? '') !== itemFilter || query.getAll('q_items').length > 1) continue
     const offset = Number(query.get('offset') ?? '0')
     check(Number.isSafeInteger(offset) && offset >= 0, 'Некорректное смещение страницы в HAR')
     const content = response.content
@@ -168,7 +169,7 @@ export function pagesFromHar(har, from, to) {
 
 async function main() {
   const { positionals: [period, expectedInput, ...files], values } = parseArgs({
-    allowPositionals: true, options: { refs: { type: 'string' }, out: { type: 'string' } },
+    allowPositionals: true, options: { refs: { type: 'string' }, out: { type: 'string' }, 'q-items': { type: 'string' } },
   })
   check(period && files.length && (/^\d+$/.test(expectedInput ?? '') || expectedInput === 'auto'),
     'Укажите дату или период, число заказов или auto и файл HAR либо файлы ответов по порядку. Дополнительно: --refs файл --out каталог')
@@ -176,12 +177,16 @@ async function main() {
   check(extraDate === undefined, 'В периоде должны быть две даты, разделённые двумя точками')
   const references = values.refs ? await readJson(values.refs) : {}
   const inputs = await Promise.all(files.map(readJson))
-  const { pages, capturedAt } = files.length === 1 && files[0].toLowerCase().endsWith('.har')
-    ? pagesFromHar(inputs[0], from, to) : { pages: inputs }
+  const isHar = files.length === 1 && files[0].toLowerCase().endsWith('.har')
+  const itemFilter = values['q-items']
+  check(itemFilter === undefined || (isHar && itemFilter.trim()), 'Для --q-items нужны один HAR и непустой фильтр товара')
+  const { pages, capturedAt } = isHar ? pagesFromHar(inputs[0], from, to, itemFilter) : { pages: inputs }
   const expected = expectedInput === 'auto' ? pages[0]?.count : Number(expectedInput)
   const data = parsePeriod(pages, from, to, expected, references)
+  // Klarys returns complete orders matching a search, not every order in the date range.
+  if (itemFilter) data.q_items = itemFilter
   const summaryDates = from === to ? { date: from } : { from, to }
-  console.log(JSON.stringify({ ...summaryDates, orders: data.order_count, lines: data.line_count, quantities: totals(data) }))
+  console.log(JSON.stringify({ ...summaryDates, q_items: data.q_items, orders: data.order_count, lines: data.line_count, quantities: totals(data) }))
   if (!values.out) return
   const times = await Promise.all(files.map(file => stat(file)))
   const savedAt = new Date(Math.max(...times.map(s => s.mtimeMs))).toISOString()
