@@ -24,6 +24,27 @@ function addLoaf(model, pastry, { x, y = 0, z, width, length, rotation = 0, tint
 export function stockBakeryCounter(model, materials, pastry, stand) {
   const { d } = stand;
   const servingDeck = model.child([0, counterShelfY + 0.018, -0.063], [0.143, 0, 0]);
+  if (materials.full) {
+    const count = Math.round(stand.w / 0.437);
+    const span = (stand.w - 0.06) / count;
+    const rand = randomSource(425);
+    for (let i = 0; i < count; i++) {
+      const x = (i + 0.5 - count / 2) * span;
+      servingDeck.box(materials.finish, [x, 0, 0], [span - 0.006, 0.022, d - 0.21]);
+      servingDeck.box(materials.wood, [x, 0.014, 0.401], [span - 0.006, 0.023, 0.025]);
+      servingDeck.box(materials.seal, [x, 0.032, 0.422], [0.072, 0.043, 0.007], [-0.24, 0, 0]);
+      servingDeck.box(pastry.dust, [x, 0.034, 0.426], [0.051, 0.006, 0.001], [-0.24, 0, 0]);
+      const rows = i % 3 === 0 ? 2 : 4;
+      for (let j = 0; j < 3; j++) for (let k = 0; k < rows; k++) {
+        addLoaf(servingDeck, pastry, {
+          x: x + (j - 1) * span * 0.31, y: 0.014, z: (k + 0.5 - rows / 2) * 0.78 / rows,
+          width: 0.112, length: 0.678 / rows, rotation: (rand() - 0.5) * 0.11,
+          tint: [0xffce8c, 0xda9653, 0xdfb079][i % 3],
+        });
+      }
+    }
+    return;
+  }
   for (let index = 0; index < 4; index++) {
     const x = (index + 0.5 - 2) * 0.458;
     servingDeck.box(materials.finish, [x, 0, 0], [0.450, 0.023, d - 0.21]);
@@ -94,7 +115,7 @@ export function makeBreadLayout(m, materials, pastry, textures, stand) {
     for (let row = 0; row < rows; row++) {
       const z = (row + 0.5 - rows / 2) * rowDepth;
       const grid = basket(x, z, rowDepth - 0.012, pitch - 0.015, long);
-      const count = long ? (column + row) % 3 : 2 + Math.floor(random() * 3);
+      const count = long ? (materials.full ? 4 : (column + row) % 3) : 2 + Math.floor(random() * 3);
       for (let i = 0; i < count; i++) {
         const shift = (i + 0.5 - count / 2) * ((pitch - 0.062) / count);
         const width = long ? 0.066 : Math.min(0.109, (pitch - 0.06) / count);

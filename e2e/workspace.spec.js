@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { cells } from '../src/features/visit/carrot/layout.js';
-import { defaultVisitLayout } from '../src/features/visit/layoutStorage.js';
+import { defaultDecemberLayout, defaultVisitLayout } from '../src/features/visit/layoutStorage.js';
 import { saladIds, saladSlots } from '../src/features/visit/salads/layout.js';
 import { chooseHerb, confirm, filled, noOverflow, openEditor, selectTemplate, templateAction } from './helpers.js';
 
@@ -172,6 +172,132 @@ test('the virtual visit opens the combined map and acknowledges its draft notice
   await page.keyboard.press('Escape');
   await expect(draft).toBeHidden();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Visite du rayon');
+});
+
+test('December fixtures fit the room and all landmarks are connected on foot', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const { makeMaterials } = await import('/src/features/visit/christmas/materials.js');
+    const { makeTree } = await import('/src/features/visit/christmas/tree.js');
+    const { treeFixture } = await import('/src/features/visit/christmas/fixtures.js');
+    const { createFixtureEditor } = await import('/src/features/visit/fixtureEditor.js');
+    const { containsFootprint, overlapsFootprint } = await import('/src/features/visit/floorGeometry.js');
+    const { createDepartment } = await import('/src/features/visit/room/department.js');
+    const renderer = { capabilities: { getMaxAnisotropy: () => 4 } };
+    const materials = await makeMaterials(renderer, { includeFloor: false });
+    const department = await createDepartment(materials, renderer, new AbortController().signal);
+    const { room, corner, views } = department;
+    const tree = makeTree(materials);
+    const fir = treeFixture(tree);
+    fir.node.position.set(room.tree.x, 0, room.tree.z);
+    corner.add(fir.node);
+    const editor = createFixtureEditor(corner, [...department.fixtures, fir], room.bounds, {});
+    const fixtures = editor.footprints();
+    const problems = [];
+    for (const [index, a] of fixtures.entries()) {
+      if (!containsFootprint(room.bounds, a) || /^(fence-|partition-|bakery-wall-\d|covered-)/.test(a.id)) problems.push(a.id);
+      for (const b of fixtures.slice(index + 1)) {
+        // The mitred pair has a common diagonal, tested at each end in visit-room.test.js.
+        if (a.id === 'pastry' && b.id === 'pastry-case') continue;
+        if (overlapsFootprint(a, b)) problems.push(a.id + ' / ' + b.id);
+      }
+    }
+    const { left, right, back, front } = room.bounds;
+    const step = 0.08;
+    const width = Math.floor((right - left) / step) + 1;
+    const marks = new Uint8Array(width * (Math.floor((front - back) / step) + 1));
+    const cell = ({ x, z }) => Math.round((x - left) / step) + width * Math.round((z - back) / step);
+    const todo = [cell(views.aisle.start)];
+    for (let i = 0; i < todo.length; i++) {
+      const at = todo[i];
+      for (const next of [at - 1, at + 1, at - width, at + width]) {
+        if (next < 0 || next >= marks.length || marks[next] || Math.abs(next % width - at % width) > 1) continue;
+        const x = left + (next % width) * step, z = back + Math.floor(next / width) * step;
+        if (!editor.pathOpen(x, z)) marks[next] = 1;
+        else { marks[next] = 2; todo.push(next); }
+      }
+    }
+    for (const [name, { start }] of Object.entries(views)) {
+      if (!editor.pathOpen(start.x, start.z) || marks[cell(start)] !== 2) problems.push(name);
+    }
+    for (const x of [-room.doorway, 0]) if (editor.pathOpen(x, -0.52)) problems.push('reserve jamb');
+    if (editor.pathOpen(-0.68, -0.91) || !editor.pathOpen(-0.68, -0.53)) problems.push('reserve');
+    if (department.editors.find((e) => e.kind === 'pear-crate').ids.length !== 24) problems.push('apple count');
+    editor.dispose();
+    tree.dispose();
+    department.dispose();
+    materials.dispose();
+    return problems;
+  });
+  expect(result).toEqual([]);
+});
+
+test('December preserves the previous layout and keeps editing local', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const previous = JSON.stringify({ ...defaultVisitLayout(), crates: { 'pastry-product-1:6': { x: 2, z: 3, yaw: 0 } } });
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/');
+  const webgl = await page.evaluate((old) => {
+    localStorage.setItem('rayon74.visit-layout', old);
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
+  }, previous);
+  test.skip(!webgl, 'WebGL 2 is required for the tour');
+  await page.goto(info.project.name === 'ipad-mini' ? '/#/visit/decembre?vue=door' : '/#/visit/decembre');
+  const canvas = page.locator('canvas.noel-canvas');
+  await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  const views = page.getByRole('combobox', { name: 'Se placer dans le rayon' });
+  if (info.project.name === 'ipad-mini') {
+    await expect(views).toHaveValue('door');
+    await views.selectOption('aisle');
+  }
+  await expect(views).toHaveValue('aisle');
+  const selectorBox = await views.boundingBox();
+  expect(selectorBox.y + selectorBox.height).toBeLessThanOrEqual((await canvas.boundingBox()).y);
+  await expect(page.getByText('Brouillon local')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mode HUD', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Point de vue suivant' }).click();
+  await expect(views).toHaveValue('cross');
+  await page.getByRole('button', { name: 'À pied', exact: true }).click();
+  await views.selectOption('door');
+  await page.keyboard.press('ArrowUp');
+  await page.getByRole('button', { name: 'Vue de dessus' }).click();
+  await views.selectOption('apples');
+  await expect(page.getByRole('button', { name: 'Vue libre', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await noOverflow(page);
+  const operations = page.getByLabel('Actions de la scène', { exact: true });
+  await operations.click();
+  await expect(page.getByText('Voir les cloisons de réserve')).toHaveCount(0);
+  await expect(page.getByText('Ouvrir le plan de décembre')).toHaveCount(0);
+  await operations.click();
+
+  if (info.project.name === 'desktop') {
+    await page.getByRole('button', { name: 'Mode déplacement', exact: true }).click();
+    const file = page.locator('input[type=file]');
+    const upload = async (text) => {
+      await file.setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+      await confirm(page, 'Importer la disposition');
+    };
+    await upload(previous);
+    await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
+    const draft = { ...defaultDecemberLayout(), fixtures: { 'local-sign': { x: 7.63, z: 11.31, yaw: 0.12 } } };
+    await upload(JSON.stringify(draft));
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('rayon74.visit-layout.december-2026')));
+    expect(await saved()).toEqual(draft);
+    await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+    expect(await saved()).toEqual(defaultDecemberLayout());
+    await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
+    expect(await saved()).toEqual(draft);
+    await operations.click();
+    await page.getByRole('button', { name: 'Rétablir le plan de décembre' }).click();
+    await confirm(page, 'Rétablir le plan de décembre');
+    expect(await saved()).toEqual(defaultDecemberLayout());
+  }
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
 });
 
 test('the salad HUD follows original crates in the tour and after loading a swap', async ({ page }, info) => {

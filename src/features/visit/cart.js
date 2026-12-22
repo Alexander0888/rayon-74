@@ -35,11 +35,11 @@ const spring = (() => {
   return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false, curveSegments: 12 });
 })();
 
-function chassis(p, m) {
+export function chassis(p, m, wheelScale) {
   for (const x of [-0.498, 0.498]) {
     p.rod(m.iron, [x, 0.398, -0.42], [x, 0.398, 0.42], 0.023);
     for (const z of [-cartWheelOffsetZ, cartWheelOffsetZ]) {
-      const wheel = p.child([x, 0.398, z]);
+      const wheel = p.child([x, 0.398, z], undefined, wheelScale);
       wheel.put(tyre, m.iron, [0, 0, 0], undefined, [Math.PI / 2, 0, 0]);
       for (let i = 0; i < 14; i++) {
         const a = (i * tau) / 14;

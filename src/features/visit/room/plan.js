@@ -1,0 +1,120 @@
+import { refrigeratedStand } from '../bakery/layout.js';
+import { carrotStand } from '../carrot/layout.js';
+import { shiftMarket } from '../salads/marketPosition.js';
+import { worldOffset } from '../floorGeometry.js';
+
+export const tilePitch = 0.60; // Metres, provisional until the on-site measurement.
+export const quarter = Math.PI / 2;
+
+// The jamb on the salad side of the service door is (0, 0). X points to Fnac,
+// Z to Sushizen. Only distances read on the floor scale with the tile pitch.
+// Cabinet sizes, IFCO footprints, wheels and clearance for the viewer stay metric.
+export function roomPlan(tile = tilePitch) {
+  const grid = (n) => tile * n;
+  // Shared floor intersections in the 17:54:26–17:54:41 sequence. The nearest
+  // grout lines don't pass exactly through the jamb or the display's toe kick.
+  const doorway = 1.50;
+  const pivot = grid(0.91);
+  const face = grid(7.8);
+  const gridOrigin = { x: pivot - grid(0.14), z: face - grid(0.22) };
+  const chilledWidth = 3.75, pizzaWidth = 2.5;
+  const tallStart = pivot + chilledWidth + pizzaWidth;
+  const turn = tallStart + refrigeratedStand.w;
+  const bakeryExtension = 1.58;
+  const north = face + grid(4.2) + carrotStand.w / 2;
+  const veg = north + carrotStand.w + grid(2.8);
+  const fruit = north + 2 * 1.25 + 0.024 + grid(2.5);
+  const market = { x: pivot + 0.30, z: north, yaw: quarter };
+  const citrus = market.x + grid(13.5);
+  const lane = (market.x + 5.95 + citrus) / 2;
+  const fruitEnd = citrus + 4.90;
+  const citrusEnd = fruitEnd + 1.27;
+  const appleFace = fruit + 1.262;
+  const pastry = { x: tallStart + refrigeratedStand.w / 2, z: face - refrigeratedStand.d / 2, yaw: quarter };
+  // At 18:13:02 the long citrus side reaches the clementines. On the reverse
+  // side, the pillar, nuts and weighing scale take the last three crate widths.
+  const stands = {
+    citrus: [citrus + 2.45, north - 0.637, Math.PI, 12],
+    berries: [citrus + 1.85, north + 0.637, 0, 9],
+    mandarins: [citrusEnd - 0.625, north, quarter, 6],
+    tropical: [citrus + 2.45, fruit - 0.637, Math.PI, 12],
+    'pear-stand': [citrus + 2.45, fruit + 0.637, 0, 12],
+    potatoes: [market.x, veg, -quarter, 6],
+    vegetables: [market.x + 2.70, veg - 0.637, Math.PI, 10],
+    greens: [market.x + 2.70, veg + 0.637, 0, 10],
+  };
+  const christmasX = market.x - carrotStand.d / 2 - grid(2.52) - 0.715;
+  const christmasZ = north - 0.10;
+  const tree = { x: christmasX + 0.24, z: christmasZ };
+  const cart = { x: fruitEnd + 0.61, z: fruit, yaw: -quarter };
+  // 18:18:08. Rectification of the seams places the two aisle corners 3.35 m apart
+  // and the pillar 3.22 m to the left and 0.86 m forward of the apple corner.
+  const gift = { x: market.x + 5.56, z: veg + 0.712, yaw: 1.184, size: [0.81, 1, 0.824] };
+  // The wine shelving projects past the side of Sushizen (18:17:38 and 18:17:58).
+  const sushi = { x: fruitEnd + grid(1.8) - 2.16, z: appleFace + grid(4.56) + 1.70, yaw: quarter };
+  const wine = { x: citrus + 3.26, z: appleFace + grid(3.08) + 0.245, yaw: Math.PI };
+  const drinksWidth = 3.79;
+  // The small juice rack sits against the end of the drinks case. Its depth
+  // clearance is independent of the floor measurement along the apple aisle.
+  const juice = { x: wine.x - 1.86, z: sushi.z - drinksWidth / 2 - 0.269, yaw: Math.PI };
+  const ceiling = 3.34;
+  const pillarRadius = 0.226;
+  const pillars = [
+    ['noel-column', christmasX - 0.63, christmasZ],
+    ['gift-column', citrus - grid(5.37), appleFace + grid(1.43)],
+    ['citrus-column', citrus + 4.515, north + 0.265],
+    ['sushi-column', citrus + 4.515, sushi.z + 2.244],
+  ];
+  const woodEdge = citrusEnd + grid(3.8);
+  const bounds = { left: grid(-14), right: woodEdge + 3.64, back: grid(-8), front: sushi.z + 2.62 };
+  const center = { x: (bounds.left + bounds.right) / 2, z: (bounds.front + bounds.back) / 2 };
+  return { tile, gridOrigin, doorway, face, north, veg, citrus, citrusEnd, fruit, appleFace, fruitEnd, lane,
+    pivot, chilledWidth, pizzaWidth, tallStart, turn, bakeryExtension, bounds, center, market, pastry, stands, tree,
+    cart, gift, christmasX, christmasZ, ceiling, pillarRadius, pillars, woodEdge, sushi, wine, drinksWidth, juice };
+}
+
+export const room = roomPlan();
+
+// Turn each linked set around its existing anchor. The crate and product editors
+// receive the resulting stand transforms through the same follow() as in a drag.
+export function inRoom(pose, bakery = false, plan = room) {
+  const origin = bakery ? refrigeratedStand : shiftMarket(carrotStand);
+  const target = bakery ? plan.pastry : plan.market;
+  return { ...worldOffset(target, pose.x - origin.x, pose.z - origin.z), yaw: (pose.yaw ?? 0) + target.yaw };
+}
+
+export function roomViews(plan = room) {
+  const { north, fruit, lane, veg, citrus, citrusEnd, face, appleFace, fruitEnd, sushi, tree, cart, pivot, turn } = plan;
+  const mx = plan.market.x;
+  // x, z, y at the observation point, then x, z, y at the gaze target.
+  function view(x, z, y, tx, tz, ty, fov, fixture) {
+    return {
+      fixture, eye: [x, y, z], target: [tx, ty, tz], fov,
+      start: { x, z, yaw: Math.atan2(x - tx, z - tz), pitch: Math.atan2(ty - 1.57, Math.hypot(x - tx, z - tz)) },
+    };
+  }
+  return {
+    aisle: view(lane + 0.013, appleFace + 2.325, 2.09, lane - 0.424, appleFace - 1.956, 0.521, 85.1),
+    cross: { ...view(mx - 3.26, north + 2.748, 2.15, mx + 1.59, north + 1.536, 0.48, 47.4),
+      start: { x: mx - 1.97, z: north + 2.22, yaw: -1.51, pitch: -0.26 } },
+    reverse: view(citrusEnd + 1.46, north + 2.233, 1.78, citrusEnd - 1.55, north + 2.131, 0.318, 65.35),
+    door: view(pivot - 1.616, face + 1.59, 1.864, pivot + 0.118, face - 0.856, 0.501, 86.35),
+    cream: view(pivot + 0.048, face + 1.62, 1.887, pivot - 1.136, face - 1.136, 0.549, 87.35),
+    fromDoor: view(-0.766, 0.641, 1.884, -1.27, face + 0.24, 0.889, 74),
+    coldLane: view(pivot - 1.488, face + 1.816, 1.866, pivot + 1.45, face + 1.20, 0.543, 86.8),
+    chilled: view(pivot + 3.35, face + 1.87, 1.81, pivot + 2.625, face - 1.04, 0.235, 85.4),
+    bakery: view(citrus - 1.531, north + 1.722, 1.81, citrus - 1.043, north - 0.218, 0.09, 84.1, 'pastry'),
+    fnac: view(citrusEnd, north - 4.582, 1.971, citrusEnd - 1.66, north - 2.085, 0.641, 85.7),
+    corner: view(turn + 4.041, face + 2.249, 1.876, turn + 2.242, face - 0.151, 0.21, 86.25),
+    noel: view(tree.x + 3.19, tree.z - 2.776, 2.01, tree.x + 0.26, tree.z - 2.125, 0.91, 86.1, 'noel-tree'),
+    carrots: view(mx - 1.414, north - 0.21, 1.72, mx + 0.06, north, 0.68, 74, 'carrot-stand'),
+    salads: view(mx + 2.93, face + 0.69, 1.81, mx + 2.61, north - 0.57, 0.72, 66, 'salad-stand'),
+    groceries: view(mx + 2.06, veg - 1.79, 1.67, mx + 2.59, north + 0.49, 0.75, 67, 'olive-stand'),
+    veg: view(mx + 5.15, north + 1.79, 1.79, mx + 2.32, veg - 0.42, 0.7, 60, 'vegetables'),
+    gifts: view(lane + 0.072, veg - 1.84, 2.0, lane - 0.62, veg + 1.08, 0.49, 86.6),
+    apples: view(citrus + 4.402, appleFace + 1.334, 2.149, citrus + 3.397, appleFace - 1.493, 0.65, 85.4, 'pear-stand'),
+    cart: view(cart.x + 2.21, appleFace + 1.431, 2.32, cart.x - 0.14, appleFace - 0.447, 1.37, 55.3, 'charrette'),
+    appleLane: view(citrus - 1.67, appleFace + 0.827, 1.88, citrus + 1.33, appleFace + 0.854, 0.784, 58),
+    sushi: view(sushi.x + 4.58, sushi.z - 2.22, 1.96, sushi.x + 1.63, sushi.z - 1.67, 1.47, 84.4),
+  };
+}

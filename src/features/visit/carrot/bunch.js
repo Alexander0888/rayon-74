@@ -261,7 +261,14 @@ function crateContactShadow(roots, canopies) {
   });
 }
 
-export function fillBunchCarrotCrate(model, m, skin, random) {
+const fullBunches = [...bunches,
+  { x: -0.087, z: -0.044, yaw: -0.08, tilt: 0.014, size: 0.96, lift: 0.069 },
+  { x: 0.084, z: -0.039, yaw: 0.11, tilt: 0.015, size: 0.94, lift: 0.068 },
+  { x: -0.076, z: 0.091, yaw: -0.088, tilt: 0.12, size: 0.96, lift: 0.081 },
+  { x: 0.069, z: 0.085, yaw: 0.085, tilt: 0.11, size: 0.94, lift: 0.079 },
+];
+
+export function fillBunchCarrotCrate(model, m, skin, random, full = false) {
   skin.wrapS = THREE.RepeatWrapping;
   const materials = {
     roots: m.material({ name: 'Bunch carrot skin', vertexColors: true, map: skin,
@@ -271,7 +278,7 @@ export function fillBunchCarrotCrate(model, m, skin, random) {
   };
   const parts = { roots: [], stems: [], leaves: [] };
   const rootShadows = [], canopyShadows = [];
-  for (const [i, { x, z, yaw, tilt, size, lift }] of bunches.entries()) {
+  for (const [i, { x, z, yaw, tilt, size, lift }] of (full ? fullBunches : bunches).entries()) {
     const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, yaw, 0, 'YXZ'));
     const matrix = new THREE.Matrix4().compose(new THREE.Vector3(x, crateFloor + lift, z), rotation,
       new THREE.Vector3(size, size, size));

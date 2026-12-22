@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cartOrigin, mapCenter, mapSize, walkFromCart, walkFromNoel } from '../departmentLayout.js';
+import { cartOrigin, walkFromCart, walkFromNoel } from '../departmentLayout.js';
 import { walkFromBakery } from '../bakery/layout.js';
 import { walkFromCarrots } from '../carrot/layout.js';
 import { walkFromGroceries } from '../groceries/layout.js';
@@ -9,10 +9,9 @@ import { standBounds } from './layout.js';
 
 export const overviewFov = 43;
 const flightFloor = 0.38;
-const mapDiagonal = Math.hypot(mapSize.width, mapSize.depth);
 const up = new THREE.Vector3(0, 1, 0);
 const clamp = THREE.MathUtils.clamp;
-const landmarks = {
+const defaultLandmarks = {
   cart: { fixture: 'charrette', start: walkFromCart },
   noel: { fixture: 'noel-table-redFront', start: shiftMarket(walkFromNoel) },
   carrots: { fixture: 'carrot-stand', start: shiftMarket(walkFromCarrots) },
@@ -22,12 +21,16 @@ const landmarks = {
   fences: { start: { x: -6.76, z: 1.40, yaw: Math.PI / 2, pitch: -0.16 } },
 };
 
-function overviewHeight(aspect) {
-  const span = Math.max(mapSize.depth, mapSize.width / aspect);
-  return span / (2 * Math.tan(THREE.MathUtils.degToRad(overviewFov / 2))) + 1.1;
-}
+export function createCameraNavigation({ camera, orbit, bounds, fixtures, showDepartment, fog, canWalk, views }) {
+  const landmarks = views ?? defaultLandmarks;
+  const { left, right, back, front } = bounds;
+  const mapCenter = { x: (left + right) / 2, z: (back + front) / 2 };
+  const mapDiagonal = Math.hypot(right - left, front - back);
+  function overviewHeight(aspect) {
+    const span = Math.max(front - back, (right - left) / aspect);
+    return span / (2 * Math.tan(THREE.MathUtils.degToRad(overviewFov / 2))) + (views ? 3.3 : 1.1);
+  }
 
-export function createCameraNavigation({ camera, orbit, bounds, fixtures, showDepartment, fog, canWalk }) {
   const flyForward = new THREE.Vector3(), flyRight = new THREE.Vector3();
   const flyStep = new THREE.Vector3(), flyEnd = new THREE.Vector3();
   let yaw = 0, pitch = -0.17;
@@ -87,7 +90,12 @@ export function createCameraNavigation({ camera, orbit, bounds, fixtures, showDe
 
   function frameLandmark(spot, narrow) {
     const aspect = camera.aspect;
-    if (spot === 'fences') {
+    if (views) {
+      const { eye, target } = views[spot];
+      const { x, z } = landmarkOffset(spot);
+      orbit.target.fromArray(target).add(new THREE.Vector3(x, 0, z));
+      camera.position.fromArray(eye).add(new THREE.Vector3(x, 0, z));
+    } else if (spot === 'fences') {
       orbit.target.set(-8.15, 0.65, 2.3);
       camera.position.set(-2.9, 7.95, 11.9);
     } else if (spot === 'cart') {
@@ -120,11 +128,13 @@ export function createCameraNavigation({ camera, orbit, bounds, fixtures, showDe
   }
 
   function setPose(view, spot, viewportWidth, focus) {
-    camera.fov = view === 'walk' ? 62 : overviewFov;
+    const fov = view === 'walk' ? 67 : views?.[spot]?.fov;
+    camera.fov = views && view !== 'top' ? Math.min(104, fov + clamp(1.33 - camera.aspect, -0.47, 0.95) * (camera.aspect > 1.33 ? 17 : 34)) :
+      view === 'walk' ? 62 : overviewFov;
     camera.updateProjectionMatrix();
     const aspect = camera.aspect;
     const height = showDepartment && view === 'top' ? overviewHeight(aspect) : 0;
-    if (fog) {
+    if (fog && !views) {
       fog.near = height ? height + 1 : 4.8;
       fog.far = height ? height + 32 : 32;
     }

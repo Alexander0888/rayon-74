@@ -85,7 +85,7 @@ function woodenFloor(p, m) {
   }
 }
 
-function coffeeMachine(machine, m) {
+export function coffeeMachine(machine, m) {
   machine.box(m.dark, [0, 0.055, 0], [0.61, 0.11, 0.48]);
   machine.put(rounded, m.plain, [0, 0.764, 0], [0.69, 1.39, 0.54], undefined, 0x8b8271);
   machine.put(photoPlane(16), m.photos, [0, 0.772, 0.274], [0.615, 1.253, 1]);
@@ -94,7 +94,7 @@ function coffeeMachine(machine, m) {
 
 }
 
-function holidayTree(tree, m) {
+export function holidayTree(tree, m) {
   tree.put(cylinder, m.oak, [0, 0.21, 0], [0.071, 0.42, 0.071]);
   const rand = randomSource(921);
   for (let row = 0; row < 12; row++) {
@@ -137,13 +137,13 @@ function holidayTree(tree, m) {
   tree.put(tubes([garland], 0.025, 6), m.plain, [0, 0, 0], undefined, undefined, 0x8f292b);
 }
 
-export function createVisitFloor(material, { width = 19.2, depth = 19.2, x = 0, z = 0, originZ = 0 } = {}) {
+export function createVisitFloor(material, { width = 19.2, depth = 19.2, x = 0, z = 0, originZ = 0, tile = 0.60 } = {}) {
   const geometry = new THREE.PlaneGeometry(width, depth);
   const uv = geometry.getAttribute('uv');
-  // Те же 32 повторения на 19,2 м задают плитку 60 см на всей карте.
+  const span = tile * material.map.repeat.x;
   for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, 0.5 + (x + (uv.getX(i) - 0.5) * width) / 19.2,
-      0.5 + (originZ - z + (uv.getY(i) - 0.5) * depth) / 19.2);
+    uv.setXY(i, 0.5 + (x + (uv.getX(i) - 0.5) * width) / span,
+      0.5 + (originZ - z + (uv.getY(i) - 0.5) * depth) / span);
   }
   const floor = new THREE.Mesh(geometry, material);
   floor.name = 'Sol carrelé';
@@ -165,10 +165,14 @@ export function makeScale(m) {
   return scale;
 }
 
-export function makeColumn(m, { radius, height }) {
+export function makeColumn(m, { radius, height, banded }) {
   const pillar = new Model();
   pillar.put(cylinder, m.plain, [0, height / 2, 0], [radius - 0.004, height, radius - 0.004], undefined, 0x464646);
   pillar.put(cylinder, m.steel, [0, 0.132, 0], [radius, 0.264, radius]);
+  if (banded) {
+    pillar.put(cylinder, m.steel, [0, 0.812, 0], [radius, 0.170, radius]);
+    pillar.rod(m.dark, [0, 0.10, radius], [0, height, radius], 0.012);
+  }
   return pillar;
 }
 

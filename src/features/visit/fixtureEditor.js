@@ -56,11 +56,11 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
       locations.delete(id);
     }
     for (const [id, source] of Object.entries(copies)) {
-      if (entries.has(id) || !entries.has(source) || !Object.hasOwn(overrides, id)) continue;
+      if (entries.has(id) || !entries.has(source) || entries.get(source).fixed || !Object.hasOwn(overrides, id)) continue;
       copySpec(id, source);
     }
     for (const [id, spec] of entries) {
-      const location = Object.hasOwn(overrides, id) ? overrides[id] : spec.initial;
+      const location = !spec.fixed && Object.hasOwn(overrides, id) ? overrides[id] : spec.initial;
       locations.set(id, location);
       setPose(spec, location);
     }
@@ -103,12 +103,12 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
 
   function itemById(id) {
     const spec = entries.get(id);
-    return spec ? { id, kind: 'fixture', type: spec.type ?? id, source: spec.source } : null;
+    return spec && !spec.fixed ? { id, kind: 'fixture', type: spec.type ?? id, source: spec.source } : null;
   }
 
   function valid(spec, target, obstacles, excludeSource = true) {
     const box = footprint(spec, target);
-    if (!containsFootprint(bounds, box)) return false;
+    if (spec.fixed || !containsFootprint(bounds, box)) return false;
     if (spec.floorCover) return true;
     return !footprints(excludeSource ? spec.id : undefined).concat(obstacles).some((other) => {
       if (spec.panel && entries.get(other.id)?.panel) {
@@ -148,7 +148,7 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
       const pose = locations.get(id);
       const target = { ...pose, yaw: (pose.yaw + angle) % (Math.PI * 2) };
       const spec = entries.get(id);
-      return spec.radius || valid(spec, target, obstacles) ? target : null;
+      return !spec.fixed && (spec.radius || valid(spec, target, obstacles)) ? target : null;
     },
     preview(id, target) {
       setPose(entries.get(id), target ?? locations.get(id));

@@ -66,7 +66,8 @@ function contactShadows(m, fixtures) {
 }
 
 export function buildWorld(scene, renderer, m, department, fixtures) {
-  const center = department ? mapCenter : { x: .16, z: marketShiftZ };
+  const room = department?.room;
+  const center = room?.center ?? (department ? mapCenter : { x: .16, z: marketShiftZ });
   scene.background = department ? new THREE.Color(department.haze) : mist;
   if (department) scene.fog = new THREE.Fog(department.haze, 4.8, 32);
   const environment = new RoomEnvironment();
@@ -79,14 +80,15 @@ export function buildWorld(scene, renderer, m, department, fixtures) {
     environment.dispose();
   }
   scene.environment=hdr.texture;
-  scene.environmentIntensity=.46;
-  const sun=new THREE.DirectionalLight(0xfff3dd,3.0);
-  sun.position.set(center.x - 3.66, 6.9, center.z + 4.2);
+  scene.environmentIntensity=room ? .33 : .46;
+  const sun=new THREE.DirectionalLight(0xfff3dd, room ? 3.12 : 3.0);
+  if (room) sun.position.set(center.x + 5.65, 14.85, center.z - 5.6);
+  else sun.position.set(center.x - 3.66, 6.9, center.z + 4.2);
   sun.target.position.set(center.x, 0.4, center.z);
   sun.castShadow=true;
-  const mapSize=renderer.getPixelRatio()>1.45 ? 2048 : 1536;
+  const mapSize=room || renderer.getPixelRatio()>1.45 ? 2048 : 1536;
   sun.shadow.mapSize.set(mapSize,mapSize);
-  const shadowBounds = department
+  const shadowBounds = room ? { left: -16.5, right: 16.5, top: 16.5, bottom: -16.5, near: 0.2, far: 36 } : department
     ? { left: -8.9, right: 8.9, top: 9.9, bottom: -9.9, near: 0.2, far: 31 }
     : { left: -4.75, right: 4.75, top: 3.75, bottom: -3.75, near: 0.2, far: 15 };
   Object.assign(sun.shadow.camera, shadowBounds);
@@ -94,12 +96,14 @@ export function buildWorld(scene, renderer, m, department, fixtures) {
   sun.shadow.bias=-.00029;
   sun.shadow.normalBias=.0075;
   sun.shadow.radius=2.2;
-  sun.shadow.intensity=.76;
-  const fill=new THREE.DirectionalLight(0xebefff,.48);
-  fill.position.set(3.3,2.8,-4);
-  scene.add(new THREE.HemisphereLight(0xfff6e6,0x817969,.65), sun,sun.target,fill);
+  sun.shadow.intensity=room ? .91 : .76;
+  const fill=new THREE.DirectionalLight(0xebefff, room ? .83 : .48);
+  if (room) fill.position.set(-4.8, 3.7, 7.1);
+  else fill.position.set(3.3,2.8,-4);
+  scene.add(new THREE.HemisphereLight(0xfff6e6,0x817969,room ? .51 : .65), sun,sun.target,fill);
   scene.add(department?.floor ?? flooring(m));
-  contactShadows(m, fixtures);
+  if (department?.lightRoom) department.lightRoom(scene, fixtures);
+  else contactShadows(m, fixtures);
   if (department) scene.add(department.corner);
   return () => {
     hdr.dispose();

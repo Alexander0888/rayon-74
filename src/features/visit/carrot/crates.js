@@ -93,7 +93,7 @@ function shelfLabel(model, assets, index, random) {
     [0.128, 0.087, 1]);
 }
 
-export function makeCrateModels(m, textures) {
+export function makeCrateModels(m, textures, full = false) {
   const loose = looseCarrotAssets(m, textures);
   const assets = {
     ...crateMaterials(m),
@@ -112,7 +112,7 @@ export function makeCrateModels(m, textures) {
     const model = new Model();
     crateShell(model, assets);
     if (type === 'loose') fillLooseCarrots(model, loose, random);
-    else if (type === 'bunch') fillBunchCarrotCrate(model, m, textures['bunch-carrot-skin'], random);
+    else if (type === 'bunch') fillBunchCarrotCrate(model, m, textures['bunch-carrot-skin'], random, full);
     else packages(model, assets, type, random);
     if (index < columns) {
       const seed = shelfLabelSeeds[type];

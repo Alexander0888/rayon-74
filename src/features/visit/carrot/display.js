@@ -20,30 +20,35 @@ function panelFixtures(group, definitions) {
   });
 }
 
-export async function createCarrotDisplay(m, work, renderer, signal) {
+export async function createCarrotDisplay(m, work, renderer, signal, { bounds = departmentBounds, partitionsVisible = true, full = false } = {}) {
   const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'carrot-');
   if (!textures || signal.aborted) return null;
   const stand = { ...shiftMarket(carrotStand), id: 'carrot-stand' };
   const { group, proxy } = makeRack(m, textures['stand-oak'], stand);
   const root = new THREE.Group();
-  const models = makeCrateModels(m, textures);
+  const models = makeCrateModels(m, textures, full);
   models.forEach((node, index) => {
     const id = carrotCrateIds[index];
     const box = rackCrateHitBox(crateSize, crateTypes[index]);
     node.userData.hudTargets = [{ id, product: carrotCrateProduct(id), top: [0, box.max.y + 0.025, 0], box }];
   });
-  const panels = makePartitions(m, textures, work);
-  const reserve = makeReservePartitions(m);
-  root.add(group, panels, reserve, ...models);
+  root.add(group, ...models);
+  const panels = [];
+  if (partitionsVisible) {
+    const walls = makePartitions(m, textures, work);
+    const reserve = makeReservePartitions(m);
+    root.add(walls, reserve);
+    panels.push(...panelFixtures(walls, partitions.map((item) => ({ ...item, id: 'partition-' + item.photo }))),
+      ...panelFixtures(reserve, reservePartitions));
+  }
   const crates = createRackCrateEditor({
-    root, stand, slots: cells, types: crateTypes, models, proxy, bounds: departmentBounds,
+    root, stand, slots: cells, types: crateTypes, models, proxy, bounds,
     ids: carrotCrateIds,
   });
   return {
     root, crates, fixtures: [
       { ...stand, node: group, height: 1.0, proxy, follow: crates.setStandPose },
-      ...panelFixtures(panels, partitions.map((item) => ({ ...item, id: 'partition-' + item.photo }))),
-      ...panelFixtures(reserve, reservePartitions),
+      ...panels,
     ],
     dispose: crates.dispose,
   };

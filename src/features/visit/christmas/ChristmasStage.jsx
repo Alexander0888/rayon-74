@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CakeSlice, Carrot, ChevronDown, Construction, Copy, Crosshair, Download, Footprints, Grid2X2,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CakeSlice, Carrot, ChevronDown, ChevronLeft, ChevronRight, Construction, Copy, Crosshair, Download, Footprints, Grid2X2,
   Leaf, Maximize, Minimize, Minus, MoreHorizontal, Move, MoveDown, MoveUp, Orbit, Plus, Redo2, RotateCcw, RotateCw, Save, Search, ShoppingBasket, Sprout, Trash2, TreePine, Undo2, Upload, X,
 } from 'lucide-react';
-import { useBlocker } from 'react-router';
+import { useBlocker, useNavigate, useSearchParams } from 'react-router';
 import { AppHeader } from '../../../app/AppHeader.jsx';
 import { PlanDialog } from '../../../components/PlanDialog.jsx';
-import { christmas as copy, departmentVisit, fr, pageTitle, productHud, visit, visitPublication } from '../../../content/fr.js';
+import { christmas as copy, decemberVisit, departmentVisit, fr, pageTitle, productHud, visit, visitPublication } from '../../../content/fr.js';
 import { herbById } from '../../herbs/data/herbs.js';
 import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
+import { localRoom } from '../room/available.js';
 import { useVisitPublication } from '../useVisitPublication.js';
 import { types } from './layout.js';
 import './christmas.css';
@@ -167,7 +168,26 @@ function DraftNotice({ onClose }) {
   );
 }
 
-export function ChristmasStage({ back, showDepartment = false, account }) {
+const decemberScene = { ...departmentVisit, ...decemberVisit };
+
+function RoomViews({ active, goTo }) {
+  const views = Object.keys(decemberVisit.views);
+  function step(by) {
+    goTo(views[(views.indexOf(active) + by + views.length) % views.length]);
+  }
+  return (
+    <div className="noel-landmarks room-views" role="group" aria-label={departmentVisit.spots}>
+      <IconAction icon={ChevronLeft} label={decemberVisit.back} onClick={() => step(-1)} />
+      <select aria-label={departmentVisit.spots} value={active} onChange={(e) => goTo(e.target.value)}>
+        {Object.entries(decemberVisit.views).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      <IconAction icon={ChevronRight} label={decemberVisit.next} onClick={() => step(1)} />
+    </div>
+  );
+}
+
+export function ChristmasStage({ back, showDepartment = false, december = false, account }) {
+  const navigate = useNavigate();
   const canvas=useRef(null), viewer=useRef(null), addTrigger=useRef(null), operations=useRef(null);
   const page = useRef(null), importFile = useRef(null);
   const fullscreenPending = useRef(false);
@@ -175,6 +195,10 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
   const [status,setStatus]=useState('loading');
   const [attempt,setAttempt]=useState(0);
   const [mode,setMode]=useState('free');
+  const [params] = useSearchParams();
+  const requestedView = december && params.get('vue');
+  const startSpot = Object.hasOwn(decemberVisit.views, requestedView) ? requestedView : 'aisle';
+  const [activeSpot, setActiveSpot] = useState(startSpot);
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState({ undo: false, redo: false });
   const [storageBlocked, setStorageBlocked] = useState(false);
@@ -189,13 +213,14 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
   const [draftDismissed, setDraftDismissed] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const ready=status==='ready';
-  const scene = showDepartment ? departmentVisit : copy;
-  const hud = useProductHud(viewer, canvas, ready && showDepartment, account);
+  const scene = december ? decemberScene : showDepartment ? departmentVisit : copy;
+  const showHud = showDepartment && !december;
+  const hud = useProductHud(viewer, canvas, ready && showHud, account);
   const { layer: hudLayer, setSelection: setHudSelection } = hud;
   const publication = useVisitPublication(account.canPublishVisit);
   const { open: openLayout, change: changeLayout, discard, dirty, saving } = publication;
   const editable = !publication.shared || (account.canEditVisit && !publication.loadFailed);
-  const canPublish = account.canPublishVisit && editable;
+  const canPublish = !december && account.canPublishVisit && editable;
   const temporaryLayout = publication.shared && editable && !canPublish;
   const canExport = !publication.shared || canPublish || (!dirty && !editing);
   const leaveBlocked = (canPublish && dirty) || saving;
@@ -279,8 +304,8 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
         const [{ openChristmasViewer }, initialLayout] = await Promise.all([import('./viewer.js'), openLayout(controller.signal)]);
         if (controller.signal.aborted) return;
         const active=await openChristmasViewer(canvas.current,{
-          signal:controller.signal, showDepartment, initialLayout, onLayoutChange:changeLayout,
-          onFailure:fail, onView:setMode, onSelection:setSelection, onCount:setCount,
+          signal:controller.signal, showDepartment, december, startSpot, initialLayout, onLayoutChange:changeLayout,
+          onFailure:fail, onView:setMode, onSpot:setActiveSpot, onSelection:setSelection, onCount:setCount,
           onShake:()=>setShakes((n)=>n+1),
           hudLayer: hudLayer.current, onHudChange: setHudSelection, onSaveFailure: setStorageBlocked, onHistoryChange: setHistory,
         });
@@ -294,7 +319,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
     }
     start();
     return ()=>{ controller.abort(); viewer.current=null; };
-  },[attempt, showDepartment, hudLayer, setHudSelection, openLayout, changeLayout]);
+  },[attempt, showDepartment, december, startSpot, hudLayer, setHudSelection, openLayout, changeLayout]);
 
   function closeCatalog() {
     setShowCatalog(false);
@@ -369,7 +394,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'rayon74-disposition.json';
+    link.download = december ? 'rayon74-decembre.json' : 'rayon74-disposition.json';
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -409,7 +434,8 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
       fullscreenPending.current = false;
     }
   }
-  const preview = thumbnails[showDepartment ? '../assets/department-preview.webp' : './assets/scene-preview.webp'];
+  const preview = december ? new URL('../room/preview.webp', import.meta.url).href :
+    thumbnails[showDepartment ? '../assets/department-preview.webp' : './assets/scene-preview.webp'];
   const kind = selection?.kind;
   const crate = kind === 'crate' || kind?.endsWith('-crate');
   const product = departmentVisit.productSelection[kind];
@@ -422,9 +448,11 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
   const dialogCopy = confirmation === 'importArrangement' ? copy : scene;
   const editRequired = editing ? undefined : copy.enableEdit;
   return <>
-    <AppHeader {...account} signOut={account.signOut && requestSignOut} pending={saving} />
+    <AppHeader {...account} isDemo={!december && account.isDemo} signOut={account.signOut && requestSignOut} pending={saving}>
+      {december && <span className="room-draft">{decemberVisit.draft}</span>}
+    </AppHeader>
     <main ref={page} className="noel-page" id="main-content" tabIndex={-1}
-      data-fullscreen={fullscreen ?? undefined} data-hud-mode={hud.mode ?? undefined}>
+      data-december={december || undefined} data-fullscreen={fullscreen ?? undefined} data-hud-mode={hud.mode ?? undefined}>
       {back}
       <header className="noel-heading">
         <h1>{scene.title}</h1>
@@ -450,7 +478,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
                 aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" onClick={() => viewer.current?.redo()} />
             </div>
           )}
-          {showDepartment && <ProductHudToggle hud={hud} ready={ready} onToggle={(next) => {
+          {showHud && <ProductHudToggle hud={hud} ready={ready} onToggle={(next) => {
             if (editing) changeEditing(false);
             hud.toggle(next);
           }} />}
@@ -460,7 +488,12 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
             </summary>
             <div>
               {publication.loadFailed && <button type="button" onClick={retryLayout}>{fr.retry}</button>}
-              {showDepartment && <button type="button" disabled={!ready} onClick={() => {
+              {showDepartment && localRoom && (
+                <button type="button" onClick={() => navigate(december ? '/visit' : '/visit/decembre')}>
+                  <Grid2X2 size={16} aria-hidden="true" />{december ? decemberVisit.previous : decemberVisit.open}
+                </button>
+              )}
+              {showDepartment && !december && <button type="button" disabled={!ready} onClick={() => {
                 closeOperations();
                 viewer.current?.goTo('fences');
               }}><Grid2X2 size={16} aria-hidden="true" />{departmentVisit.reserveView}</button>}
@@ -471,12 +504,12 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
                   </button>
                   {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', 'restoreGroceries', 'restorePastry'].map((action) => (
                     <button key={action} type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm(action)}>
-                      <RotateCcw size={16} aria-hidden="true" />{departmentVisit[action]}
+                      <RotateCcw size={16} aria-hidden="true" />{scene[action]}
                     </button>
                   ))}
-                  <button type="button" disabled={!ready || !editing || count === 0} title={editRequired} onClick={() => confirm('empty')}>
+                  {!december && <button type="button" disabled={!ready || !editing || count === 0} title={editRequired} onClick={() => confirm('empty')}>
                     <Trash2 size={16} aria-hidden="true" />{scene.empty}
-                  </button>
+                  </button>}
                 </>
               )}
               <button type="button" disabled={!ready || !canExport} onClick={downloadLayout}>
@@ -489,7 +522,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
             </div>
           </details>
           <input type="file" ref={importFile} accept=".json,application/json" hidden onChange={chooseLayout} />
-          {editable && <button ref={addTrigger} type="button" className="noel-add" aria-label={copy.add}
+          {editable && !december && <button ref={addTrigger} type="button" className="noel-add" aria-label={copy.add}
             onClick={() => setShowCatalog(true)} title={editRequired ?? copy.add} disabled={!ready || !editing}>
             <Plus size={18} aria-hidden="true" /><span>{copy.add}</span><ChevronDown className="noel-add-arrow" size={15} aria-hidden="true" />
           </button>}
@@ -511,7 +544,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
             key={attempt} ref={canvas} className="noel-canvas" tabIndex={ready?0:-1}
             aria-hidden={!ready} aria-label={scene.canvas} aria-describedby="noel-help" data-ready={ready}
           />
-          {showDepartment && <ProductHudLayer hud={hud} account={account} />}
+          {showHud && <ProductHudLayer hud={hud} account={account} />}
           {!ready && (
             <div className="noel-loading" role="status">
               {preview && <img src={preview} alt={status==='error' ? scene.preview : ''} />}
@@ -537,7 +570,11 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
                   </button>
                 ))}
               </div>
-              {showDepartment && (
+              {december && <RoomViews active={activeSpot} goTo={(id) => {
+                viewer.current?.goTo(id);
+                if (mode === 'walk') canvas.current?.focus({ preventScroll: true });
+              }} />}
+              {showDepartment && !december && (
                 <div className="noel-landmarks" role="group" aria-label={departmentVisit.spots}>
                   {spots.map(([id, Icon, label, description]) => (
                     <button key={id} type="button" title={description} aria-label={description} onClick={() => {
@@ -613,7 +650,7 @@ export function ChristmasStage({ back, showDepartment = false, account }) {
           )}
         </figcaption>
       </figure>
-      {showDepartment && account.isDemo && !draftDismissed && !leaveDialog && <DraftNotice onClose={() => setDraftDismissed(true)} />}
+      {showDepartment && !december && account.isDemo && !draftDismissed && !leaveDialog && <DraftNotice onClose={() => setDraftDismissed(true)} />}
       {ready && showCatalog && !leaveDialog && <Catalog onChoose={choose} onClose={closeCatalog} />}
       {ready && confirmation && !leaveDialog && (
         <PlanDialog title={dialogCopy[confirmation]} descriptions={[dialogCopy[`${confirmation}Help`]]} action={dialogCopy[confirmation]}

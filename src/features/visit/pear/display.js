@@ -14,6 +14,10 @@ import { makeLocalSign } from './localSign.js';
 import { makeCoverFilm } from './coverFilm.js';
 
 const urls = import.meta.glob('./assets/*.webp', { eager: true, query: '?url', import: 'default' });
+export function loadOrchardTextures(m, renderer, signal) {
+  return loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'orchard-');
+}
+
 const coveredFruit = [
   ['williams', 'blush', 'blush', 'golden', 'red', 'red'],
   ['williams', 'golden', 'blush', 'golden', 'blush', 'red'],
@@ -46,7 +50,7 @@ function finishCoveredRack(group, stand, orchard, work, m, detailed) {
 }
 
 export async function createOrchardDisplay(m, cartMaterials, work, renderer, signal, cartZ) {
-  const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'orchard-');
+  const textures = await loadOrchardTextures(m, renderer, signal);
   if (!textures || signal.aborted) return null;
   const orchard = orchardMaterials(m, textures);
   const wood = m.textures['carrot-stand-oak'];

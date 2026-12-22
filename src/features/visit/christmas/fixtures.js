@@ -93,14 +93,18 @@ export function christmasFixtures(m, tree) {
     ],
   });
 
+  fixtures.push(treeFixture(tree));
+  for (const { node } of fixtures) node.position.z += marketShiftZ;
+  return fixtures;
+}
+
+export function treeFixture(tree) {
   tree.root.name = 'noel-tree';
   tree.proxy.position.set(0, 0, 0);
   tree.proxy.visible = false;
   tree.root.add(tree.proxy);
-  fixtures.push({
+  return {
     id: 'noel-tree', node: tree.root, proxy: tree.proxy, radius: treePosition.radius,
     w: treePosition.radius * 2.2, d: treePosition.radius * 2.2, height: 2.21,
-  });
-  for (const { node } of fixtures) node.position.z += marketShiftZ;
-  return fixtures;
+  };
 }

@@ -153,9 +153,11 @@ export function makePastryCase(m, materials, stand, refrigerated, bakery = false
     m.textures['bakery-inscription'] = inscription;
     const engraved = m.material({ map: inscription, transparent: true, alphaTest: 0.16, roughness: 0.84 });
     model.put(plane, engraved, [2.04, 1.534, 0.186], [0.84, 0.106, 1]);
-    addPastrySign(model, materials, 0, 1.64, 1.69, -0.39, 2.68);
-    model.box(materials.fascia, [0.39, 1.47, -rim + 0.040], [0.05, 2.25, 0.048]);
-    model.box(materials.fascia, [2.41, 1.52, -rim + 0.114], [0.06, 2.19, 0.055]);
+    if (materials.freestandingSigns !== false) {
+      addPastrySign(model, materials, 0, 1.64, 1.69, -0.39, 2.68);
+      model.box(materials.fascia, [0.39, 1.47, -rim + 0.040], [0.05, 2.25, 0.048]);
+      model.box(materials.fascia, [2.41, 1.52, -rim + 0.114], [0.06, 2.19, 0.055]);
+    }
 
     for (const side of [0, 1]) {
       const point = (y, z) => [caseEnds(stand, z)[side] + (side === 0 ? 0.007 : -0.007), y, z];

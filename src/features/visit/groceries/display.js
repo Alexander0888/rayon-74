@@ -10,7 +10,8 @@ import { oliveSizes, makeOliveTemplates } from './olives.js';
 
 const urls = import.meta.glob('./assets/*.webp', { eager: true, query: '?url', import: 'default' });
 
-export async function createGroceriesDisplay(m, cartMaterials, renderer, signal) {
+export async function createGroceriesDisplay(m, cartMaterials, renderer, signal, { bounds = departmentBounds, column = herbColumn,
+  olivesStock = olivePieces, herbsStock = herbPieces } = {}) {
   const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'groceries-');
   if (!textures) return null;
   const root = new THREE.Group();
@@ -24,7 +25,7 @@ export async function createGroceriesDisplay(m, cartMaterials, renderer, signal)
     stock.name = kind;
     root.add(rack.group, stock);
     const editor = createProductEditor({
-      root: stock, initial: stand, proxy: rack.proxy, slots, pieces, sizesByType, templates, bounds: departmentBounds,
+      root: stock, initial: stand, proxy: rack.proxy, slots, pieces, sizesByType, templates, bounds,
       kind, stacking,
     });
     const fixture = { ...stand, height, node: rack.group, proxy: rack.proxy, follow: editor.setStandPose };
@@ -32,23 +33,23 @@ export async function createGroceriesDisplay(m, cartMaterials, renderer, signal)
   }
 
   const displays = [
-    register({ stand: oliveStand, rack: olives, slots: oliveSlots, pieces: olivePieces, sizesByType: oliveSizes,
+    register({ stand: oliveStand, rack: olives, slots: oliveSlots, pieces: olivesStock, sizesByType: oliveSizes,
       templates: makeOliveTemplates(m, textures['olive-lids']), kind: 'olive-pack', stacking: true, height: 1.42 }),
-    register({ stand: herbStand, rack: herbs, slots: herbSlots, pieces: herbPieces, sizesByType: herbSizes,
+    register({ stand: herbStand, rack: herbs, slots: herbSlots, pieces: herbsStock, sizesByType: herbSizes,
       templates: makeHerbTemplates(m), kind: 'herb-bunch', height: 1.39 }),
   ];
 
-  const pillar = makeColumn(cartMaterials, herbColumn).finish(herbColumn.id);
+  const pillar = makeColumn(cartMaterials, column).finish(herbColumn.id);
   const scale = makeScale(cartMaterials).finish(herbScale.id);
   pillar.position.set(herbColumn.x, 0, herbColumn.z);
   scale.position.set(herbScale.x, 0, herbScale.z);
   scale.rotation.y = herbScale.yaw;
   root.add(pillar, scale);
-  const { radius } = herbColumn;
+  const { radius } = column;
   return {
     root, editors: displays.map(({ editor }) => editor),
     fixtures: [...displays.map(({ fixture }) => fixture),
-      { ...herbColumn, w: 2 * radius, d: 2 * radius, node: pillar },
+      { ...column, w: 2 * radius, d: 2 * radius, node: pillar },
       { ...herbScale, height: herbScale.y, node: scale },
     ],
     dispose() { displays.forEach(({ editor }) => editor.dispose()); },

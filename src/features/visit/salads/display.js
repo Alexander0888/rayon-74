@@ -27,7 +27,7 @@ function mistHeads(m, rack) {
   rack.add(model.finish('Buses d’humidification'));
 }
 
-export async function createSaladDisplay(m, renderer, signal) {
+export async function createSaladDisplay(m, renderer, signal, { bounds = departmentBounds } = {}) {
   const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'salad-');
   if (!textures) return null;
   const materials = marketMaterials(m, textures);
@@ -47,7 +47,7 @@ export async function createSaladDisplay(m, renderer, signal) {
   function registerRack({ stand, rack, slots, types, ids, models, kind, dimensions, pickHeight, height }) {
     root.add(rack.group, ...models);
     const editor = createRackCrateEditor({
-      root, stand, slots, types, models, kind, dimensions, pickHeight, ids, proxy: rack.proxy, bounds: departmentBounds,
+      root, stand, slots, types, models, kind, dimensions, pickHeight, ids, proxy: rack.proxy, bounds,
     });
     const fixture = { ...stand, node: rack.group, height, proxy: rack.proxy, follow: editor.setStandPose };
     return { editor, fixture };

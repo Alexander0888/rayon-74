@@ -4,7 +4,7 @@ import { SectionBreadcrumb } from '../../../app/SectionBreadcrumb.jsx';
 import { fr } from '../../../content/fr.js';
 import { ChristmasStage } from './ChristmasStage.jsx';
 
-function VisitScenePage({ showDepartment }) {
+function VisitScenePage({ showDepartment, december }) {
   const account = useOutletContext();
   const isDemo = account.isDemo || (showDepartment && account.workspaceKey === 'local');
   const back = showDepartment ? <SectionBreadcrumb title={fr.sections.visit.title} /> : (
@@ -13,7 +13,7 @@ function VisitScenePage({ showDepartment }) {
     </nav>
   );
 
-  return <ChristmasStage back={back} showDepartment={showDepartment} account={{ ...account, isDemo }} />;
+  return <ChristmasStage back={back} showDepartment={showDepartment} december={december} account={{ ...account, isDemo }} />;
 }
 
 export default function ChristmasPage() {
@@ -22,4 +22,8 @@ export default function ChristmasPage() {
 
 export function DepartmentPage() {
   return <VisitScenePage showDepartment />;
+}
+
+export function DecemberPage() {
+  return <VisitScenePage showDepartment december />;
 }

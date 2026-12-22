@@ -48,8 +48,8 @@ export function makeCabinet(m, wood, stand) {
   structure.box(plinth, [0, 0.035, 0.018], [w - 0.081, 0.07, d - 0.094]);
   structure.box(recess, [0, 0.265, -d / 2 + 0.042], [w - 0.088, 0.39, 0.035]);
   structure.box(recess, [0, 0.67, -d / 2 + 0.046], [w - 0.088, 0.39, 0.035]);
-  const cabinets = Math.round(w / 1.2);
-  const cabinetPitch = (w - sideThickness * 2) / cabinets;
+  const cabinets = stand.openBase ? 0 : Math.round(w / 1.2);
+  const cabinetPitch = (w - sideThickness * 2) / Math.max(1, cabinets);
   for (let index = 0; index < cabinets; index++) {
     const x = (index + 0.5 - cabinets / 2) * cabinetPitch;
     structure.box(oak, [x, 0.057 + cabinetHeight / 2, d / 2 - 0.062], [cabinetPitch - 0.016, cabinetHeight, 0.094]);

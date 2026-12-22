@@ -5,7 +5,7 @@ import { departmentBounds } from '../departmentLayout.js';
 import { marketShiftZ } from '../salads/marketPosition.js';
 import { containsFootprint, coversFloor, halfExtents, localOffset, overlapsFootprint, worldOffset } from '../floorGeometry.js';
 import { createFixtureEditor } from '../fixtureEditor.js';
-import { maxCopies, openLayoutStorage, parseLayout } from '../layoutStorage.js';
+import { defaultDecemberLayout, maxCopies, openLayoutStorage, parseLayout } from '../layoutStorage.js';
 import { createLayoutHistory } from '../layoutHistory.js';
 import { nearbyPose } from '../sceneCopies.js';
 import { createCameraNavigation, overviewFov } from './cameraNavigation.js';
@@ -13,7 +13,8 @@ import { originalItems, standBounds, types } from './layout.js';
 import { makeMaterials } from './materials.js';
 import { makeTree } from './tree.js';
 import { buildWorld } from './world.js';
-import { christmasFixtures } from './fixtures.js';
+import { room } from '../room/plan.js';
+import { christmasFixtures, treeFixture } from './fixtures.js';
 import { createInventory } from './inventory.js';
 import { itemTop, noelBounds, onSurface, placementOnRay, placementSurfaces, rearrange, supportedHeight, withinAisle } from './arrangement.js';
 
@@ -26,7 +27,7 @@ const walkingKeys = {
 const editingFields = 'dialog, input, textarea, select, [contenteditable]';
 
 export async function openChristmasViewer(canvas, {
-  signal, showDepartment, initialLayout, onLayoutChange, onFailure, onView, onSelection, onCount, onShake,
+  signal, showDepartment, december = false, startSpot = 'aisle', initialLayout, onLayoutChange, onFailure, onView, onSpot, onSelection, onCount, onShake,
   hudLayer, onHudChange, onSaveFailure, onHistoryChange,
 }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -52,13 +53,13 @@ export async function openChristmasViewer(canvas, {
 
   const cleanup = [], held = new Map();
   const controls = canvas.closest('main') ?? canvas;
-  const bounds = showDepartment ? departmentBounds : noelBounds;
-  const storage = openLayoutStorage(initialLayout);
+  const bounds = december ? room.bounds : showDepartment ? departmentBounds : noelBounds;
+  const storage = openLayoutStorage(initialLayout, december);
   const history = createLayoutHistory();
   let materials, tree, inventory, department, film, fixtures, hud, navigation;
   const rackEditors = new Map();
   let editing = false;
-  let location = showDepartment ? 'cart' : 'noel';
+  let location = december ? startSpot : showDepartment ? 'cart' : 'noel';
   let items = storage.state.christmas ?? originalItems(), selected = null, moving = false, proposed = null, boards = [];
   let placementBlocked = false;
   let frame = 0, last = 0, ready = false, disposed = false, mode = 'free', adjusted = false;
@@ -164,6 +165,7 @@ export async function openChristmasViewer(canvas, {
     const shaking = tree.update(time);
     const settling = film?.update(time);
     const animatingHud = hud?.draw(time);
+    department?.prepareView?.(camera, scene.fog);
     renderer.render(scene,camera);
     last=time;
     if (held.size || shaking || settling || animatingHud) requestDraw();
@@ -223,6 +225,7 @@ export async function openChristmasViewer(canvas, {
     hud?.cancelFocus();
     navigation.setPose(view, location, canvas.clientWidth, focus);
     onView(view);
+    if (december) onSpot?.(location);
     requestDraw();
   }
   function view(preset) {
@@ -487,7 +490,7 @@ export async function openChristmasViewer(canvas, {
   }
 
   function add(type) {
-    if (!editing || !Object.hasOwn(types, type)) return;
+    if (december || !editing || !Object.hasOwn(types, type)) return;
     if (department && (location !== 'noel' || mode === 'top')) goTo('noel');
     const viewpoint = mode === 'walk' ? camera.position : orbit.target;
     const offset = navigation.landmarkOffset('noel');
@@ -525,6 +528,7 @@ export async function openChristmasViewer(canvas, {
   }
   function restoreNoel() {
     if (!editing) return;
+    if (december) return applyLayout(defaultDecemberLayout(), null);
     const layout = storage.state;
     const ids = new Set(Object.keys(layout.fixtures).filter((id) => id.startsWith('noel-')));
     for (const [copy, source] of Object.entries(layout.copies)) {
@@ -537,7 +541,7 @@ export async function openChristmasViewer(canvas, {
   }
   function importArrangement(text) {
     if (!editing) return false;
-    const layout = parseLayout(text);
+    const layout = parseLayout(text, december);
     if (!layout) return false;
     applyLayout(layout, null);
     return true;
@@ -796,7 +800,8 @@ export async function openChristmasViewer(canvas, {
   listen(signal,'abort',dispose,{once:true});
   if (signal.aborted) { dispose(); return; }
   try {
-    const departmentModule = showDepartment ? await import('../department.js') : null;
+    const departmentModule = december ? await import('../room/department.js') :
+      showDepartment ? await import('../department.js') : null;
     if (disposed) return;
     const loaded = await makeMaterials(renderer, { includeFloor: !showDepartment });
     if (disposed) { loaded.dispose(); return; }
@@ -814,13 +819,14 @@ export async function openChristmasViewer(canvas, {
     tree.root.traverse((node) => {
       if (node.isMesh && !node.isInstancedMesh) node.castShadow = node.receiveShadow = true;
     });
-    const noel = christmasFixtures(materials, tree);
+    const noel = december ? [treeFixture(tree)] : christmasFixtures(materials, tree);
+    if (december) tree.root.position.set(room.tree.x, 0, room.tree.z);
     noel.forEach(({ node }) => scene.add(node));
     const specs = [...noel, ...(department?.fixtures ?? [])];
     cleanup.push(buildWorld(scene, renderer, materials, department, specs));
     fixtures = createFixtureEditor(scene, specs, bounds, storage.state.fixtures, storage.state.copies);
     navigation = createCameraNavigation({
-      camera, orbit, bounds, fixtures, showDepartment, fog: scene.fog, canWalk: fixedPath,
+      camera, orbit, bounds, fixtures, showDepartment, fog: scene.fog, canWalk: fixedPath, views: department?.views,
     });
     loadCrates(storage.state.crates, storage.state.copies);
     if (department && hudLayer) {
@@ -880,6 +886,8 @@ export async function openChristmasViewer(canvas, {
     observer.observe(canvas);
     cleanup.push(()=>observer.disconnect());
     resize();
+    renderer.shadowMap.needsUpdate = true;
+    department?.prepareView?.(camera, scene.fog);
     renderer.render(scene,camera);
     ready=true;
     requestDraw();

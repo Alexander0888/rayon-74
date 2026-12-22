@@ -16,6 +16,7 @@ const varieties = {
   louise:     { tile: 7, radius: 0.035, height: 1.22, shoulder: 0.55, tint: [0xcae19b, 0xe4eaa5, 0xe7de9e, 0xd0d788], label: 7 },
   williams:   { tile: 8, radius: 0.034, height: 1.23, shoulder: 0.53, tint: [0xffe2a2, 0xeeda9b, 0xe8df9f, 0xffd790] },
   blush:      { tile: 9, radius: 0.035, height: 0.94, shoulder: 0.97, tint: [0xfcddaf, 0xebd5a9, 0xf2dfaf, 0xf0e8b6], blush: 0xee8173 },
+  granny:     { tile: 10, radius: 0.038, height: 0.93, shoulder: 0.96, tint: [0x9ed655, 0x89ce48, 0xb5db67, 0xc1e569] },
   golden:     { tile: 10, radius: 0.035, height: 0.93, shoulder: 0.96, tint: [0xdfdc87, 0xffdf87, 0xf4de95, 0xdedd9f] },
   red:        { tile: 11, radius: 0.033, height: 0.94, shoulder: 0.97, tint: [0xef8f70, 0xd95c54, 0xf7ad8b, 0xe48269] },
 };
@@ -140,11 +141,11 @@ function pile(model, m, type, rng, bulk) {
   }
 }
 
-export function fillFruitCrate(model, m, type, seed, showCard = true) {
+export function fillFruitCrate(model, m, type, seed, showCard = true, bulk = !showCard) {
   const rng = randomFrom(seed);
   crateShell(model, m);
   if (type === 'swiss') packaged(model, m, rng);
-  else pile(model, m, type, rng, !showCard);
+  else pile(model, m, type, rng, bulk);
   if (showCard) marketCard(model, m, varieties[type].label, -0.093, 0.188, -0.257, 0.132);
 }
 

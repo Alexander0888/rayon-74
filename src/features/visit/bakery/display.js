@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { departmentBounds } from '../departmentLayout.js';
+import { worldOffset } from '../floorGeometry.js';
 import { createProductEditor } from '../groceries/editor.js';
 import { loadDisplayTextures } from '../texture.js';
 import { makeBreadLayout, stockBakeryCounter } from './bread.js';
@@ -10,12 +11,14 @@ import { assembleCase, caseMaterials, makeBakeryPartition, makePastryCase } from
 
 const urls = import.meta.glob('./assets/*.webp', { eager: true, query: '?url', import: 'default' });
 
-export async function createBakeryDisplay(m, renderer, signal) {
+export async function createBakeryDisplay(m, renderer, signal, { bounds = departmentBounds, partitionsVisible = true, full = false, bakeryExtension = 0 } = {}) {
   const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'bakery-');
   if (!textures) return null;
   const root = new THREE.Group();
   root.name = 'Pâtisserie et boulangerie';
   const materials = caseMaterials(m, textures);
+  materials.freestandingSigns = partitionsVisible;
+  materials.full = full;
   const pastry = pastryMaterials(m, textures);
   const templates = makePastryTemplates(pastry, refrigeratedStock.pieces.concat(counterStock.pieces).map(({ type }) => type));
 
@@ -38,7 +41,7 @@ export async function createBakeryDisplay(m, renderer, signal) {
     stock.name = kind;
     root.add(node, stock);
     const editor = createProductEditor({
-      root: stock, initial: stand, proxy, slots, pieces, sizesByType: pastrySizes, templates, bounds: departmentBounds,
+      root: stock, initial: stand, proxy, slots, pieces, sizesByType: pastrySizes, templates, bounds,
       kind, allowFloor: true, shelfStep: 15, seatFits: (seat, size, yaw) => fitsPastrySeat(stand, seat, size, yaw),
     });
     return { editor, fixture: { ...stand, node, proxy, follow: editor.setStandPose } };
@@ -46,18 +49,20 @@ export async function createBakeryDisplay(m, renderer, signal) {
 
   const cold = withStock(refrigeratedStand, refrigeratedStock, 'chilled-pastry', true);
   const low = withStock(cakeCounter, counterStock, 'counter-pastry', false);
-  const warm = makePastryCase(m, materials, bakeryCounter, false, true);
-  stockBakeryCounter(warm.model, materials, pastry, bakeryCounter);
-  const bread = makeBreadLayout(m, materials, pastry, textures, breadStand);
-  const counter = assembleCase(bakeryCounter, warm.model, warm.proxy);
-  const basket = assembleCase(breadStand, bread);
-  const partitions = bakeryPartitions.map((spec) => makeBakeryPartition(m, spec));
+  const hot = { ...bakeryCounter, ...worldOffset(bakeryCounter, bakeryExtension / 2, 0), w: bakeryCounter.w + bakeryExtension };
+  const breadRack = { ...breadStand, ...worldOffset(breadStand, bakeryExtension, 0) };
+  const warm = makePastryCase(m, materials, hot, false, true);
+  stockBakeryCounter(warm.model, materials, pastry, hot);
+  const bread = makeBreadLayout(m, materials, pastry, textures, breadRack);
+  const counter = assembleCase(hot, warm.model, warm.proxy);
+  const basket = assembleCase(breadRack, bread);
+  const partitions = partitionsVisible ? bakeryPartitions.map((spec) => makeBakeryPartition(m, spec)) : [];
   root.add(counter, basket, ...partitions.map(({ node }) => node));
 
   return {
     root, editors: [cold.editor, low.editor],
-    fixtures: [cold.fixture, low.fixture, { ...bakeryCounter, node: counter, proxy: warm.proxy },
-      { ...breadStand, node: basket }, ...partitions],
+    fixtures: [cold.fixture, low.fixture, { ...hot, node: counter, proxy: warm.proxy },
+      { ...breadRack, node: basket }, ...partitions],
     dispose() { cold.editor.dispose(); low.editor.dispose(); },
   };
 }

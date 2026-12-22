@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cartRacks, departmentBounds } from '../src/features/visit/departmentLayout.js';
-import { defaultVisitLayout, openLayoutStorage, parseLayout } from '../src/features/visit/layoutStorage.js';
+import { defaultDecemberLayout, defaultVisitLayout, openLayoutStorage, parseLayout } from '../src/features/visit/layoutStorage.js';
 import { publishedFurnitureLayout } from '../src/features/visit/publishedFurnitureLayout.js';
 import { crateRecord, loadCrateRecord, moveCrate, originalCrates } from '../src/features/visit/carrot/arrangement.js';
 import { carrotStand, crateSize, partitions, rackCellAt, rackCells, rackCratePose, reservePartitions } from '../src/features/visit/carrot/layout.js';
@@ -24,6 +24,25 @@ function mockStorage(t, entries = {}) {
   });
   return data;
 }
+
+test('December starts empty over old saves and uses an independent format in both directions', (t) => {
+  const prior = JSON.stringify({ ...defaultVisitLayout(), christmas: originalItems() });
+  const data = mockStorage(t, {
+    'rayon74.visit-layout': prior,
+    'rayon74.christmas-arrangement.v1': JSON.stringify(originalItems()),
+  });
+  const draft = openLayoutStorage(undefined, true);
+  assert.deepEqual(draft.state, defaultDecemberLayout());
+  assert.equal(parseLayout(prior, true), null);
+  assert.equal(parseLayout(draft.export()), null);
+  draft.set({ fixtures: { charrette: { x: 13.5, z: 9.8, yaw: 0.4 } }, crates: { 'golden-1': { slot: '2:4', yaw: 0 } } });
+  assert.deepEqual(parseLayout(draft.export(), true), draft.state);
+  assert.deepEqual(openLayoutStorage(undefined, true).state, draft.state);
+  assert.equal(data.get('rayon74.visit-layout'), prior);
+  assert.deepEqual(openLayoutStorage().state, parseLayout(prior));
+  data.set('rayon74.visit-layout.december-2026', prior);
+  assert.deepEqual(openLayoutStorage(undefined, true).state, defaultDecemberLayout());
+});
 
 test('a fresh tour opens and exports the published furniture positions and stand copies', (t) => {
   const data = mockStorage(t);
