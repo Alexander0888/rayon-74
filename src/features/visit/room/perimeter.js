@@ -178,11 +178,12 @@ function fishIsland(m) {
   return counter;
 }
 
-function fishAndDeli(m, place) {
+function fishAndDeli(m, place, vegetables) {
   place('fish-island', fishIsland(m), { x: room.christmasX - 2.78, z: room.north - 1.39, yaw: quarter },
     7.47, 1.39, 1.08, { fixed: true });
-  const deli = chilledCase(m, 8.08, 'Traiteur');
-  place('traiteur', deli, { x: room.market.x + 1.31, z: room.veg + 4.375, yaw: Math.PI }, 8.08, 1.06, 1.58, { fixed: true });
+  const { takeAway } = room;
+  const deli = chilledCase(m, takeAway.width, 'Plats cuisinés', vegetables);
+  place('traiteur', deli, takeAway, takeAway.width, takeAway.depth, 1.58, { fixed: true });
   place('traiteur-retour', coldWall(m, 8.23, 2.15, 11, 'CHARCUTERIE'),
     { x: room.market.x - 0.077, z: room.bounds.front - 0.64, yaw: Math.PI }, 8.23, 0.92, 2.17, { fixed: true });
   const fish = new Model();
@@ -244,8 +245,8 @@ function fnac(group, m, place) {
   place('coffee-tree', tree, { x: woodEdge + 1.08, z: north + 0.872, yaw: -quarter }, 1.01, 1.01, 1.998, { radius: 0.48 });
 }
 
-export function perimeter(group, m, place, overhead) {
+export function perimeter(group, m, place, overhead, vegetables) {
   booth(m, place, overhead);
-  fishAndDeli(m, place);
+  fishAndDeli(m, place, vegetables);
   fnac(group, m, place);
 }

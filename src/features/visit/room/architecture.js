@@ -244,9 +244,17 @@ export function buildArchitecture(group, m, place) {
   overhead.name = 'Éléments en hauteur';
   overhead.add(ceiling(m), kitchen(m, place));
   group.add(overhead);
-  for (const [id, x, z] of room.pillars) {
-    const radius = room.pillarRadius;
+  for (const [id, x, z, radius = room.pillarRadius] of room.pillars) {
     const column = makeColumn(m, { height: room.ceiling, radius, banded: true });
+    if (id === 'gift-column') {
+      const box = column.child([0, 0, 0], [0, -1.295, 0]);
+      box.box(m.charcoal, [0, 0.354, radius + 0.015], [0.148, 0.138, 0.05]);
+      box.box(m.satin, [0, 0.362, radius + 0.041], [0.126, 0.105, 0.013]);
+      box.rod(m.dark, [0, 0.295, radius + 0.029], [0.018, 0.255, radius + 0.026], 0.012);
+      box.rod(m.dark, [0.018, 0.255, radius + 0.026], [0.15, 0.25, radius - 0.045], 0.012);
+      box.rod(m.dark, [0.15, 0.25, radius - 0.045], [0.161, 0.37, radius - 0.053], 0.012);
+      box.rod(m.steel, [0.161, 0.37, radius - 0.053], [0.161, room.ceiling, radius - 0.053], 0.012);
+    }
     place(id, column, { x, z }, 2 * radius, 2 * radius, room.ceiling, { radius, fixed: true });
   }
   return overhead;

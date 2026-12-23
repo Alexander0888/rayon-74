@@ -14,6 +14,7 @@ import { refrigeratorLine } from './coldCases.js';
 import { capFront, capHeight, shelves } from './fourM/layout.js';
 import { chilledMaterials } from './fourM/materials.js';
 import { cartsAndScales } from './carts.js';
+import { vegetableMaterials } from './choux/materials.js';
 import { createIslands } from './islands.js';
 import { seasonalStand } from './season.js';
 import { prepareLighting } from './lighting.js';
@@ -66,7 +67,11 @@ export async function createDepartment(materials, renderer, signal) {
       m.letters(rail, label, [x, capHeight - 0.055, capFront + 0.001], width, 0.114, 'engraved');
     }
     bakery.fixtures.find(({ id }) => id === 'pastry').node.add(rail.finish('Sandwichs', false));
-    const islands = await createIslands(materials, m, renderer, signal);
+    const cold = await chilledMaterials(materials, m, renderer, signal);
+    if (!cold) return null;
+    const vegetables = await vegetableMaterials(materials, cold, renderer, signal);
+    if (!vegetables) return null;
+    const islands = await createIslands(materials, m, renderer, signal, vegetables);
     if (!islands) return null;
     sections.push(islands);
     const corner = new THREE.Group();
@@ -85,13 +90,11 @@ export async function createDepartment(materials, renderer, signal) {
       }
     }
     const overhead = buildArchitecture(corner, m, place);
-    const cold = await chilledMaterials(materials, m, renderer, signal);
-    if (!cold) return null;
     refrigeratorLine(m, place, cold);
     backdrop(m, place, overhead);
     seasonalStand(m, place, overhead);
-    perimeter(corner, m, place, overhead);
-    const exotic = cartsAndScales(m, place);
+    perimeter(corner, m, place, overhead, vegetables);
+    const exotic = cartsAndScales(m, place, vegetables);
     return {
       room, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
       editors: sections.flatMap((section) => section.editors ?? [section.crates]), fixtures,

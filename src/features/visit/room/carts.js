@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { Model, cylinder, lathe, plane, randomSource, rounded, tau } from '../model.js';
-import { createCart, chassis } from '../cart.js';
+import { createCart } from '../cart.js';
+import { cabbageScale } from './choux/balance.js';
+import { giftCart } from './choux/giftCart.js';
+import { vegetableBaskets } from './choux/neighbours.js';
 import { makeScale } from '../surroundings.js';
 import { quarter, room } from './plan.js';
 
@@ -23,7 +26,7 @@ function basket(model, m, x, z, r, h, fill, seed) {
   }
   p.put(cylinder, m.dark, [0, h - 0.028, 0], [r * 0.936, 0.014, r * 0.936]);
   const top = p.child([0, h, 0]);
-  const colors = { pumpkin: 0xea6614, slices: 0xe0a154, green: 0x77a63c, plum: 0x423044, nuts: 0xcda870 };
+  const colors = { pumpkin: 0xea6614, slices: 0xe0a154, green: 0x77a63c, nuts: 0xcda870 };
   const count = fill === 'pumpkin' ? 6 : fill === 'nuts' ? 27 : 8;
   for (let j = 0; j < count; j++) {
     const angle = j * 2.4;
@@ -44,47 +47,6 @@ function basket(model, m, x, z, r, h, fill, seed) {
   }
   top.box(m.frame, [0, 0.008, r + 0.007], [0.147, 0.096, 0.009], [-0.27, 0, 0]);
   top.box(m.cream, [0, 0.026, r + 0.009], [0.086, 0.006, 0.004]);
-}
-
-function giftCart(m) {
-  const base = new Model();
-  const model = base.child([0, 0, 0], undefined, room.gift.size);
-  // Keep the wheels round while adjusting the deck to its shorter wheelbase.
-  chassis(model, m, room.gift.size.map((factor) => 1 / factor));
-  const random = randomSource(24);
-  const inks = [0x98562b, 0xc48345, 0x54291a, 0xaa6148, 0x864122, 0x633c24];
-  for (let tier = 0; tier < 3; tier++) {
-    const z = 0.338 - tier * 0.347;
-    const y = 0.874 + tier * 0.19;
-    if (tier) model.box(m.wood, [0, (0.85 + y) / 2, z], [1.986, y - 0.846, 0.342]);
-    const columns = tier === 0 ? 7 : 8;
-    for (let i = 0; i < columns; i++) {
-      const w = 1.92 / columns, x = (i + 0.5 - columns / 2) * w;
-      const height = i % 3 === 0 && tier !== 0 ? 2 : 1;
-      for (let j = 0; j < height; j++) {
-        const tray = model.child([x, y + 0.101 + j * 0.24, z + (tier > 0 ? 0.048 : 0.018)],
-          [tier === 0 ? -0.93 : -0.23, 0.033 * (random() - 0.5), 0]);
-        tray.put(rounded, m.pack, [0, 0, 0], [w - 0.008, 0.251, 0.077], undefined, 0xf7dfb7);
-        tray.box(m.plain, [0, 0.008, 0.039], [w - 0.034, 0.196, 0.006], undefined, 0xa07047);
-        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
-          const color = inks[(r + i + 2 * c + tier) % inks.length];
-          tray.put(squash, m.produce, [(c - 1.5) * (w - 0.041) / 4, (r - 1.5) * 0.047 + 0.008, 0.045],
-            [0.021, 0.021, 0.012], undefined, color);
-        }
-        tray.box(m.glass, [0, 0.006, 0.059], [w - 0.027, 0.209, 0.001]);
-        tray.box(m.cream, [0, -0.036, 0.061], [w - 0.013, 0.029, 0.003]);
-        tray.box(m.plain, [0, -0.036, 0.063], [0.079, 0.022, 0.003], undefined, 0x813822);
-      }
-      if (tier > 0) for (let k = 0; k < 4; k++) {
-        model.box(m.cream, [x, y + 0.118, z - 0.036 - k * 0.041], [w - 0.014, 0.23, 0.036], [-0.22, 0, 0]);
-      }
-    }
-  }
-  for (const x of [-0.78, -0.24, 0.22, 0.78]) {
-    model.box(m.frame, [x, 0.91, 0.558], [0.147, 0.092, 0.008], [-0.36, 0, 0]);
-    model.box(m.cream, [x, 0.93, 0.555], [0.073, 0.005, 0.003]);
-  }
-  return base;
 }
 
 export function standingSign(m, heading, subheading) {
@@ -112,19 +74,16 @@ export function standingSign(m, heading, subheading) {
   return sign;
 }
 
-export function cartsAndScales(m, place) {
+export function cartsAndScales(m, place, vegetables) {
   const { cart, gift, citrus, north, veg, fruit, appleFace, market } = room;
   const exotic = createCart(m, { includeFloorBaskets: false });
   place('charrette', exotic, cart, 2.22, 1.15, 1.48, { hudHost: true });
-  place('gift-cart', giftCart(m), gift, 2.144 * gift.size[0], 1.126 * gift.size[2], 1.74);
+  place('gift-cart', giftCart(m, vegetables, gift.size), gift, 2.144 * gift.size[0], 1.126 * gift.size[2], 1.61);
+  place('choux-scale', cabbageScale(m, vegetables), room.scale, 0.49, 0.421, 1.33, { type: 'scale' });
   place('fruit-sign', standingSign(m, 'Accords', 'fruits & fromages'),
     { x: cart.x + 0.153, z: appleFace + 0.4, yaw: 0.48 }, 0.46, 0.4, 1.76, { type: 'market-sign', thin: true });
-  const vegBaskets = new Model(), pumpkins = new Model(), nuts = new Model();
-  for (const dx of [-0.252, 0.252]) for (const dz of [-0.242, 0.242]) {
-    basket(vegBaskets, m, dx, dz, 0.238, dx < 0 ? 0.776 : 0.69,
-      dx > 0 && dz < 0 ? 'green' : 'plum', Math.round(12 + dx * 20 + dz * 6));
-  }
-  place('gift-baskets', vegBaskets, { x: market.x + 5.27, z: veg - 0.801 }, 0.984, 0.97, 0.89);
+  place('gift-baskets', vegetableBaskets(m, vegetables), { x: market.x + 5.27, z: veg - 0.801 }, 0.984, 0.97, 0.994);
+  const pumpkins = new Model(), nuts = new Model();
   basket(pumpkins, m, -0.27, -0.015, 0.267, 0.766, 'slices', 12);
   basket(pumpkins, m, 0.25, -0.231, 0.277, 0.82, 'pumpkin', 4);
   basket(pumpkins, m, 0.242, 0.301, 0.244, 0.635, 'slices', 482);

@@ -224,6 +224,9 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     for (const x of [-room.doorway, 0]) if (editor.pathOpen(x, -0.52)) problems.push('reserve jamb');
     if (editor.pathOpen(-0.68, -0.91) || !editor.pathOpen(-0.68, -0.53)) problems.push('reserve');
     if (department.editors.find((e) => e.kind === 'pear-crate').ids.length !== 24) problems.push('apple count');
+    const greens = department.editors.filter((e) => e.standId === 'greens');
+    if (greens.length !== 2 || greens.some((e) => e.floorCrates().length ||
+        e.ids.length !== (e.kind === 'choux-crate' ? 13 : 10))) problems.push('choux display');
     editor.dispose();
     tree.dispose();
     department.dispose();
@@ -255,7 +258,8 @@ test('December preserves the previous layout and keeps editing local', async ({ 
     await views.selectOption('chilled');
     await page.getByRole('button', { name: 'Point de vue suivant' }).click();
     await expect(views).toHaveValue('sauces');
-    for (const key of ['coupe', 'bio', 'eisberg', 'melanges', 'bioDetail', 'saucesDetail', 'from4M', 'pizzas']) {
+    for (const key of ['coupe', 'bio', 'eisberg', 'melanges', 'bioDetail', 'saucesDetail', 'from4M', 'pizzas',
+      'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter', 'gifts']) {
       await views.selectOption(key);
       await expect(views).toHaveValue(key);
       await expect(canvas).toHaveAttribute('data-ready', 'true');
@@ -298,6 +302,17 @@ test('December preserves the previous layout and keeps editing local', async ({ 
     await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
     expect(await saved()).toEqual(defaultDecemberLayout());
     await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
+    expect(await saved()).toEqual(draft);
+    const crates = {
+      'choux-navet-1:1:1': { slot: 'choux:2:1:1', yaw: 0 }, 'choux-rouge-2:1:1': { slot: 'choux:1:1:1', yaw: 0 },
+      'choux-poireau-5:2:1': { slot: 'choux:6:2:1', yaw: 0 }, 'choux-fenouil-6:2:1': { slot: 'choux:5:2:1', yaw: 0 },
+    };
+    await upload(JSON.stringify({ ...draft, crates }));
+    expect((await saved()).crates).toEqual(crates);
+    await operations.click();
+    const restoreChoux = 'Rétablir les caisses du stand de choux';
+    await page.getByRole('button', { name: restoreChoux }).click();
+    await confirm(page, restoreChoux);
     expect(await saved()).toEqual(draft);
     await operations.click();
     await page.getByRole('button', { name: 'Rétablir le plan de décembre' }).click();

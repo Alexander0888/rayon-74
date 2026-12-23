@@ -505,7 +505,8 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                   <button type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm('restore')}>
                     <RotateCcw size={16} aria-hidden="true" />{scene.restore}
                   </button>
-                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', 'restoreGroceries', 'restorePastry'].map((action) => (
+                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', ...(december ? ['restoreChoux'] : []),
+                    'restoreGroceries', 'restorePastry'].map((action) => (
                     <button key={action} type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm(action)}>
                       <RotateCcw size={16} aria-hidden="true" />{scene[action]}
                     </button>

@@ -1,3 +1,4 @@
+import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
@@ -34,23 +35,26 @@ export function roomPlan(tile = tilePitch) {
   const pastry = { x: tallStart + refrigeratedStand.w / 2, z: face - refrigeratedStand.d / 2, yaw: quarter };
   // At 18:13:02 the long citrus side reaches the clementines. On the reverse
   // side, the pillar, nuts and weighing scale take the last three crate widths.
+  const vegEnd = market.x + 4.75;
+  const vegCenter = vegEnd - cabbageWidth / 2;
+  const { column, takeAway, scale } = cabbageCorner(vegEnd, veg + 1.262, tile);
   const stands = {
     citrus: [citrus + 2.45, north - 0.637, Math.PI, 12],
     berries: [citrus + 1.85, north + 0.637, 0, 9],
     mandarins: [citrusEnd - 0.625, north, quarter, 6],
     tropical: [citrus + 2.45, fruit - 0.637, Math.PI, 12],
     'pear-stand': [citrus + 2.45, fruit + 0.637, 0, 12],
-    potatoes: [market.x, veg, -quarter, 6],
-    vegetables: [market.x + 2.70, veg - 0.637, Math.PI, 10],
-    greens: [market.x + 2.70, veg + 0.637, 0, 10],
+    potatoes: [vegEnd - cabbageWidth - 0.65, veg, -quarter, 6],
+    vegetables: [vegCenter, veg - 0.637, Math.PI, columns.length],
+    greens: [vegCenter, veg + 0.637, 0, columns.length],
   };
   const christmasX = market.x - carrotStand.d / 2 - grid(2.52) - 0.715;
   const christmasZ = north - 0.10;
   const tree = { x: christmasX + 0.24, z: christmasZ };
   const cart = { x: fruitEnd + 0.61, z: fruit, yaw: -quarter };
-  // 18:18:08. Rectification of the seams places the two aisle corners 3.35 m apart
-  // and the pillar 3.22 m to the left and 0.86 m forward of the apple corner.
-  const gift = { x: market.x + 5.56, z: veg + 0.712, yaw: 1.184, size: [0.81, 1, 0.824] };
+  // Register the short side of the gift cart between the corner of the
+  // broccoli bin and the column, keeping the deck clear of the oak cheek.
+  const gift = { x: vegEnd + 0.683, z: veg + 0.811, yaw: 1.233, size: [0.81, 1, 0.824] };
   // The wine shelving projects past the side of Sushizen (18:17:38 and 18:17:58).
   const sushi = { x: fruitEnd + grid(1.8) - 2.16, z: appleFace + grid(4.56) + 1.70, yaw: quarter };
   const wine = { x: citrus + 3.26, z: appleFace + grid(3.08) + 0.245, yaw: Math.PI };
@@ -62,7 +66,7 @@ export function roomPlan(tile = tilePitch) {
   const pillarRadius = 0.226;
   const pillars = [
     ['noel-column', christmasX - 0.63, christmasZ],
-    ['gift-column', citrus - grid(5.37), appleFace + grid(1.43)],
+    ['gift-column', column.x, column.z, column.radius],
     ['citrus-column', citrus + 4.515, north + 0.265],
     ['sushi-column', citrus + 4.515, sushi.z + 2.244],
   ];
@@ -71,7 +75,7 @@ export function roomPlan(tile = tilePitch) {
   const center = { x: (bounds.left + bounds.right) / 2, z: (bounds.front + bounds.back) / 2 };
   return { tile, gridOrigin, doorway, face, north, veg, citrus, citrusEnd, fruit, appleFace, fruitEnd, lane,
     pivot, chilledWidth, pizzaWidth, tallStart, turn, bakeryExtension, bounds, center, market, pastry, stands, tree,
-    cart, gift, christmasX, christmasZ, ceiling, pillarRadius, pillars, woodEdge, sushi, wine, drinksWidth, juice };
+    cart, gift, takeAway, scale, christmasX, christmasZ, ceiling, pillarRadius, pillars, woodEdge, sushi, wine, drinksWidth, juice };
 }
 
 export const room = roomPlan();
@@ -87,6 +91,7 @@ export function inRoom(pose, bakery = false, plan = room) {
 export function roomViews(plan = room) {
   const { north, fruit, lane, veg, citrus, citrusEnd, face, appleFace, fruitEnd, sushi, tree, cart, pivot, turn } = plan;
   const mx = plan.market.x;
+  const [cx, cz] = plan.stands.greens;
   // x, z, y at the observation point, then x, z, y at the gaze target.
   function view(x, z, y, tx, tz, ty, fov, fixture) {
     return {
@@ -100,6 +105,12 @@ export function roomViews(plan = room) {
     const shot = view(pivot + x, face + z, y, pivot + tx, face - 0.55, ty, fov);
     shot.start.z = face + 0.35;
     return shot;
+  }
+  function greens(x, z, height, tx, tz, ty, fov, frameWidth) {
+    const pose = view(cx + x, cz + z, height, cx + tx, cz + tz, ty, fov, 'greens');
+    pose.frameWidth = frameWidth;
+    pose.start.z = Math.max(cz + 0.96, Math.min(pose.start.z, plan.takeAway.z - 0.9));
+    return pose;
   }
   return {
     aisle: view(lane + 0.013, appleFace + 2.325, 2.09, lane - 0.424, appleFace - 1.956, 0.521, 85.1),
@@ -132,7 +143,17 @@ export function roomViews(plan = room) {
     salads: view(mx + 2.93, face + 0.69, 1.81, mx + 2.61, north - 0.57, 0.72, 66, 'salad-stand'),
     groceries: view(mx + 2.06, veg - 1.79, 1.67, mx + 2.59, north + 0.49, 0.75, 67, 'olive-stand'),
     veg: view(mx + 5.15, north + 1.79, 1.79, mx + 2.32, veg - 0.42, 0.7, 60, 'vegetables'),
-    gifts: view(lane + 0.072, veg - 1.84, 2.0, lane - 0.62, veg + 1.08, 0.49, 86.6),
+    choux: greens(-0.127, 2.79, 2.206, 0, 0.067, 0.805, 43.7, 4.756),
+    racines: greens(-1.527, 1.089, 1.789, -1.321, 0.019, 0.764, 54.4, 1.278),
+    feuilles: greens(-0.478, 1.069, 1.786, -0.533, 0.03, 0.789, 54.5, 1.282),
+    poireaux: greens(0.249, 1.098, 1.796, 0.186, 0.008, 0.794, 55.3, 1.263),
+    poireauDetail: greens(0.009, 0.827, 1.573, 0.014, 0.321, 0.751, 41.4, 0.51),
+    fenouil: greens(0.41, 0.44, 1.7, 0.4, -0.24, 0.955, 39.7, 0.531),
+    brocoli: greens(1.168, 1.08, 1.779, 1.261, 0.03, 0.782, 53.6, 1.252),
+    balance: greens(-1.161, 1.356, 1.914, -2.017, 0.072, 0.787, 59.3),
+    cardons: greens(1.174, 1.425, 1.94, 1.93, 0.101, 0.877, 58.8),
+    emporter: view(cx - 1.206, cz + 1.761, 1.90, cx + 1.788, cz + 1.57, -0.358, 58.4),
+    gifts: view(plan.gift.x + 1.872, plan.gift.z + 0.783, 1.677, plan.gift.x, plan.gift.z, 0.918, 53.7, 'gift-cart'),
     apples: view(citrus + 4.402, appleFace + 1.334, 2.149, citrus + 3.397, appleFace - 1.493, 0.65, 85.4, 'pear-stand'),
     cart: view(cart.x + 2.21, appleFace + 1.431, 2.32, cart.x - 0.14, appleFace - 0.447, 1.37, 55.3, 'charrette'),
     appleLane: view(citrus - 1.67, appleFace + 0.827, 1.88, citrus + 1.33, appleFace + 0.854, 0.784, 58),

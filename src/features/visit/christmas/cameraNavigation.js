@@ -127,10 +127,22 @@ export function createCameraNavigation({ camera, orbit, bounds, fixtures, showDe
     }
   }
 
+  function fieldOfView(view, spot) {
+    if (!views || view === 'top') return view === 'walk' ? 62 : overviewFov;
+    const { eye, target, fov, frameWidth } = views[spot];
+    const { aspect } = camera;
+    if (view !== 'walk' && frameWidth) {
+      // Keep at least this width (metres in the plane of the subject).
+      // The vertical angle is a lower bound on a wide screen.
+      const distance = Math.hypot(...eye.map((value, i) => value - target[i]));
+      const fit = 2 * Math.atan(frameWidth / (2 * distance * aspect));
+      return clamp(THREE.MathUtils.radToDeg(fit), fov, 122);
+    }
+    return Math.min(104, (view === 'walk' ? 67 : fov) + clamp(1.33 - aspect, -0.47, 0.95) * (aspect > 1.33 ? 17 : 34));
+  }
+
   function setPose(view, spot, viewportWidth, focus) {
-    const fov = view === 'walk' ? 67 : views?.[spot]?.fov;
-    camera.fov = views && view !== 'top' ? Math.min(104, fov + clamp(1.33 - camera.aspect, -0.47, 0.95) * (camera.aspect > 1.33 ? 17 : 34)) :
-      view === 'walk' ? 62 : overviewFov;
+    camera.fov = fieldOfView(view, spot);
     camera.updateProjectionMatrix();
     const aspect = camera.aspect;
     const height = showDepartment && view === 'top' ? overviewHeight(aspect) : 0;

@@ -60,19 +60,22 @@ export function atlasBatch() {
 
 // Leave an inset for mipmaps at the boundaries of each atlas cell.
 export function mapped(stock, map, columns, rows, options = {}) {
-  const { inset = 0.009, light = 0.5, ...settings } = options;
+  const { inset = 0.009, light = 0.5, response = 0.335, ...settings } = options;
   const value = stock.material({ map, roughness: 0.66, toneMapped: false, ...settings });
-  value.customProgramCacheKey = () => ['four-m', columns, rows, inset, light].join('-');
+  value.customProgramCacheKey = () => ['room-atlas', columns, rows, inset, light, response].join('-');
   value.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute float cell;\n' + shader.vertexShader.replace('#include <uv_vertex>', `
       #include <uv_vertex>
       vec2 grid = vec2(${columns}.0,${rows}.0);
       vec2 corner = vec2(mod(cell,grid.x), grid.y - 1.0 - floor(cell / grid.x));
       vMapUv = (corner + ${inset} + (1.0 - 2.0 * ${inset}) * vMapUv) / grid;
+      #ifdef USE_BUMPMAP
+        vBumpMapUv = vMapUv;
+      #endif
     `);
-    // Broad strips under the shelves illuminate the front of each pack.
+    // Shelf lights contribute more diffuse fill than the spots over the produce.
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      outgoingLight = ${light} * diffuseColor.rgb + 0.335 * outgoingLight;
+      outgoingLight = ${light} * diffuseColor.rgb + ${response} * outgoingLight;
       #include <opaque_fragment>
     `);
   };

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Model, cylinder, lathe, randomSource } from '../model.js';
+import { batch, dot, print } from './choux/surfaces.js';
 import { fourM, juiceCase, pizzaCase } from './fourM/cabinet.js';
 import { coldShelves } from '../bakery/layout.js';
 import { quarter, room } from './plan.js';
@@ -45,8 +46,35 @@ function sidePane() {
 }
 const endGlass = sidePane();
 
+const bowl = new THREE.CylinderGeometry(0.088, 0.072, 0.062, 18);
+
+// Provisional take-away corner. Keep it distinct from the packed meals
+// farther down the counter, without assigning products or prices.
+function takeAwayBowls(model, m, paint, start, y, front) {
+  for (let i = 0; i < 12; i++) {
+    const x = start + 0.125 + i * 0.185;
+    for (let j = 0; j < 2; j++) {
+      const z = front - 0.105 - j * 0.188;
+      for (let k = 0; k < 2; k++) {
+        const base = y + k * 0.069;
+        model.put(bowl, m.pack, [x, base + 0.031, z], undefined, undefined, 0xb18868);
+        const lid = i % 4 < 2 ? print.salad : print.bowl;
+        paint.goods(model, dot, lid, [x, base + 0.063, z], [0.086, 0.086, 1], [-1.57, 0, 0.124 * (i % 3)]);
+        model.put(cylinder, m.glass, [x, base + 0.066, z], [0.089, 0.006, 0.089]);
+        model.box(m.cream, [x - 0.021, base + 0.07, z], [0.025, 0.001, 0.17]);
+      }
+    }
+    if (i % 4 === 0) {
+      for (const height of [0.026, 0.073, 0.115]) {
+        model.box(m.frame, [x - 0.09, y + height, front - 0.196], [0.004, 0.004, 0.381]);
+      }
+      for (const dz of [0.008, 0.38]) model.box(m.frame, [x - 0.09, y + 0.057, front - dz], [0.004, 0.115, 0.004]);
+    }
+  }
+}
+
 // The return and the opposite drinks cases have full-depth shelves.
-export function chilledCase(m, width, label) {
+export function chilledCase(m, width, label, takeAway) {
   const model = new Model();
   const h = width / 2;
   model.box(m.frame, [0, 0.058, -0.01], [width - 0.017, 0.114, 0.981]);
@@ -73,6 +101,7 @@ export function chilledCase(m, width, label) {
     model.rod(m.frame, [s * (h - 0.009), 1.52, 0.176], [s * (h - 0.009), 0.709, 0.519], 0.011);
   }
 
+  const paint = takeAway && batch(takeAway);
   coldShelves.forEach(({ y, front }, tier) => {
     model.box(m.satin, [0, y - 0.02, (front - 0.47) / 2], [width - 0.023, 0.039, front + 0.47]);
     model.box(m.satin, [0, y - 0.017, front], [width - 0.023, 0.042, 0.019]);
@@ -81,10 +110,11 @@ export function chilledCase(m, width, label) {
       model.box(m.interior, [x, y - 0.016, front + 0.012], [0.079, 0.028, 0.004]);
       model.box(m.dark, [x, y - 0.015, front + 0.015], [0.037, 0.008, 0.002]);
     }
-    if (label === 'Traiteur') {
+    if (takeAway) {
+      if (tier < 2) takeAwayBowls(model, m, paint, -h, y, front);
       const colors = [0x985641, 0xa77b53, 0xcc7848, 0x839449];
       const count = Math.floor(width / 0.248);
-      for (let j = 0; j < 2; j++) for (let i = 0; i < count; i++) {
+      for (let j = 0; j < 2; j++) for (let i = tier < 2 ? 9 : 0; i < count; i++) {
         const pos = [(i + 0.5 - count / 2) * 0.248, y, front - j * 0.235 - 0.119];
         const tray = model.child(pos, [0.087, 0, 0]);
         tray.box(m.frame, [0, 0.043, 0], [0.236, 0.063, 0.219]);
@@ -94,6 +124,7 @@ export function chilledCase(m, width, label) {
       }
     } else juice(model, m, width - 0.04, -h + 0.02, y, front, 3, tier);
   });
+  paint?.finish();
   return model;
 }
 
