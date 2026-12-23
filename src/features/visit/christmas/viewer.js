@@ -28,7 +28,7 @@ const editingFields = 'dialog, input, textarea, select, [contenteditable]';
 
 export async function openChristmasViewer(canvas, {
   signal, showDepartment, december = false, startSpot = 'aisle', initialLayout, onLayoutChange, onFailure, onView, onSpot, onSelection, onCount, onShake,
-  hudLayer, onHudChange, onSaveFailure, onHistoryChange,
+  hudLayer, onHudChange, onSaveFailure, onHistoryChange, frameMeter,
 }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const density = Math.min(window.devicePixelRatio || 1, window.innerWidth < 720 ? 1.60 : 1.65);
@@ -154,7 +154,10 @@ export async function openChristmasViewer(canvas, {
   }
 
   function requestDraw() {
-    if (ready && !disposed && !frame) frame = requestAnimationFrame(draw);
+    if (ready && !disposed && !frame) {
+      frameMeter?.requested();
+      frame = requestAnimationFrame(draw);
+    }
   }
   function draw(time) {
     frame = 0;
@@ -169,6 +172,7 @@ export async function openChristmasViewer(canvas, {
     renderer.render(scene,camera);
     last=time;
     if (held.size || shaking || settling || animatingHud) requestDraw();
+    frameMeter?.record(renderer.info.render, Boolean(frame));
   }
 
   function itemFootprint({ type, x, z, rotation }) {
@@ -777,6 +781,7 @@ export async function openChristmasViewer(canvas, {
     if(disposed) return;
     disposed=true;
     cancelAnimationFrame(frame);
+    frameMeter?.dispose();
     orbit.dispose();
     cleanup.forEach((fn)=>fn());
     inventory?.dispose();
@@ -875,7 +880,11 @@ export async function openChristmasViewer(canvas, {
     listen(document, 'focusin', (event) => {
       if (!isMovementTarget(event.target)) held.clear();
     });
-    listen(document, 'visibilitychange', () => { if (document.hidden) held.clear(); });
+    listen(document, 'visibilitychange', () => {
+      if (document.hidden) held.clear();
+      // Loading can finish in a background tab before the first animation frame.
+      frameMeter?.pause();
+    });
     listen(window,'blur',()=>{ held.clear(); cancelGesture(); });
     listen(canvas,'webglcontextlost',(e)=>{
       e.preventDefault();
@@ -891,6 +900,7 @@ export async function openChristmasViewer(canvas, {
     renderer.render(scene,camera);
     ready=true;
     requestDraw();
+    frameMeter?.record(renderer.info.render, Boolean(frame));
     return {
       view,goTo,zoom,start,stop,add,remove,turn,lift,nudge,inspect,aimForPlacement,cancelMove,duplicate,
       undo: () => historyStep('undo'),

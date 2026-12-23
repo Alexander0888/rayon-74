@@ -1,0 +1,75 @@
+.visit-performance {
+  position: absolute;
+  grid-area: 2 / 1 / 3 / -1;
+  top: 9px;
+  right: 9px;
+  pointer-events: none;
+  user-select: none;
+  color: rgb(255 255 255 / 88%);
+  font: 10.5px/13px ui-monospace, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #0007;
+  --stats-bg: rgb(12 16 18 / 46%);
+}
+
+.visit-performance dl {
+  display: grid;
+  grid-template-columns: 10ch 10ch;
+  column-gap: 1ch;
+  margin: 0;
+  padding: 4px 20px 4px 6px;
+  border-radius: 5px;
+  background: var(--stats-bg);
+  white-space: nowrap;
+}
+
+.visit-performance dd { margin: 0; text-align: right; color: #fffe; }
+
+.visit-performance button {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.visit-performance svg {
+  display: block;
+  padding: 3px;
+  box-sizing: content-box;
+  border-radius: 5px;
+  opacity: .78;
+}
+
+.visit-performance button[aria-expanded="false"] svg { background: var(--stats-bg); }
+.visit-performance button:is(:hover, :focus-visible) svg { opacity: 1; background: #0006; }
+
+@media (any-pointer: coarse) {
+  .visit-performance button { width: 44px; height: 44px; padding: 7px 7px 19px 19px; }
+}
+
+/* Follow the canvas grid row below both toolbars in the compact editor. */
+@media (max-width: 700px) {
+  .visit-performance { grid-row: 3 / 4; font-size: 10px; }
+}
+
+.noel-page[data-fullscreen] .visit-performance {
+  right: var(--noel-ui-right);
+  top: calc(var(--noel-ui-top) + 60px);
+}
+
+/* Narrow fullscreen layouts stack the camera and viewpoint controls. */
+@media (max-width: 540px) {
+  .noel-page[data-fullscreen] .visit-performance { top: calc(var(--noel-ui-top) + 174px); }
+}
+
+@media (max-width: 460px) {
+  .noel-page[data-fullscreen] .noel-stage[data-editing="true"] .visit-performance {
+    top: calc(var(--noel-ui-top) + 223px);
+  }
+}

@@ -9,6 +9,7 @@ import { PlanDialog } from '../../../components/PlanDialog.jsx';
 import { christmas as copy, decemberVisit, departmentVisit, fr, pageTitle, productHud, visit, visitPublication } from '../../../content/fr.js';
 import { herbById } from '../../herbs/data/herbs.js';
 import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
+import { PerformancePanel } from '../performance/PerformancePanel.jsx';
 import { localRoom } from '../room/available.js';
 import { useVisitPublication } from '../useVisitPublication.js';
 import { types } from './layout.js';
@@ -190,6 +191,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const navigate = useNavigate();
   const canvas=useRef(null), viewer=useRef(null), addTrigger=useRef(null), operations=useRef(null);
   const page = useRef(null), importFile = useRef(null);
+  const frameMeter = useRef(null);
   const fullscreenPending = useRef(false);
   const pointerStartedOnCanvas = useRef(false);
   const [status,setStatus]=useState('loading');
@@ -304,6 +306,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
         const [{ openChristmasViewer }, initialLayout] = await Promise.all([import('./viewer.js'), openLayout(controller.signal)]);
         if (controller.signal.aborted) return;
         const active=await openChristmasViewer(canvas.current,{
+          frameMeter: frameMeter.current,
           signal:controller.signal, showDepartment, december, startSpot, initialLayout, onLayoutChange:changeLayout,
           onFailure:fail, onView:setMode, onSpot:setActiveSpot, onSelection:setSelection, onCount:setCount,
           onShake:()=>setShakes((n)=>n+1),
@@ -545,6 +548,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             aria-hidden={!ready} aria-label={scene.canvas} aria-describedby="noel-help" data-ready={ready}
           />
           {showHud && <ProductHudLayer hud={hud} account={account} />}
+          {december && <PerformancePanel ref={frameMeter} ready={ready} />}
           {!ready && (
             <div className="noel-loading" role="status">
               {preview && <img src={preview} alt={status==='error' ? scene.preview : ''} />}
