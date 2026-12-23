@@ -5,13 +5,15 @@ import { createProductEditor } from '../groceries/editor.js';
 import { loadDisplayTextures } from '../texture.js';
 import { makeBreadLayout, stockBakeryCounter } from './bread.js';
 import { bakeryCounter, bakeryPartitions, breadStand, cakeCounter, counterStock, fitsPastrySeat,
-  refrigeratedStand, refrigeratedStock } from './layout.js';
+  refrigeratedStand, refrigeratedStock, displayShelves } from './layout.js';
 import { makePastryTemplates, pastryMaterials, pastrySizes } from './products.js';
 import { assembleCase, caseMaterials, makeBakeryPartition, makePastryCase } from './stands.js';
 
 const urls = import.meta.glob('./assets/*.webp', { eager: true, query: '?url', import: 'default' });
 
-export async function createBakeryDisplay(m, renderer, signal, { bounds = departmentBounds, partitionsVisible = true, full = false, bakeryExtension = 0 } = {}) {
+export async function createBakeryDisplay(m, renderer, signal, {
+  bounds = departmentBounds, partitionsVisible = true, full = false, bakeryExtension = 0, coldLine = null,
+} = {}) {
   const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'bakery-');
   if (!textures) return null;
   const root = new THREE.Group();
@@ -19,6 +21,7 @@ export async function createBakeryDisplay(m, renderer, signal, { bounds = depart
   const materials = caseMaterials(m, textures);
   materials.freestandingSigns = partitionsVisible;
   materials.full = full;
+  materials.coldLine = coldLine;
   const pastry = pastryMaterials(m, textures);
   const templates = makePastryTemplates(pastry, refrigeratedStock.pieces.concat(counterStock.pieces).map(({ type }) => type));
 
@@ -47,7 +50,7 @@ export async function createBakeryDisplay(m, renderer, signal, { bounds = depart
     return { editor, fixture: { ...stand, node, proxy, follow: editor.setStandPose } };
   }
 
-  const cold = withStock(refrigeratedStand, refrigeratedStock, 'chilled-pastry', true);
+  const cold = withStock(refrigeratedStand, displayShelves(coldLine), 'chilled-pastry', true);
   const low = withStock(cakeCounter, counterStock, 'counter-pastry', false);
   const hot = { ...bakeryCounter, ...worldOffset(bakeryCounter, bakeryExtension / 2, 0), w: bakeryCounter.w + bakeryExtension };
   const breadRack = { ...breadStand, ...worldOffset(breadStand, bakeryExtension, 0) };

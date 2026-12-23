@@ -36,7 +36,10 @@ function floorLighting(shader) {
     diffuseColor.rgb *= (0.64 + 0.17 * tone - 0.15 * nearFloor + bay.x * 0.12 + 0.092 * bay.y + 0.072 * bay.x * bay.y) *
       (1.0 - 0.85 * max(seam.x, seam.y));
     vec2 nearBar = vec2(tilePos.x - clamp(tilePos.x, counterEnds.x, counterEnds.y), tilePos.y - counterFace - 0.36);
-    diffuseColor.rgb += vec3(0.115,0.144,0.177) * exp(-dot(nearBar,nearBar) * 5.8);
+    float chilledAisle = exp(-dot(nearBar,nearBar) * .115) * nearFloor;
+    diffuseColor.rgb *= mix(vec3(1.0),vec3(.73,.652,.527),chilledAisle);
+    diffuseColor.rgb += vec3(0.146,0.147,0.136) * exp(-dot(nearBar,nearBar) * 5.8);
+    diffuseColor.rgb *= 1.0 - .51 * exp(-43.0 * dot(nearBar + vec2(0,.31),nearBar + vec2(0,.31)));
     vec2 spot = tilePos + vec2(0.28,0.48);
     float beam = 0.5 + 0.5 * cos(2.618 * spot.x + 0.11 * spot.y);
     beam *= 0.5 + 0.5 * cos(3.49 * spot.y - 0.14 * spot.x);
@@ -145,21 +148,38 @@ function kitchen(m, place) {
   const { face, pivot, turn, ceiling: h } = room;
   const back = new Model();
   const width = turn - pivot - 1.09;
-  back.box(m.satin, [0, h / 2, -0.50], [width, h, 0.12]);
-  for (let i = 0; i < 28; i++) for (let j = 0; j < 9; j++) {
-    back.box(m.tile, [width * ((i + 0.5) / 28 - 0.5), (j + 0.5) * 0.37, -0.43],
-      [width / 28 - 0.005, 0.365, 0.03]);
+  back.box(m.satin, [0, h / 2, -0.50], [width, h, 0.12], undefined, 0x504a46);
+  for (let i = 0; i < 36; i++) for (let j = 0; j < 17; j++) {
+    const x = width * ((i + 0.5) / 36 - 0.5), y = (j + 0.5) * 0.2;
+    const shade = Math.min(1, 0.42 + 0.09 * x) * 0.54 + 0.43 - Math.max(0, y - 2.2) * 0.155;
+    const tint = 0x010101 * Math.round(shade * 255);
+    back.box(m.tile, [x, y, -0.43], [width / 36 - 0.0035, 0.197, 0.03], undefined, tint);
   }
-  for (const x of [-4.22, -3.36, -2.5]) {
-    back.box(m.satin, [x, 0.953, 0], [0.84, 1.906, 0.79]);
-    back.box(m.steel, [x, 1.01, 0.405], [0.79, 1.75, 0.037]);
-    back.box(m.frame, [x, 1.65, 0.435], [0.15, 0.23, 0.036]);
-    back.box(m.cool, [x, 1.67, 0.457], [0.078, 0.051, 0.012]);
-    back.box(m.satin, [x + 0.27, 1.2, 0.455], [0.034, 0.49, 0.035]);
+  for (const x of [-4.324, -3.474, -1.363]) {
+    const unit = back.child([x, 0, 0]);
+    unit.box(m.satin, [0, 1.026, 0], [0.846, 2.052, 0.797], undefined, 0x575960);
+    unit.box(m.steel, [0, 0.925, 0.405], [0.832, 1.558, 0.037], undefined, 0x6f7377);
+    unit.box(m.frame, [0, 1.733, 0.417], [0.839, 0.049, 0.04]);
+    unit.box(m.steel, [0, 1.907, 0.41], [0.837, 0.297, 0.06], undefined, 0x88939e);
+    unit.box(m.frame, [0, 1.89, 0.444], [0.139, 0.197, 0.006]);
+    unit.box(m.satin, [0, 1.893, 0.449], [0.074, 0.033, 0.002]);
+    for (let i = 0; i < 4; i++) unit.box(m.steel, [i * 0.024 - 0.036, 1.833, 0.449], [0.013, 0.018, 0.002]);
+    unit.box(m.satin, [0.278, 1.614, 0.448], [0.187, 0.033, 0.05]);
   }
-  back.box(m.cool, [-3.4, 2.37, -0.35], [0.67, 0.12, 0.1]);
-  for (const x of [-1.38, 1.32, 3.25]) {
-    back.box(m.satin, [x, 1, -0.017], [1.38, 2, 0.78]);
+  const uv = back.child([-3.96, 2.478, -0.348]);
+  uv.box(m.steel, [0, 0, 0], [0.721, 0.332, 0.117]);
+  uv.box(m.frame, [0, 0, 0.061], [0.681, 0.251, 0.009]);
+  for (const y of [-0.083, 0.083]) uv.rod(m.cyan, [-0.32, y, 0.084], [0.32, y, 0.084], 0.018);
+  for (let i = 0; i < 14; i++) uv.box(m.satin, [i * 0.048 - 0.31, 0, 0.105], [0.003, 0.266, 0.007]);
+  const sink = back.child([-2.421, 0, -0.207]);
+  sink.box(m.steel, [0, 1.038, 0.18], [1.242, 0.158, 0.681]);
+  sink.box(m.satin, [-0.211, 1.775, 0], [0.276, 0.44, 0.215]);
+  sink.box(m.frame, [0.246, 1.637, 0], [0.29, 0.649, 0.281]);
+  sink.box(m.tile, [0.246, 1.62, 0.14], [0.149, 0.103, 0.03]);
+  for (const x of [-0.337, -0.195]) sink.rod(m.satin, [x, 1.087, 0.083], [x, 1.616, 0.083], 0.021);
+  sink.rod(m.satin, [-0.337, 1.483, 0.067], [-0.337, 1.483, 0.434], 0.019);
+  for (const x of [0.101, 1.59, 3.25]) {
+    back.box(m.satin, [x, 1, -0.017], [1.38, 2, 0.78], undefined, 0x8f8989);
     for (let j = 0; j < 4; j++) {
       const y = 0.48 + j * 0.409;
       back.box(m.frame, [x, y, 0.389], [1.24, 0.345, 0.036]);
@@ -189,17 +209,18 @@ function kitchen(m, place) {
   const soffit = new Model();
   const full = turn - pivot;
   const hoodZ = face - 1.68;
+  const hoodX = pivot + 3.62;
   const top = 2.83;
-  soffit.box(m.satin, [pivot + width * 0.5, 2.474, hoodZ], [6.21, 0.39, 1.74]);
+  soffit.box(m.satin, [hoodX + 3.105, 2.474, hoodZ], [6.21, 0.39, 1.74], undefined, 0x716860);
   for (let i = 0; i < 4; i++) {
-    soffit.box(m.steel, [pivot + 4.3 + i * 0.79, 2.86, hoodZ - 0.17], [0.71, 0.71, 1.12]);
+    soffit.box(m.steel, [hoodX + 0.51 + i * 0.79, 2.86, hoodZ - 0.17], [0.71, 0.71, 1.12]);
   }
   soffit.box(m.charcoal, [pivot + full / 2, top, face - 0.57], [full, 0.59, 0.56]);
   soffit.box(m.charcoal, [pivot + 0.13, top, (face - 0.6) / 2], [0.41, 0.59, face - 0.53]);
   soffit.box(m.frame, [pivot + full / 2, top - 0.29, face - 0.282], [full, 0.029, 0.02]);
   soffit.box(m.led, [pivot + full / 2, top - 0.298, face - 0.39], [full - 0.08, 0.014, 0.022]);
   for (let i = 0; i < 14; i++) {
-    const x = pivot + 2.3 + i * 0.398;
+    const x = hoodX + 0.231 + i * 0.398;
     soffit.box(m.frame, [x, 2.269, hoodZ + 0.023], [0.367, 0.016, 1.527]);
     for (const z of [0.561, 0.839, 1.117, 1.395]) {
       soffit.box(m.steel, [x, 2.258, hoodZ + z - 1.02], [0.365, 0.013, 0.055]);

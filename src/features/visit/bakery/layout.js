@@ -96,11 +96,22 @@ function pastryStock(stand, rows, pitch, halfDepth) {
 export const refrigeratedStock = pastryStock(refrigeratedStand, coldRows, 0.306, 0.140);
 export const counterStock = pastryStock(cakeCounter, lowRows, 0.139, 0.079);
 
+// Retain the original seat IDs, depth and rotation limits for saved layouts.
+// The sandwich counter has deeper decks under the shared oak fascia.
+export function displayShelves(line) {
+  if (!line) return refrigeratedStock;
+  const slots = refrigeratedStock.slots.map((seat) => {
+    const tier = coldShelves.findIndex(({ y }) => y === seat.y);
+    return { ...seat, y: tier ? line.shelves[tier].y : seat.y, front: coldShelves[tier].front };
+  });
+  return { slots, pieces: refrigeratedStock.pieces };
+}
+
 export function fitsPastrySeat(stand, seat, { width, depth }, yaw) {
   const half = halfExtents({ w: width, d: depth }, yaw);
   const back = seat.z - half.z;
   const [left, right] = caseEnds(stand, back);
-  const front = coldShelves.find(({ y }) => y === seat.y)?.front ?? stand.d / 2 - 0.02;
+  const front = seat.front ?? coldShelves.find(({ y }) => y === seat.y)?.front ?? stand.d / 2 - 0.02;
   return back >= shelfBack && seat.z + half.z <= front &&
     seat.x - half.x >= left && seat.x + half.x <= right;
 }

@@ -68,7 +68,7 @@ export function prepareLighting(materials, m) {
       [room.tallStart + 3.04, 2.27, room.face + 0.36, 0xb6deff, 7.8, 5.9],
       [room.turn + 1.34, 2.24, room.face - 1.51, 0xffddad, 7.2, 6.2],
       [room.lane - 0.95, 2.79, room.veg + 0.74, 0xffdaa0, 6.26, 5.8],
-      [room.pivot + 2.523, 2.55, 1.89, 0x6ec8ff, 6.45, 5.72],
+      [room.pivot + 2.65, 2.40, 0.612, 0x458cff, 2.35, 2.46],
       [room.tree.x + 0.76, 3.01, room.tree.z, 0xffdda3, 4, 4.25],
     ]) {
       const light = new THREE.PointLight(color, intensity, range);

@@ -1,3 +1,4 @@
+import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
 import { shiftMarket } from '../salads/marketPosition.js';
@@ -17,7 +18,7 @@ export function roomPlan(tile = tilePitch) {
   const pivot = grid(0.91);
   const face = grid(7.8);
   const gridOrigin = { x: pivot - grid(0.14), z: face - grid(0.22) };
-  const chilledWidth = 3.75, pizzaWidth = 2.5;
+  const chilledWidth = caseWidth, pizzaWidth = 2.5;
   const tallStart = pivot + chilledWidth + pizzaWidth;
   const turn = tallStart + refrigeratedStand.w;
   const bakeryExtension = 1.58;
@@ -93,6 +94,13 @@ export function roomViews(plan = room) {
       start: { x, z, yaw: Math.atan2(x - tx, z - tz), pitch: Math.atan2(ty - 1.57, Math.hypot(x - tx, z - tz)) },
     };
   }
+  // Portrait close-ups are taken over the low glass. Place the walking
+  // camera a step back so its collision radius clears the plinth.
+  function closeUp(x, z, y, tx, ty, fov) {
+    const shot = view(pivot + x, face + z, y, pivot + tx, face - 0.55, ty, fov);
+    shot.start.z = face + 0.35;
+    return shot;
+  }
   return {
     aisle: view(lane + 0.013, appleFace + 2.325, 2.09, lane - 0.424, appleFace - 1.956, 0.521, 85.1),
     cross: { ...view(mx - 3.26, north + 2.748, 2.15, mx + 1.59, north + 1.536, 0.48, 47.4),
@@ -103,6 +111,19 @@ export function roomViews(plan = room) {
     fromDoor: view(-0.766, 0.641, 1.884, -1.27, face + 0.24, 0.889, 74),
     coldLane: view(pivot - 1.488, face + 1.816, 1.866, pivot + 1.45, face + 1.20, 0.543, 86.8),
     chilled: view(pivot + 3.35, face + 1.87, 1.81, pivot + 2.625, face - 1.04, 0.235, 85.4),
+    sauces: closeUp(0.613, 0.208, 1.756, 0.666, 1.028, 53.1),
+    coupe: closeUp(1.39, 0.246, 1.715, 1.511, 1.008, 53.4),
+    bio: view(pivot + 3.32, face + 0.33, 1.50, pivot + 3.25, face - 0.682, 1.19, 40),
+    eisberg: view(pivot + 2.48, face + 0.244, 1.63, pivot + 2.52, face - 0.425, 0.801, 57),
+    melanges: view(pivot + 1.91, face + 0.21, 1.064, pivot + 1.822, face - 0.25, 0.704, 43),
+    bioDetail: view(pivot + 3.07, face + 0.22, 1.503, pivot + 2.909, face - 0.682, 1.116, 28.7),
+    saucesDetail: view(pivot + 0.597, face + 0.30, 1.048, pivot + 0.517, face - 0.11, 0.68, 51.2),
+    from4M: {
+      ...view(pivot + 1.05, face - 0.296, 1.601, pivot + 2.24, face - 0.688, 0.425, 48.6),
+      // The phone looked over the glass. Leave room for a person on foot.
+      start: { x: pivot + 1.06, z: face + 0.31, yaw: -1.03, pitch: -0.481 },
+    },
+    pizzas: view(pivot + 4.51, face + 1.293, 1.762, pivot + 5.257, face - 0.521, 0.885, 76),
     bakery: view(citrus - 1.531, north + 1.722, 1.81, citrus - 1.043, north - 0.218, 0.09, 84.1, 'pastry'),
     fnac: view(citrusEnd, north - 4.582, 1.971, citrusEnd - 1.66, north - 2.085, 0.641, 85.7),
     corner: view(turn + 4.041, face + 2.249, 1.876, turn + 2.242, face - 0.151, 0.21, 86.25),

@@ -11,6 +11,8 @@ import { roomFixtures, roomMaterials } from './kit.js';
 import { buildArchitecture, roomFloor } from './architecture.js';
 import { backdrop } from './backdrop.js';
 import { refrigeratorLine } from './coldCases.js';
+import { capFront, capHeight, shelves } from './fourM/layout.js';
+import { chilledMaterials } from './fourM/materials.js';
 import { cartsAndScales } from './carts.js';
 import { createIslands } from './islands.js';
 import { seasonalStand } from './season.js';
@@ -54,11 +56,15 @@ export async function createDepartment(materials, renderer, signal) {
     const groceries = await createGroceriesDisplay(materials, cart.materials, renderer, signal, options);
     if (!groceries) return null;
     sections.push(groceries);
-    const bakery = await createBakeryDisplay(materials, renderer, signal, options);
+    const bakery = await createBakeryDisplay(materials, renderer, signal, {
+      ...options, coldLine: { capFront, capHeight, shelves },
+    });
     if (!bakery) return null;
     sections.push(bakery);
     const rail = new Model();
-    m.letters(rail, 'Sandwichs', [-2.26, 1.534, 0.187], 0.63, 0.108, 'wood');
+    for (const [label, x, width] of [['Sandwichs', -2.187, 0.729], ['Pâtisseries', 1.68, 0.864]]) {
+      m.letters(rail, label, [x, capHeight - 0.055, capFront + 0.001], width, 0.114, 'engraved');
+    }
     bakery.fixtures.find(({ id }) => id === 'pastry').node.add(rail.finish('Sandwichs', false));
     const islands = await createIslands(materials, m, renderer, signal);
     if (!islands) return null;
@@ -79,7 +85,9 @@ export async function createDepartment(materials, renderer, signal) {
       }
     }
     const overhead = buildArchitecture(corner, m, place);
-    refrigeratorLine(m, place);
+    const cold = await chilledMaterials(materials, m, renderer, signal);
+    if (!cold) return null;
+    refrigeratorLine(m, place, cold);
     backdrop(m, place, overhead);
     seasonalStand(m, place, overhead);
     perimeter(corner, m, place, overhead);

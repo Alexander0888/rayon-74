@@ -3,12 +3,14 @@ import { dirname, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { build } from 'vite';
 import { shiftDay } from '../src/app/calendar.js';
-import { productHud } from '../src/content/fr.js';
+import { decemberVisit, productHud } from '../src/content/fr.js';
 import { sessionlessClient } from './localSupabase.js';
 
 const [outputFile, ...extraProducts] = process.argv.slice(2);
 if (!outputFile) throw new Error('Specify an output HTML file for the tour preview.');
 const december = extraProducts[0] === '--decembre';
+const startView = december && extraProducts[1]?.startsWith('--vue=') ? extraProducts[1].slice(6) : null;
+if (startView !== null && !Object.hasOwn(decemberVisit.views, startView)) throw new Error('Unknown December viewpoint.');
 
 async function previewData() {
   const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = parseEnv(
@@ -46,7 +48,7 @@ async function previewData() {
 }
 
 const preview = december ? null : await previewData();
-const route = december ? '/visit/decembre' : '/visit/rayon';
+const route = december ? '/visit/decembre' + (startView ? '?vue=' + startView : '') : '/visit/rayon';
 const bundle = await build({
   mode: 'visit-preview',
   envDir: false,

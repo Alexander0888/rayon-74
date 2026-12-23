@@ -252,6 +252,14 @@ test('December preserves the previous layout and keeps editing local', async ({ 
   const views = page.getByRole('combobox', { name: 'Se placer dans le rayon' });
   if (info.project.name === 'ipad-mini') {
     await expect(views).toHaveValue('door');
+    await views.selectOption('chilled');
+    await page.getByRole('button', { name: 'Point de vue suivant' }).click();
+    await expect(views).toHaveValue('sauces');
+    for (const key of ['coupe', 'bio', 'eisberg', 'melanges', 'bioDetail', 'saucesDetail', 'from4M', 'pizzas']) {
+      await views.selectOption(key);
+      await expect(views).toHaveValue(key);
+      await expect(canvas).toHaveAttribute('data-ready', 'true');
+    }
     await views.selectOption('aisle');
   }
   await expect(views).toHaveValue('aisle');

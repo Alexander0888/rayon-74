@@ -18,14 +18,15 @@ export function roomMaterials(m, cart) {
     const key = style + text;
     if (!labels.has(key)) {
       const big = style === 'lit';
+      const engraved = style === 'engraved';
       const light = big || style === 'white';
       const mat = print(1024, 192, (ctx, w, h) => {
-        const font = big ? 'bold 122px Georgia,serif' : style === 'wood' ? '116px Georgia,serif' : 'bold 119px Arial,sans-serif';
-        ctx.font = font;
+        ctx.font = engraved ? '300 148px "Helvetica Neue", Helvetica, sans-serif' :
+          big ? 'bold 122px Georgia,serif' : style === 'wood' ? '116px Georgia,serif' : 'bold 119px Arial,sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.translate(w / 2, h * 0.52);
-        if ('letterSpacing' in ctx) ctx.letterSpacing = style === 'wood' ? '9px' : '4px';
+        if ('letterSpacing' in ctx) ctx.letterSpacing = engraved ? '37px' : style === 'wood' ? '9px' : '4px';
         ctx.scale((w - 46) / ctx.measureText(text).width, 1);
         if (big) {
           ctx.shadowColor = '#fff5dc';
@@ -37,7 +38,7 @@ export function roomMaterials(m, cart) {
           ctx.strokeStyle = '#211b20';
           ctx.strokeText(text, 0, 1);
         }
-        ctx.fillStyle = light ? '#fff9ec' : style === 'wood' ? '#45281a' : '#172323';
+        ctx.fillStyle = engraved ? '#160f12' : light ? '#fff9ec' : style === 'wood' ? '#45281a' : '#172323';
         ctx.fillText(text, 0, 0);
       }, big ? 1.6 : 0.12);
       labels.set(key, mat);
@@ -70,6 +71,7 @@ export function roomMaterials(m, cart) {
   const glass = m.material({ color: 0xbdd7de, metalness: 0.16, roughness: 0.11, transparent: true,
     opacity: 0.126, depthWrite: false, side: THREE.DoubleSide });
   return { ...cart, print, letters, wood, led, cool, exit, glass,
+    cyan: m.material({ color: 0x008dd9, emissive: 0x0094ff, emissiveIntensity: 2.24 }),
     roof: m.material({ color: 0xa19895, metalness: 0.39, roughness: 0.4, emissive: 0x211e1d }),
     charcoal: m.paint(0x27252a, 0.73), frame: m.paint(0x1f2021, 0.35, 0.45),
     satin: m.paint(0x949594, 0.42, 0.48), tile: m.paint(0xe3e7e7, 0.34),

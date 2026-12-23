@@ -131,28 +131,36 @@ export function makePastryCase(m, materials, stand, refrigerated, bakery = false
     rearProxy.position.set(backCenter, 1.048, -rim + 0.020);
     rearProxy.scale.set(backWidth - 0.022, 0.977, 0.040);
     proxy.add(rearProxy);
-    for (const { y, front } of coldShelves) {
+    const line = materials.coldLine;
+    for (const [index, shelf] of coldShelves.entries()) {
+      const y = line && index ? line.shelves[index].y : shelf.y;
+      const { front } = shelf;
       band(materials.shelf, y - 0.038, 0.038, shelfBack, front, 0.014, true);
       band(materials.metal, y - 0.033, 0.021, front - 0.006, front + 0.008, 0.010);
       band(materials.edge, y - 0.014, 0.011, front - 0.001, front + 0.006, 0.011);
       band(materials.coldLight, y - 0.036, 0.007, front - 0.024, front - 0.010, 0.034);
     }
     backing(model, materials.vents, w - 0.032, 0.580, rim + 0.001, 0.021);
-    band(materials.finish, 1.483, 0.102, -rim, 0.185, 0.003, true);
-    band(materials.coldLight, 1.475, 0.007, 0.128, 0.162, 0.028);
+    const front = line?.capFront ?? 0.185;
+    const top = line?.capHeight ?? 1.585;
+    const height = line ? 0.108 : 0.102;
+    band(materials.finish, top - height, height, -rim, front, 0.003, true);
+    band(materials.coldLight, top - height - 0.008, 0.007, front - 0.057, front - 0.023, 0.028);
     band(materials.glass, 0.601, 0.136, rim - 0.019, rim - 0.014, 0.008);
     band(materials.edge, 0.735, 0.0045, rim - 0.021, rim - 0.013, 0.008);
 
-    const inscription = paintedTexture(640, 92, (ctx, width, height) => {
-      ctx.font = '65px Georgia';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#724c2fb0';
-      ctx.fillText('Pâtisseries', width / 2, height / 2 + 2);
-    });
-    m.textures['bakery-inscription'] = inscription;
-    const engraved = m.material({ map: inscription, transparent: true, alphaTest: 0.16, roughness: 0.84 });
-    model.put(plane, engraved, [2.04, 1.534, 0.186], [0.84, 0.106, 1]);
+    if (!line) {
+      const inscription = paintedTexture(640, 92, (ctx, width, height) => {
+        ctx.font = '65px Georgia';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#724c2fb0';
+        ctx.fillText('Pâtisseries', width / 2, height / 2 + 2);
+      });
+      m.textures['bakery-inscription'] = inscription;
+      const engraved = m.material({ map: inscription, transparent: true, alphaTest: 0.16, roughness: 0.84 });
+      model.put(plane, engraved, [2.04, 1.534, 0.186], [0.84, 0.106, 1]);
+    }
     if (materials.freestandingSigns !== false) {
       addPastrySign(model, materials, 0, 1.64, 1.69, -0.39, 2.68);
       model.box(materials.fascia, [0.39, 1.47, -rim + 0.040], [0.05, 2.25, 0.048]);
@@ -161,14 +169,18 @@ export function makePastryCase(m, materials, stand, refrigerated, bakery = false
 
     for (const side of [0, 1]) {
       const point = (y, z) => [caseEnds(stand, z)[side] + (side === 0 ? 0.007 : -0.007), y, z];
-      const points = [point(0.601, rim - 0.014), point(0.601, -rim + 0.014), point(1.549, -rim + 0.014),
-        point(1.549, 0.174), point(1.112, 0.280), point(1.087, rim - 0.022)];
+      if (line && side === 0) {
+        // The pizza unit already carries a single glass separator at this end.
+        continue;
+      }
+      const points = [point(0.601, rim - 0.014), point(0.601, -rim + 0.014), point(top - 0.036, -rim + 0.014),
+        point(top - 0.036, front - 0.011), point(line ? 1.281 : 1.112, 0.280), point(1.087, rim - 0.022)];
       model.put(cornerPane(points), materials.glass, [0, 0, 0]);
       for (const index of [1, 2, 3, 4]) model.rod(materials.seal, points[index], points[index + 1], 0.006);
       model.rod(materials.seal, points[5], points[0], 0.007);
     }
     model.put(atlasUV(plane.clone(), 7, 4, 2, 0.027, 0.035), m.material({ map: m.textures['bakery-labels'], roughness: 0.78 }),
-      [0.42, 1.333, 0.145], [0.074, 0.048, 1], [-0.21, 0, 0]);
+      [0.42, line ? line.shelves[3].y - 0.016 : 1.333, 0.145], [0.074, 0.048, 1], [-0.21, 0, 0]);
   } else {
     band(bakery ? materials.finish : materials.tray, 0.576, counterShelfY - 0.576, shelfBack, rim - 0.020, 0.008, true);
     band(materials.metal, 0.585, 0.024, rim - 0.061, rim - 0.011);
