@@ -2,6 +2,7 @@ import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
+import { mushroomStand } from '../salads/layout.js';
 import { oliveStand } from '../groceries/layout.js';
 import { shiftMarket } from '../salads/marketPosition.js';
 import { worldOffset } from '../floorGeometry.js';
@@ -113,6 +114,21 @@ export function roomViews(plan = room) {
     pose.start.z = Math.max(cz + 0.96, Math.min(pose.start.z, plan.takeAway.z - 0.9));
     return pose;
   }
+  // The display faces the aisle. Work in its local left-to-right frame,
+  // including the three baskets beside the pillar on the left.
+  const fungi = inRoom(mushroomStand, false, plan);
+  function mushrooms(x, z, height, tx, tz, ty, fov, frameWidth, baskets = false) {
+    const pose = view(fungi.x + z, fungi.z - x, height, fungi.x + tz, fungi.z - tx, ty, fov,
+      baskets ? 'pumpkin-baskets' : mushroomStand.id);
+    pose.frameWidth = frameWidth;
+    // Close-ups can sit above the crates. Enter the walk on the clear tiles.
+    const dx = (baskets ? 1.46 : 1.24) - tz, dz = baskets ? tx + 1.76 : 0;
+    pose.start = {
+      x: fungi.x + tz + dx, z: fungi.z - tx + dz, yaw: Math.atan2(dx, dz),
+      pitch: Math.atan2(ty - 1.57, Math.hypot(dx, dz)),
+    };
+    return pose;
+  }
   const stand = inRoom(oliveStand, false, plan);
   function olives(x, z, height, tx, tz, ty, fov, frameWidth) {
     const pose = view(stand.x + x, stand.z + z, height, stand.x + tx, stand.z + tz, ty, fov, oliveStand.id);
@@ -152,6 +168,19 @@ export function roomViews(plan = room) {
     noel: view(tree.x + 3.19, tree.z - 2.776, 2.01, tree.x + 0.26, tree.z - 2.125, 0.91, 86.1, 'noel-tree'),
     carrots: view(mx - 1.414, north - 0.21, 1.72, mx + 0.06, north, 0.68, 74, 'carrot-stand'),
     salads: view(mx + 2.93, face + 0.69, 1.81, mx + 2.61, north - 0.57, 0.72, 66, 'salad-stand'),
+    champignons: mushrooms(-0.03, 1.78, 2.34, .023, .086, .811, 42.53, 1.839),
+    champignonsEtCourges: mushrooms(-1.104, 2.784, 1.61, -0.471, 0.245, 0.678, 48.4, 3.529),
+    parisVrac: mushrooms(0.068, 0.938, 1.481, 0, 0.41, 0.733, 52.8, 0.712),
+    champignonsBio: mushrooms(0.163, 0.028, 1.648, 0.201, -0.522, 1.039, 40.9, 0.959),
+    champignonsSuisses: mushrooms(-0.462, 0.183, 1.824, -0.391, -0.316, 0.947, 49.3, 0.731),
+    meilleurPrix: mushrooms(-0.551, 1.005, 1.474, -0.399, 0.428, 0.738, 51.8, 0.744),
+    pleurotes: mushrooms(0.467, 0.178, 1.429, 0.397, -0.148, 0.912, 48.6, 0.584),
+    chanterelles: mushrooms(0.304, 0.586, 1.204, 0.414, 0.223, 0.775, 48.8, 0.614),
+    shiitakes: mushrooms(0.339, 0.998, 1.067, 0.411, 0.594, 0.679, 46.2, 0.548),
+    courges: mushrooms(-2.79, 1.977, 1.877, -1.265, 0.38, 0.527, 39.2, 1.941, true),
+    champignonsSecs: mushrooms(-1.553, 0.473, 1.604, -1.148, 0.154, 0.896, 46.7, 0.89, true),
+    potimarrons: mushrooms(-1.426, 1.346, 1.275, -1.089, 0.665, 0.699, 38.7, 0.802, true),
+    butternut: mushrooms(-2.302, 0.669, 1.223, -1.602, 0.463, 0.567, 37, 0.75, true),
     groceries: view(mx + 2.06, veg - 1.79, 1.67, mx + 2.59, north + 0.49, 0.75, 67, 'olive-stand'),
     olives: olives(0, 1.99, 2.26, 0, 0.13, 0.876, 38.5, 2.84),
     olivesNoires: olives(-0.949, 0.888, 1.22, -0.82, 0.532, 0.657, 22.7, 0.364),

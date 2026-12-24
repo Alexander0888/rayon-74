@@ -27,14 +27,16 @@ function mistHeads(m, rack) {
   rack.add(model.finish('Buses d’humidification'));
 }
 
-export async function createSaladDisplay(m, renderer, signal, { bounds = departmentBounds } = {}) {
+export async function createSaladDisplay(m, renderer, signal, { bounds = departmentBounds, mushrooms } = {}) {
   const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'salad-');
   if (!textures) return null;
   const materials = marketMaterials(m, textures);
   const root = new THREE.Group();
   root.name = 'Salades et champignons';
   const wood = m.textures['carrot-stand-oak'];
-  const salad = makeRack(m, wood, saladStand), mushroom = makeRack(m, wood, mushroomStand);
+  const salad = makeRack(m, wood, saladStand);
+  const mushroom = makeRack(m, wood, mushrooms ? { ...mushroomStand, dispenser: false } : mushroomStand);
+  if (mushrooms) mushroom.group.add(mushrooms.dispenser);
   mistHeads(m, salad.group);
 
   const saladModels = makeSaladCrates(m, materials);
@@ -56,8 +58,9 @@ export async function createSaladDisplay(m, renderer, signal, { bounds = departm
   const racks = [
     registerRack({ stand: saladStand, rack: salad, slots: saladSlots, types: saladTypes, ids: saladIds,
       models: saladModels, kind: 'salad-crate', pickHeight: saladPickHeight, height: 1.23 }),
-    registerRack({ stand: mushroomStand, rack: mushroom, slots: mushroomSlots, types: mushroomTypes, ids: mushroomIds,
-      models: makeMushroomCrates(m, materials), kind: 'mushroom-crate', dimensions: mushroomCrateSize, pickHeight: 0.205, height: 1.15 }),
+    registerRack({ stand: mushroomStand, rack: mushroom, slots: mushroomSlots, types: mushrooms?.types ?? mushroomTypes, ids: mushroomIds,
+      models: mushrooms ? mushrooms.makeCrates(materials) : makeMushroomCrates(m, materials),
+      kind: 'mushroom-crate', dimensions: mushroomCrateSize, pickHeight: mushrooms ? .24 : .205, height: mushrooms ? 1.21 : 1.15 }),
   ];
   return {
     root, editors: racks.map(({ editor }) => editor), fixtures: racks.map(({ fixture }) => fixture),

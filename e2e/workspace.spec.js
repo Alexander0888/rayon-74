@@ -227,6 +227,11 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     const olives = department.editors.find((e) => e.kind === 'olive-pack');
     if (olives.ids.length !== 238 || olives.floorCrates().length || Object.keys(olives.record()).length ||
         new Set(olives.ids.map((id) => olives.itemById(id).type)).size !== 17) problems.push('olive display');
+    const fungi = department.editors.find((e) => e.kind === 'mushroom-crate');
+    if (fungi.ids.length !== 12 || fungi.floorCrates().length || Object.keys(fungi.record()).length ||
+        new Set(fungi.ids.map((id) => fungi.itemById(id).type)).size !== 10 ||
+        fungi.itemById(fungi.ids[9]).type !== 'paris-white-500' ||
+        !department.fixtures.find((item) => item.id === 'pumpkin-baskets')) problems.push('mushrooms and baskets');
     const greens = department.editors.filter((e) => e.standId === 'greens');
     if (greens.length !== 2 || greens.some((e) => e.floorCrates().length ||
         e.ids.length !== (e.kind === 'choux-crate' ? 13 : 10))) problems.push('choux display');

@@ -13,6 +13,7 @@ import { backdrop } from './backdrop.js';
 import { refrigeratorLine } from './coldCases.js';
 import { capFront, capHeight, shelves } from './fourM/layout.js';
 import { chilledMaterials } from './fourM/materials.js';
+import { mushroomDisplay } from './champignons/display.js';
 import { cartsAndScales } from './carts.js';
 import { vegetableMaterials } from './choux/materials.js';
 import { createIslands } from './islands.js';
@@ -51,7 +52,9 @@ export async function createDepartment(materials, renderer, signal) {
     sections.push(carrots);
     carrots.root.name = 'Carottes';
     const m = roomMaterials(materials, cart.materials);
-    const salads = await createSaladDisplay(materials, renderer, signal, options);
+    const mushrooms = await mushroomDisplay(materials, renderer, signal);
+    if (!mushrooms) return null;
+    const salads = await createSaladDisplay(materials, renderer, signal, { ...options, mushrooms });
     if (!salads) return null;
     sections.push(salads);
     const groceries = await createGroceriesDisplay(materials, cart.materials, renderer, signal, options);
@@ -94,7 +97,7 @@ export async function createDepartment(materials, renderer, signal) {
     backdrop(m, place, overhead);
     seasonalStand(m, place, overhead);
     perimeter(corner, m, place, overhead, vegetables);
-    const exotic = cartsAndScales(m, place, vegetables);
+    const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets);
     return {
       room, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
       editors: sections.flatMap((section) => section.editors ?? [section.crates]), fixtures,

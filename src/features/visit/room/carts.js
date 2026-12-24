@@ -26,18 +26,15 @@ function basket(model, m, x, z, r, h, fill, seed) {
   }
   p.put(cylinder, m.dark, [0, h - 0.028, 0], [r * 0.936, 0.014, r * 0.936]);
   const top = p.child([0, h, 0]);
-  const colors = { pumpkin: 0xea6614, slices: 0xe0a154, green: 0x77a63c, nuts: 0xcda870 };
-  const count = fill === 'pumpkin' ? 6 : fill === 'nuts' ? 27 : 8;
+  const colors = { green: 0x77a63c, nuts: 0xcda870 };
+  const count = fill === 'nuts' ? 27 : 8;
   for (let j = 0; j < count; j++) {
     const angle = j * 2.4;
     const distance = r * 0.756 * Math.sqrt(j / count);
     const piece = top.child([distance * Math.cos(angle), 0.059 - distance * 0.37, distance * Math.sin(angle)],
       [rand() * 0.34, angle, 0.26 * rand()]);
     const color = new THREE.Color(colors[fill]).multiplyScalar(0.7 + 0.49 * rand());
-    if (fill === 'pumpkin') {
-      piece.put(squash, m.produce, [0, 0.017, 0], [0.089, 0.078, 0.088], undefined, color);
-      piece.put(cylinder, m.dark, [0, 0.089, 0], [0.009, 0.034, 0.009]);
-    } else if (fill === 'nuts') {
+    if (fill === 'nuts') {
       piece.put(squash, m.produce, [0, 0.02, 0], [0.052, 0.047, 0.06], undefined, color);
     } else {
       piece.put(rounded, m.pack, [0, 0.014, 0], [0.126, 0.052, 0.168], undefined, color);
@@ -74,7 +71,7 @@ export function standingSign(m, heading, subheading) {
   return sign;
 }
 
-export function cartsAndScales(m, place, vegetables) {
+export function cartsAndScales(m, place, vegetables, pumpkins) {
   const { cart, gift, citrus, north, veg, fruit, appleFace, market } = room;
   const exotic = createCart(m, { includeFloorBaskets: false });
   place('charrette', exotic, cart, 2.22, 1.15, 1.48, { hudHost: true });
@@ -83,11 +80,8 @@ export function cartsAndScales(m, place, vegetables) {
   place('fruit-sign', standingSign(m, 'Accords', 'fruits & fromages'),
     { x: cart.x + 0.153, z: appleFace + 0.4, yaw: 0.48 }, 0.46, 0.4, 1.76, { type: 'market-sign', thin: true });
   place('gift-baskets', vegetableBaskets(m, vegetables), { x: market.x + 5.27, z: veg - 0.801 }, 0.984, 0.97, 0.994);
-  const pumpkins = new Model(), nuts = new Model();
-  basket(pumpkins, m, -0.27, -0.015, 0.267, 0.766, 'slices', 12);
-  basket(pumpkins, m, 0.25, -0.231, 0.277, 0.82, 'pumpkin', 4);
-  basket(pumpkins, m, 0.242, 0.301, 0.244, 0.635, 'slices', 482);
-  place('pumpkin-baskets', pumpkins, { x: market.x + 5.521, z: north + 0.687 }, 1.09, 1.101, 1.02);
+  const nuts = new Model();
+  place('pumpkin-baskets', pumpkins, { x: market.x + 5.521, z: north + 0.687 }, 1.09, 1.101, 1.071);
   const snack = new Model();
   basket(snack, m, 0, 0, 0.17, 0.46, 'green', 148);
   place('berry-basket', snack, { x: citrus - 0.219, z: north + 0.694 }, 0.35, 0.35, 0.59, { radius: 0.17 });
