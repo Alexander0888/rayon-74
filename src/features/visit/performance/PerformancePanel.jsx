@@ -6,11 +6,12 @@ import './performance.css';
 const storageKey = 'rayon74.visit-performance.collapsed';
 const count = new Intl.NumberFormat('fr-FR');
 
-function initiallyExpanded() {
+function initiallyExpanded(defaultExpanded) {
   try {
-    return localStorage.getItem(storageKey) !== '1';
+    const collapsed = localStorage.getItem(storageKey);
+    return collapsed === null ? defaultExpanded : collapsed !== '1';
   } catch {
-    return true;
+    return defaultExpanded;
   }
 }
 
@@ -21,8 +22,8 @@ function formatFps(frameTime) {
   return fps.toFixed(fps < 10 ? 1 : 0);
 }
 
-export function PerformancePanel({ ref, ready }) {
-  const [expanded, setExpanded] = useState(initiallyExpanded);
+export function PerformancePanel({ ref, ready, defaultExpanded = true }) {
+  const [expanded, setExpanded] = useState(() => initiallyExpanded(defaultExpanded));
   const [{ frameTime, calls, triangles }, setSample] = useState({});
   useImperativeHandle(ref, () => createFrameMeter(setSample), []);
 

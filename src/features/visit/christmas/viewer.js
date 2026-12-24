@@ -153,6 +153,18 @@ export async function openChristmasViewer(canvas, {
     return false;
   }
 
+  let pendingSize = null;
+  function renderScene() {
+    // Resizing clears the WebGL canvas. Apply the new size in the frame
+    // that paints it, so fullscreen and rotation keep the previous image.
+    if (pendingSize) {
+      renderer.setSize(pendingSize.width, pendingSize.height, false);
+      pendingSize = null;
+    }
+    department?.prepareView?.(camera, scene.fog);
+    renderer.render(scene, camera);
+  }
+
   function requestDraw() {
     if (ready && !disposed && !frame) {
       frameMeter?.requested();
@@ -168,8 +180,7 @@ export async function openChristmasViewer(canvas, {
     const shaking = tree.update(time);
     const settling = film?.update(time);
     const animatingHud = hud?.draw(time);
-    department?.prepareView?.(camera, scene.fog);
-    renderer.render(scene,camera);
+    renderScene();
     last=time;
     if (held.size || shaking || settling || animatingHud) requestDraw();
     frameMeter?.record(renderer.info.render, Boolean(frame));
@@ -247,7 +258,7 @@ export async function openChristmasViewer(canvas, {
   }
   function resize() {
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
-    renderer.setSize(width, height, false);
+    pendingSize = { width, height };
     hud?.resize(width, height);
     navigation.resize(width, height);
     if (!adjusted && mode !== 'walk') cameraPose(mode);
@@ -896,8 +907,7 @@ export async function openChristmasViewer(canvas, {
     cleanup.push(()=>observer.disconnect());
     resize();
     renderer.shadowMap.needsUpdate = true;
-    department?.prepareView?.(camera, scene.fog);
-    renderer.render(scene,camera);
+    renderScene();
     ready=true;
     requestDraw();
     frameMeter?.record(renderer.info.render, Boolean(frame));

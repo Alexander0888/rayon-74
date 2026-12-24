@@ -3,7 +3,6 @@ import App from '../App.jsx';
 import HomePage from '../pages/HomePage.jsx';
 import HerbsPage from '../features/herbs/HerbsPage.jsx';
 import { NotFoundPage, RouteErrorPage } from '../pages/NotFoundPage.jsx';
-import { localRoom } from '../features/visit/room/available.js';
 import { fr } from '../content/fr.js';
 
 function LoadingRoute() {
@@ -21,9 +20,7 @@ export const router = createHashRouter([
       { index: true, Component: HomePage },
       { path: 'herbs', Component: HerbsPage },
       { path: 'visit', lazy: async () => ({ Component: (await import('../features/visit/christmas/ChristmasPage.jsx')).DepartmentPage }) },
-      ...(localRoom ? [{ path: 'visit/decembre', lazy: async () => ({
-        Component: (await import('../features/visit/christmas/ChristmasPage.jsx')).DecemberPage,
-      }) }] : []),
+      { path: 'visit/decembre', lazy: async () => ({ Component: (await import('../features/visit/christmas/ChristmasPage.jsx')).DecemberPage }) },
       { path: 'visit/noel', lazy: async () => ({ Component: (await import('../features/visit/christmas/ChristmasPage.jsx')).default }) },
       { path: 'visit/rayon', element: <Navigate to="/visit" replace /> },
       { path: 'waste', lazy: async () => ({ Component: (await import('../features/waste/WastePage.jsx')).default }) },

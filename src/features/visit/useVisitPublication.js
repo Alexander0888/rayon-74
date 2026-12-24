@@ -2,9 +2,9 @@ import { useCallback, useRef, useState } from 'react';
 import { visitPublication as copy } from '../../content/fr.js';
 import { supabase } from '../../services/supabase.js';
 import { sameLayout } from './layoutHistory.js';
-import { defaultVisitLayout, parseLayout } from './layoutStorage.js';
+import { defaultDecemberLayout, defaultVisitLayout, parseLayout } from './layoutStorage.js';
 
-export function useVisitPublication(canPublish) {
+export function useVisitPublication(canPublish, december = false) {
   const session = useRef(null);
   const inFlight = useRef(false);
   const [dirty, setDirty] = useState(false);
@@ -15,6 +15,14 @@ export function useVisitPublication(canPublish) {
   const open = useCallback(async (signal) => {
     if (!supabase) return undefined;
     if (session.current) return session.current.draft;
+
+    // The published row belongs to the original floor plan. The December
+    // scene ships with its own layout and keeps hosted edits in memory.
+    if (december) {
+      const saved = defaultDecemberLayout();
+      session.current = { saved, draft: saved };
+      return saved;
+    }
 
     try {
       const { data, error } = await supabase.from('published_visit_layout')
@@ -31,7 +39,7 @@ export function useVisitPublication(canPublish) {
       if (!signal.aborted) setLoadFailed(true);
       return defaultVisitLayout();
     }
-  }, []);
+  }, [december]);
 
   const change = useCallback((layout) => {
     const current = session.current;
@@ -43,7 +51,7 @@ export function useVisitPublication(canPublish) {
 
   async function save() {
     const current = session.current;
-    if (!canPublish || !current || inFlight.current || sameLayout(current.draft, current.saved)) return false;
+    if (december || !canPublish || !current || inFlight.current || sameLayout(current.draft, current.saved)) return false;
     const snapshot = current.draft;
     inFlight.current = true;
     setSaving(true);

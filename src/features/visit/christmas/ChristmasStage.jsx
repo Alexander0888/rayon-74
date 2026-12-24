@@ -10,7 +10,6 @@ import { christmas as copy, decemberVisit, departmentVisit, fr, pageTitle, produ
 import { herbById } from '../../herbs/data/herbs.js';
 import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
 import { PerformancePanel } from '../performance/PerformancePanel.jsx';
-import { localRoom } from '../room/available.js';
 import { useVisitPublication } from '../useVisitPublication.js';
 import { types } from './layout.js';
 import './christmas.css';
@@ -219,7 +218,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const showHud = showDepartment && !december;
   const hud = useProductHud(viewer, canvas, ready && showHud, account);
   const { layer: hudLayer, setSelection: setHudSelection } = hud;
-  const publication = useVisitPublication(account.canPublishVisit);
+  const publication = useVisitPublication(account.canPublishVisit, december);
   const { open: openLayout, change: changeLayout, discard, dirty, saving } = publication;
   const editable = !publication.shared || (account.canEditVisit && !publication.loadFailed);
   const canPublish = !december && account.canPublishVisit && editable;
@@ -452,7 +451,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const editRequired = editing ? undefined : copy.enableEdit;
   return <>
     <AppHeader {...account} isDemo={!december && account.isDemo} signOut={account.signOut && requestSignOut} pending={saving}>
-      {december && <span className="room-draft">{decemberVisit.draft}</span>}
+      {december && !publication.shared && <span className="room-draft">{decemberVisit.draft}</span>}
     </AppHeader>
     <main ref={page} className="noel-page" id="main-content" tabIndex={-1}
       data-december={december || undefined} data-fullscreen={fullscreen ?? undefined} data-hud-mode={hud.mode ?? undefined}>
@@ -491,8 +490,11 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             </summary>
             <div>
               {publication.loadFailed && <button type="button" onClick={retryLayout}>{fr.retry}</button>}
-              {showDepartment && localRoom && (
-                <button type="button" onClick={() => navigate(december ? '/visit' : '/visit/decembre')}>
+              {showDepartment && (
+                <button type="button" onClick={() => {
+                  closeOperations();
+                  navigate(december ? '/visit' : '/visit/decembre');
+                }}>
                   <Grid2X2 size={16} aria-hidden="true" />{december ? decemberVisit.previous : decemberVisit.open}
                 </button>
               )}
@@ -549,7 +551,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             aria-hidden={!ready} aria-label={scene.canvas} aria-describedby="noel-help" data-ready={ready}
           />
           {showHud && <ProductHudLayer hud={hud} account={account} />}
-          {december && <PerformancePanel ref={frameMeter} ready={ready} />}
+          {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared} />}
           {!ready && (
             <div className="noel-loading" role="status">
               {preview && <img src={preview} alt={status==='error' ? scene.preview : ''} />}

@@ -68,6 +68,23 @@ test('a saved furniture layout takes precedence over the published positions and
   assert.deepEqual(layout.state.copies, saved.copies);
 });
 
+test('the hosted December tour ignores both local drafts and keeps preview changes in memory', (t) => {
+  const december = defaultDecemberLayout();
+  const drafts = {
+    'rayon74.visit-layout': JSON.stringify(defaultVisitLayout()),
+    'rayon74.visit-layout.december-2026': JSON.stringify({
+      ...december, fixtures: { charrette: { x: 13.5, z: 9.8, yaw: 0.4 } },
+    }),
+  };
+  const storage = mockStorage(t, drafts);
+  const preview = openLayoutStorage(december, true);
+  assert.deepEqual(preview.state, defaultDecemberLayout());
+  preview.set({ fixtures: { charrette: { x: 4, z: 6, yaw: 0 } } });
+  assert.notDeepEqual(preview.state, december);
+  assert.deepEqual(openLayoutStorage(defaultDecemberLayout(), true).state, december);
+  assert.deepEqual(Object.fromEntries(storage), drafts);
+});
+
 test('a shared-layout draft starts from the published scene and stays in memory', (t) => {
   const saved = { ...defaultVisitLayout(), fixtures: { 'fence-15': { x: -4.8, z: 1.8, yaw: 0.72 } }, copies: {} };
   const localStorage = mockStorage(t, { 'rayon74.visit-layout': JSON.stringify(saved) });

@@ -5,14 +5,14 @@ import {
   ClipboardList, Leaf, Map, MessageCircle, PackagePlus, ScanLine, ShoppingCart, Snowflake, Tag, Tags,
 } from 'lucide-react';
 import { AppHeader } from '../app/AppHeader.jsx';
-import { fr, pageTitle } from '../content/fr.js';
+import { decemberVisit, fr, pageTitle } from '../content/fr.js';
 
 const sections = [
   { id: 'herbs', Icon: Leaf, to: '/herbs' },
   { id: 'waste', Icon: ChartNoAxesColumn, to: '/waste', report: true },
   { id: 'orders', Icon: ClipboardList, to: '/orders', report: true },
   { id: 'holidayOrders', Icon: Snowflake, to: '/holiday-orders', report: true },
-  { id: 'visit', Icon: Map, to: '/visit', draft: true },
+  { id: 'visit', Icon: Map, to: '/visit/decembre', draft: true },
   { id: 'automaticOrders', Icon: ShoppingCart, ai: true },
   { id: 'chatbot', Icon: MessageCircle, ai: true },
   { id: 'promotionSigns', Icon: Tags },
@@ -63,7 +63,7 @@ export default function HomePage() {
             if (id === 'holidayOrders') classes.push('section-holiday');
 
             return (
-              <li key={id}>
+              <li key={id} className={id === 'visit' ? 'section-visits' : undefined}>
                 <Card className={classes.join(' ')} to={to}>
                   {id === 'holidayOrders' && <CardSnow />}
                   <Icon className="section-icon" size={24} strokeWidth={1.5} aria-hidden="true" />
@@ -75,6 +75,13 @@ export default function HomePage() {
                     {to ? <span className="section-open">{fr.openSection}<ArrowRight size={17} aria-hidden="true" /></span> : fr.inDevelopment}
                   </span>
                 </Card>
+                {id === 'visit' && (
+                  <Link className="visit-previous" to="/visit">
+                    <ChartNoAxesColumn size={17} aria-hidden="true" />
+                    {decemberVisit.previous}
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                )}
               </li>
             );
           })}

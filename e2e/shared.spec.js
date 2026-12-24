@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 import { shiftDay, todayInZurich } from '../src/app/calendar.js';
 import { createSharedPlanStore } from '../src/features/herbs/data/sharedPlanStore.js';
 import { emptySlots } from '../src/features/herbs/data/plans.js';
-import { defaultVisitLayout } from '../src/features/visit/layoutStorage.js';
+import { defaultDecemberLayout, defaultVisitLayout } from '../src/features/visit/layoutStorage.js';
 import { chooseHerb, confirm, filled, noOverflow, openEditor, selectTemplate } from './helpers.js';
 
 const settings = parseEnv(readFileSync('.env.shared.local', 'utf8'));
@@ -987,6 +987,34 @@ test.describe('walking with a product HUD on a touchscreen', () => {
   }
 });
 
+test('the hosted December tour opens independently of the shared statistics layout', async ({ page }) => {
+  test.setTimeout(120_000);
+  const layoutRequests = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.endsWith('/published_visit_layout') || pathname.endsWith('/publish_visit_layout')) {
+      layoutRequests.push(pathname);
+    }
+  });
+  await page.goto('/');
+  await page.getByRole('link', { name: /Visite virtuelle/ }).click();
+  await expect(page).toHaveURL(/#\/visit\/decembre$/);
+  await expect(page.locator('canvas.noel-canvas')).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  await expect(page.getByRole('combobox', { name: 'Se placer dans le rayon' })).toHaveValue('aisle');
+  await expect(page.getByText('Brouillon local')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mode HUD' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mode déplacement' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Statistiques de performance' })).toHaveAttribute('aria-expanded', 'false');
+  await page.getByLabel('Actions de la scène', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Ancienne visite avec statistiques' })).toBeVisible();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Exporter la disposition' }).click(),
+  ]);
+  expect(JSON.parse(readFileSync(await download.path(), 'utf8'))).toEqual(defaultDecemberLayout());
+  expect(layoutRequests).toEqual([]);
+});
+
 test('a super manager can protect a draft and publish it for a new visitor', async ({ page, browser }) => {
   test.setTimeout(160_000);
   const client = createClient(settings.VITE_SUPABASE_URL, settings.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -1006,7 +1034,7 @@ test('a super manager can protect a draft and publish it for a new visitor', asy
   const leave = page.getByRole('dialog', { name: 'Enregistrer les modifications ?' });
   try {
     await page.goto('/');
-    await page.getByRole('link', { name: /Visite virtuelle/ }).click();
+    await page.getByRole('link', { name: 'Ancienne visite avec statistiques' }).click();
     await page.getByRole('button', { name: 'Compris' }).click();
     await expect(page.getByRole('button', { name: 'À pied', exact: true })).toBeEnabled({ timeout: 60_000 });
     await expect(moveMode).toHaveCount(0);

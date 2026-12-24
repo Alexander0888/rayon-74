@@ -179,6 +179,7 @@
 }
 .noel-canvas {
   display: block;
+  object-fit: cover;
   width: 100%;
   height: 100%;
   touch-action: none;
@@ -598,6 +599,8 @@ body:has(.noel-page[data-fullscreen='viewport']) :is(.site-header, .site-footer,
   .noel-search { margin-inline: 8px; }
   .noel-page[data-fullscreen] .noel-views { top: calc(var(--noel-ui-top) + 52px); }
   .noel-page[data-fullscreen] .noel-landmarks { top: calc(var(--noel-ui-top) + 111px); }
+  .noel-page[data-fullscreen] .room-views { right: var(--noel-ui-right); max-width: none; }
+  .noel-page[data-fullscreen] .room-views select { flex: auto; min-width: 0; max-width: none; text-align: center; }
 }
 
 @media (max-width: 850px) and (orientation: landscape) and (max-height: 550px) {

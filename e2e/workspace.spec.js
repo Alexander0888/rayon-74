@@ -22,7 +22,8 @@ test('home, direct links, refresh, browser history and unknown addresses', async
   await expect(menu.getByText('En développement', { exact: true })).toHaveCount(13);
   const visit = menu.getByRole('link', { name: /Visite virtuelle/ });
   await expect(visit).toContainText('En développement');
-  await expect(visit).toHaveAttribute('href', '#/visit');
+  await expect(visit).toHaveAttribute('href', '#/visit/decembre');
+  await expect(menu.getByRole('link', { name: 'Ancienne visite avec statistiques' })).toHaveAttribute('href', '#/visit');
   await expect(visit).toHaveClass(/section-draft/);
   await expect(menu.getByRole('article').getByRole('button')).toHaveCount(0);
   await noOverflow(page);
@@ -74,11 +75,11 @@ test('home, direct links, refresh, browser history and unknown addresses', async
   expect(errors).toEqual([]);
 });
 
-test('the virtual visit opens the combined map and acknowledges its draft notice', async ({ page }) => {
+test('the previous tour opens the combined map and acknowledges its draft notice', async ({ page }) => {
   test.setTimeout(90_000);
   const draft = page.getByRole('dialog', { name: 'Visite virtuelle en développement' });
   await page.goto('/');
-  await page.getByRole('link', { name: /Visite virtuelle/ }).click();
+  await page.getByRole('link', { name: 'Ancienne visite avec statistiques' }).click();
   await expect(page).toHaveURL(/#\/visit$/);
   await expect(draft).toBeVisible();
   await expect(page.getByText('Mode démo', { exact: true })).toBeVisible();
@@ -257,7 +258,12 @@ test('December preserves the previous layout and keeps editing local', async ({ 
     return Boolean(gl);
   }, previous);
   test.skip(!webgl, 'WebGL 2 is required for the tour');
-  await page.goto(info.project.name === 'ipad-mini' ? '/#/visit/decembre?vue=door' : '/#/visit/decembre');
+  if (info.project.name === 'ipad-mini') {
+    await page.goto('/#/visit/decembre?vue=door');
+  } else {
+    await page.getByRole('link', { name: /Visite virtuelle/ }).click();
+    await expect(page).toHaveURL(/#\/visit\/decembre$/);
+  }
   const canvas = page.locator('canvas.noel-canvas');
   await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
   const views = page.getByRole('combobox', { name: 'Se placer dans le rayon' });
@@ -268,7 +274,8 @@ test('December preserves the previous layout and keeps editing local', async ({ 
     await expect(views).toHaveValue('sauces');
     for (const key of ['coupe', 'bio', 'eisberg', 'melanges', 'bioDetail', 'saucesDetail', 'from4M', 'pizzas',
       'olives', 'olivesNoires', 'olivesVertes', 'olivesMarinees', 'olivesDouces', 'olivesBio', 'olivesMaxi',
-      'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter', 'gifts']) {
+      'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter', 'gifts',
+      'champignons', 'champignonsEtCourges', 'courges']) {
       await views.selectOption(key);
       await expect(views).toHaveValue(key);
       await expect(canvas).toHaveAttribute('data-ready', 'true');
@@ -293,6 +300,7 @@ test('December preserves the previous layout and keeps editing local', async ({ 
   await operations.click();
   await expect(page.getByText('Voir les cloisons de réserve')).toHaveCount(0);
   await expect(page.getByText('Ouvrir le plan de décembre')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ancienne visite avec statistiques' })).toBeVisible();
   await operations.click();
 
   if (info.project.name === 'desktop') {
