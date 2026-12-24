@@ -1,112 +1,75 @@
-import * as THREE from 'three';
-import { atlasUV, Model, plane, randomSource, tau } from '../model.js';
-import { surface } from '../christmas/geometry.js';
+import { Model, plane, randomSource } from '../model.js';
+import { filling, fruitShapes } from './oliveFruit.js';
+import { oliveMaterials } from './oliveMaterials.js';
+import { packageBody, packageLabel, marinade } from './olivePackage.js';
 
-const flat = { width: 0.129, depth: 0.115, height: 0.039, shape: 'tray' };
-const cup = { width: 0.116, depth: 0.110, height: 0.048, shape: 'cup' };
-const pot = { width: 0.120, depth: 0.112, height: 0.071, shape: 'pot' };
+// The editor and the stack solver use these exact external dimensions.
+const tray = { width: 0.129, depth: 0.115, height: 0.039, shape: 'tray', radius: .0101, layers: [19, 22] };
+const cup = { width: 0.116, depth: 0.110, height: 0.048, shape: 'cup', radius: .00925, layers: [14, 17, 19] };
+const pot = { width: 0.120, depth: 0.112, height: 0.071, shape: 'pot', radius: .01025, layers: [11, 14, 17] };
 const jar = { width: 0.094, depth: 0.091, height: 0.063, shape: 'jar' };
-const olives = {
-  black:          { ...flat, tape: 0x5d6161, fruit: [0x302b2d, 0x3e3536, 0x412d2c] },
-  herbs:          { ...flat, tape: 0xa74841, fruit: [0xb19760, 0xa38a52, 0xc1a571], seasoning: 0xc3a65f },
-  citron:         { ...flat, tape: 0xead077, fruit: [0xa69448, 0xac9658, 0xb5a461] },
-  provencale:     { ...flat, tape: 0xabc049, fruit: [0x7f8b47, 0x929745, 0x8e8548], seasoning: 0x617441 },
-  aperitif:       { ...flat, tape: 0xce9755, fruit: [0x957a45, 0x9c894b, 0xb09b5b], seasoning: 0xa26645 },
-  oriental:       { ...flat, tape: 0xcd4941, fruit: [0xa28f56, 0x9e8b4c, 0xba9d5c], seasoning: 0xb24f33 },
-  green:          { ...flat, tape: 0x649057, fruit: [0x5f7435, 0x77843c, 0x879649] },
-  kalamata:       { ...flat, tape: 0x86454a, fruit: [0x493036, 0x543541, 0x623e40] },
-  piquant:        { ...flat, tape: 0xe4813f, fruit: [0x9c8551, 0x887846, 0xa1794b], seasoning: 0xc65238 },
-  garlic:         { ...flat, tape: 0x70ad7f, fruit: [0x92924e, 0xa79c58, 0x80914a], seasoning: 0x6e8648 },
-  rose:           { ...flat, tape: 0xb96688, fruit: [0xb49d5a, 0x998750, 0xa89253] },
-  doux:           { ...flat, tape: 0xc28b5b, fruit: [0xa59354, 0x8e834b, 0x9f8b4c] },
-  purple:         { ...cup, tape: 0x5b4272, fruit: [0x453346, 0x372d37, 0x504050] },
-  basil:          { ...cup, tape: 0xa4b748, fruit: [0x78913d, 0x74884c, 0x8a9e49], seasoning: 0x627a37 },
-  'oriental-pot': { ...pot, tape: 0xb8493a, fruit: [0x978248, 0xaa935b, 0x746946], seasoning: 0xbe6342 },
-  'lemon-pot':    { ...pot, tape: 0xcfb147, fruit: [0x8b8440, 0x9f9052, 0xa28c54], seasoning: 0x778e42 },
-  lupin:          { ...jar, tape: 0xcba973, fruit: [0xd4b375, 0xdac38c, 0xe4c98c] },
+const chili = { every: 7, kind: 'pepper', fruit: [0xc63413, 0xee4216, 0xb2200b] };
+const garlic = { every: 6, kind: 'sliver', fruit: [0xf9dc97, 0xffeabb] };
+
+export const oliveSizes = {
+  black: { ...tray, tile: 0, medallion: true, kind: 'wrinkled', elongation: 1.18, herbs: 1,
+    fruit: [0x261926, 0x3a2428, 0x18121a, 0x251d28] },
+  herbs: { ...tray, tile: 1, medallion: true, herbs: 2, mix: chili,
+    fruit: [0xcf880e, 0xdca12a, 0xb67415, 0xe0a837] },
+  citron: { ...tray, tile: 2, filling: 0xde5922, elongation: 1.35,
+    fruit: [0xd7a11e, 0xc39318, 0xdbb12c] },
+  provencale: { ...tray, tile: 3, medallion: true, herbs: 4,
+    fruit: [0x889319, 0xb1aa2b, 0x75881d, 0xb0a02b] },
+  aperitif: { ...tray, tile: 4, herbs: 2, mix: chili,
+    fruit: [0xa6801b, 0xc59118, 0xbf8723] },
+  oriental: { ...tray, tile: 5, herbs: 2, mix: chili,
+    fruit: [0xc6a31d, 0xe0a41b, 0xb49415] },
+  green: { ...tray, tile: 6, kind: 'whole', radius: .01505, layers: [10], elongation: 1.31,
+    fruit: [0x71971f, 0x588119, 0x9cad2c, 0x68911d] },
+  kalamata: { ...tray, tile: 7, kind: 'whole', elongation: 1.51, layers: [16, 19],
+    fruit: [0x692235, 0x892c3a, 0x511526, 0x772438] },
+  piquant: { ...tray, tile: 8, herbs: 1, mix: { ...chili, every: 5 },
+    fruit: [0x7f8517, 0xc6a314, 0x5a2225, 0x381924, 0xdf9c23, 0xad891b] },
+  garlic: { ...tray, tile: 9, kind: 'half', herbs: 3, mix: garlic, radius: .0096,
+    fruit: [0xb5ab40, 0xa99b25, 0x988b29, 0xc9b44b] },
+  rose: { ...tray, tile: 10, herbs: 3, mix: garlic,
+    fruit: [0xb29c36, 0xa08931, 0xc3ac49] },
+  doux: { ...tray, tile: 11, filling: 0xffe0a4, elongation: 1.34,
+    fruit: [0xbda432, 0xc4b249, 0xc9ab39] },
+  purple: { ...cup, tile: 12, elongation: 1.42,
+    fruit: [0x532039, 0x731e32, 0x45132c] },
+  basil: { ...cup, tile: 13, fruit: [0x91a025, 0xacac3f, 0xa39a24] },
+  'oriental-pot': { ...pot, tile: 14, herbs: 2, mix: chili,
+    fruit: [0xd1a421, 0xb99319, 0xcc9616] },
+  'lemon-pot': { ...pot, tile: 15, herbs: 3, mix: garlic,
+    fruit: [0xab922e, 0xb7a03a, 0xc5a44b] },
+  lupin: { ...jar, tile: 16, kind: 'bean', clearLid: true, radius: .0077, elongation: .73, layers: [20, 21, 22, 24],
+    fruit: [0xf4bf5a, 0xe7b84f, 0xffda74] },
 };
 
-export const oliveSizes = olives;
-
-function packShell(shape) {
-  const profile = [[0.80, 0], [0.86, 0.035], [0.94, 0.206], [0.965, 0.76], [1.008, 0.789],
-    [1.015, 0.851], [0.971, 0.879], [0.971, 0.935], [0.927, 0.985], [0.825, 1], [0, 1]];
-  const roundness = shape === 'tray' ? 0.78 : shape === 'pot' ? 0.87 : 1;
-  return surface(profile.length - 1, 22, (u, v) => {
-    const [r, y] = profile[Math.round(v * (profile.length - 1))];
-    const angle = tau * u, x = Math.sin(angle), z = Math.cos(angle);
-    return [Math.sign(x) * Math.abs(x) ** roundness * r * 0.5, y,
-      Math.sign(z) * Math.abs(z) ** roundness * r * 0.5];
-  });
-}
-
-function rim(shape) {
-  const roundness = shape === 'tray' ? 0.78 : shape === 'pot' ? 0.87 : 1;
-  return surface(3, 24, (u, v) => {
-    const angle = tau * u, edge = tau * v;
-    const x = Math.sin(angle), z = Math.cos(angle);
-    const r = 0.496 + Math.cos(edge) * 0.009;
-    return [Math.sign(x) * Math.abs(x) ** roundness * r, Math.sin(edge) * 0.5, Math.sign(z) * Math.abs(z) ** roundness * r];
-  });
-}
-
-function contents(model, spec, m, random) {
-  const small = spec.shape === 'tray';
-  const bean = spec.shape === 'jar';
-  const layers = small ? 2 : 3;
-  for (let layer = 0; layer < layers; layer++) {
-    const span = layer === 0 ? 0.71 : 0.79;
-    for (let i = 0; i < 14; i++) {
-      const spread = Math.sqrt((i + 1.75) / 15.8), angle = i * 2.3999632 + layer * 0.5 + (random() - 0.5) * 0.28;
-      const x = Math.cos(angle) * spread * spec.width * span * 0.5;
-      const z = Math.sin(angle) * spread * spec.depth * span * 0.5;
-      const rise = spec.height * (0.19 + 0.62 * layer / (layers - 1)) + (random() - 0.5) * 0.006;
-      const size = (bean ? 0.0070 : 0.0104) * (0.75 + random() * 0.38);
-      const round = size * (bean ? 0.56 : 0.84);
-      const y = THREE.MathUtils.clamp(rise, round + 0.002, spec.height - round - 0.002);
-      const shade = spec.fruit[Math.floor(random() * spec.fruit.length)];
-      model.put(m.olive, m.flesh, [x, y, z], [size, round, size * 1.31],
-        [(random() - 0.5) * 0.58, random() * tau, (random() - 0.5) * 0.55], shade);
-    }
-  }
-  if (!spec.seasoning) return;
-  for (let i = 0; i < 7; i++) {
-    const x = (random() - 0.5) * spec.width * 0.70;
-    const z = (random() - 0.5) * spec.depth * 0.69;
-    model.put(m.olive, m.flesh, [x, spec.height * 0.78 + 0.002, z],
-      [0.002 + random() * 0.005, 0.0015, 0.003 + random() * 0.005], [0, random() * tau, 0], spec.seasoning);
-  }
-}
-
-export function makeOliveTemplates(m, lids) {
-  const shapes = ['tray', 'cup', 'pot', 'jar'];
-  const shells = Object.fromEntries(shapes.map((shape) => [shape, packShell(shape)]));
-  const rims = Object.fromEntries(shapes.map((shape) => [shape, rim(shape)]));
-  const plastic = m.material({ color: 0xe3e5d6, transparent: true, opacity: 0.23, depthWrite: false,
-    roughness: 0.23, clearcoat: 0.47, clearcoatRoughness: 0.20, side: THREE.FrontSide }, true);
-  const lip = m.material({ color: 0xecefe5, transparent: true, opacity: 0.46, depthWrite: false, roughness: 0.27 });
-  const print = m.material({ map: lids, color: 0xe8e5d8, alphaTest: 0.41, roughness: 0.50 });
-  const tape = m.paint(0xffffff, 0.49);
-  const fill = {
-    olive: new THREE.SphereGeometry(1, 7, 4),
-    flesh: m.material({ color: 0xbdb7a0, roughness: 0.45, clearcoat: 0.27, clearcoatRoughness: 0.28 }, true),
-  };
-
-  fill.flesh.userData.castShadow = false;
-
-  return Object.fromEntries(Object.entries(olives).map(([type, spec], index) => {
-    const model = new Model(), random = randomSource(914 + index * 163);
-    const { width, height, depth, shape } = spec;
-    contents(model, spec, fill, random);
-    model.put(shells[shape], plastic, [0, 0, 0], [width, height, depth]);
-    model.put(rims[shape], lip, [0, height * 0.135, 0], [width * 0.865, 0.0027, depth * 0.865]);
-    for (const y of [0.854, 0.958]) model.put(rims[shape], lip, [0, height * y, 0], [width, 0.0027, depth]);
-    const lid = atlasUV(plane.clone(), index, 6, 3, 0.007, 0.007);
-    model.put(lid, print, [0, height + 0.0007, 0], [width * 0.978, depth * 0.974, 1], [-Math.PI / 2, 0, 0]);
-    if (shape !== 'cup') {
-      model.box(tape, [0, height * 0.75, depth * 0.494], [width * 0.31, height * 0.268, 0.0015], [0, 0, 0], spec.tape);
-      model.box(tape, [0, height * 0.74, -depth * 0.494], [width * 0.31, height * 0.245, 0.0015], [0, 0, 0], spec.tape);
-    }
-    return [type, model];
+export function makeOliveTemplates(m, lids, products = oliveSizes) {
+  const bodies = new Map();
+  const materials = oliveMaterials(m, lids);
+  const shapes = { ...fruitShapes(), flesh: materials.flesh };
+  return Object.fromEntries(Object.entries(products).map(([type, spec]) => {
+    const { width, height, depth, shape, tile } = spec;
+    const size = [width, height, depth];
+    if (!bodies.has(shape)) bodies.set(shape, { shell: packageBody(shape), liquid: marinade(shape) });
+    const { shell, liquid } = bodies.get(shape);
+    const label = packageLabel(spec);
+    const contact = shape === 'pot' ? .784 : shape === 'cup' ? .854 : .971;
+    const portions = [0, 1].map((seed) => filling(shapes, spec, randomSource(914 + tile * 163 + seed * 701)));
+    const variants = [0, 1, 2, 3].map((i) => {
+      const model = new Model();
+      model.put(portions[i % 2], materials.flesh, [0, 0, 0], [1, 1, 1], [0, i < 2 ? 0 : Math.PI, 0]);
+      model.put(plane, materials.contact, [0, .00012, 0], [width * contact, depth * contact, 1], [-Math.PI / 2, 0, 0]);
+      model.put(liquid, materials.brine, [0, 0, 0], size, [0, 0, 0], spec.fruit[0]);
+      model.put(shell, materials.plastic, [0, 0, 0], size);
+      model.put(label, materials.print, [0, 0, 0], size);
+      return model;
+    });
+    // The original slot and level stay stable across edits and saved layouts.
+    variants[0].variant = ({ slot, layer }) => variants[(slot + Math.floor(slot / 16) + layer) % variants.length];
+    return [type, variants[0]];
   }));
 }

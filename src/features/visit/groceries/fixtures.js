@@ -13,8 +13,9 @@ export function makeOliveStand(m, wood, notice) {
   oliveTiers.forEach(({ back, front, y }, index) => {
     const depth = front - back, z = (front + back) / 2;
     const below = oliveTiers[index + 1]?.y ?? 0.474;
-    structure.box(shelf, [0, y - 0.011, z], [width, 0.022, depth + 0.003]);
-    structure.box(fascia, [0, (below + y) / 2, front - 0.011], [width, y - below, 0.022]);
+    // End the deck at the metal trim. Coincident top faces shimmer in close-ups.
+    structure.box(shelf, [0, y - 0.011, z - 0.0015], [width, 0.022, depth - 0.003]);
+    structure.box(fascia, [0, (below + y - 0.012) / 2, front - 0.011], [width, y - below - 0.012, 0.022]);
     structure.box(edge, [0, y - 0.006, front], [width, 0.012, 0.006]);
     structure.box(fascia, [0.012, y + 0.0008, z], [0.003, 0.0016, depth]);
     const volume = new THREE.Mesh(new THREE.BoxGeometry(width, y - 0.003, depth), invisible);

@@ -2,6 +2,7 @@ import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
+import { oliveStand } from '../groceries/layout.js';
 import { shiftMarket } from '../salads/marketPosition.js';
 import { worldOffset } from '../floorGeometry.js';
 
@@ -112,6 +113,16 @@ export function roomViews(plan = room) {
     pose.start.z = Math.max(cz + 0.96, Math.min(pose.start.z, plan.takeAway.z - 0.9));
     return pose;
   }
+  const stand = inRoom(oliveStand, false, plan);
+  function olives(x, z, height, tx, tz, ty, fov, frameWidth) {
+    const pose = view(stand.x + x, stand.z + z, height, stand.x + tx, stand.z + tz, ty, fov, oliveStand.id);
+    pose.frameWidth = frameWidth;
+    // The lens can be directly over a tray. Start walking in the aisle.
+    pose.start.z = stand.z + 1.04;
+    pose.start.yaw = Math.atan2(x - tx, 1.04 - tz);
+    pose.start.pitch = Math.atan2(ty - 1.57, Math.hypot(x - tx, 1.04 - tz));
+    return pose;
+  }
   return {
     aisle: view(lane + 0.013, appleFace + 2.325, 2.09, lane - 0.424, appleFace - 1.956, 0.521, 85.1),
     cross: { ...view(mx - 3.26, north + 2.748, 2.15, mx + 1.59, north + 1.536, 0.48, 47.4),
@@ -142,6 +153,13 @@ export function roomViews(plan = room) {
     carrots: view(mx - 1.414, north - 0.21, 1.72, mx + 0.06, north, 0.68, 74, 'carrot-stand'),
     salads: view(mx + 2.93, face + 0.69, 1.81, mx + 2.61, north - 0.57, 0.72, 66, 'salad-stand'),
     groceries: view(mx + 2.06, veg - 1.79, 1.67, mx + 2.59, north + 0.49, 0.75, 67, 'olive-stand'),
+    olives: olives(0, 1.99, 2.26, 0, 0.13, 0.876, 38.5, 2.84),
+    olivesNoires: olives(-0.949, 0.888, 1.22, -0.82, 0.532, 0.657, 22.7, 0.364),
+    olivesVertes: olives(-0.308, 0.836, 1.054, -0.134, 0.541, 0.657, 23.9, 0.311),
+    olivesMarinees: olives(-0.606, 0.248, 1.472, -0.812, -0.144, 1.026, 24.6, 0.38),
+    olivesDouces: olives(0.695, 0.93, 1.164, 0.857, 0.537, 0.653, 23.4, 0.369),
+    olivesBio: olives(-0.381, -0.062, 1.706, -0.55, -0.456, 1.18, 23.3, 0.36),
+    olivesMaxi: olives(0.089, 0.098, 1.609, 0.251, -0.407, 1.232, 32.2, 0.482),
     veg: view(mx + 5.15, north + 1.79, 1.79, mx + 2.32, veg - 0.42, 0.7, 60, 'vegetables'),
     choux: greens(-0.127, 2.79, 2.206, 0, 0.067, 0.805, 43.7, 4.756),
     racines: greens(-1.527, 1.089, 1.789, -1.321, 0.019, 0.764, 54.4, 1.278),

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { containsFootprint, overlapsFootprint, worldOffset } from '../floorGeometry.js';
 import { copyRequests, nearbyPose, syncCopyNodes } from '../sceneCopies.js';
 import { loadProducts, moveProduct, originalProducts, productPoses, productRecord } from './arrangement.js';
-import { stockMeshes } from './stockMeshes.js';
+import { pieceTemplate, stockMeshes } from './stockMeshes.js';
 
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const one = new THREE.Vector3(1, 1, 1);
@@ -197,9 +197,12 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
     }, allowFloor, requests);
     const kept = requests.filter((_, index) => next[basePieces.length + index]);
     copies = syncCopyNodes(root, copyNodes, kept, (index, id) => {
-      const node = templates[basePieces[index].type].finish(id);
+      const node = pieceTemplate(templates, basePieces[index]).finish(id);
       node.matrixAutoUpdate = false;
-      node.traverse((child) => { if (child.material?.userData.castShadow === false) child.castShadow = false; });
+      node.traverse((child) => {
+        if (child.material?.userData.castShadow === false) child.castShadow = false;
+        child.renderOrder = child.material?.userData.stockOrder ?? 0;
+      });
       return node;
     });
     pieces = [...basePieces, ...kept];

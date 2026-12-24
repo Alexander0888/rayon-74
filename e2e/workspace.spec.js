@@ -224,6 +224,9 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     for (const x of [-room.doorway, 0]) if (editor.pathOpen(x, -0.52)) problems.push('reserve jamb');
     if (editor.pathOpen(-0.68, -0.91) || !editor.pathOpen(-0.68, -0.53)) problems.push('reserve');
     if (department.editors.find((e) => e.kind === 'pear-crate').ids.length !== 24) problems.push('apple count');
+    const olives = department.editors.find((e) => e.kind === 'olive-pack');
+    if (olives.ids.length !== 238 || olives.floorCrates().length || Object.keys(olives.record()).length ||
+        new Set(olives.ids.map((id) => olives.itemById(id).type)).size !== 17) problems.push('olive display');
     const greens = department.editors.filter((e) => e.standId === 'greens');
     if (greens.length !== 2 || greens.some((e) => e.floorCrates().length ||
         e.ids.length !== (e.kind === 'choux-crate' ? 13 : 10))) problems.push('choux display');
@@ -259,6 +262,7 @@ test('December preserves the previous layout and keeps editing local', async ({ 
     await page.getByRole('button', { name: 'Point de vue suivant' }).click();
     await expect(views).toHaveValue('sauces');
     for (const key of ['coupe', 'bio', 'eisberg', 'melanges', 'bioDetail', 'saucesDetail', 'from4M', 'pizzas',
+      'olives', 'olivesNoires', 'olivesVertes', 'olivesMarinees', 'olivesDouces', 'olivesBio', 'olivesMaxi',
       'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter', 'gifts']) {
       await views.selectOption(key);
       await expect(views).toHaveValue(key);
