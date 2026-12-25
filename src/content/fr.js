@@ -348,6 +348,8 @@ export const decemberVisit = {
     cardons: 'Brocolis et charrette',
     emporter: 'Allée du take-away',
     gifts: 'Cardons et coffrets',
+    bocalCardons: 'Bocal de cardons',
+    dosCardons: 'Dos du bocal',
     tropical: 'Fruits exotiques et bananes',
     fruitsDepuisCharrette: 'Depuis la charrette de fruits',
     fruitsDepuisBalance: 'Depuis les bananes',

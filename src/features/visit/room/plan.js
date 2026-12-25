@@ -98,6 +98,15 @@ export function roomViews(plan = room) {
   const { north, fruit, lane, veg, citrus, citrusEnd, face, appleFace, fruitEnd, sushi, tree, cart, pivot, turn } = plan;
   const mx = plan.market.x;
   const [cx, cz] = plan.stands.greens;
+  function jar(back) {
+    const eye = worldOffset(plan.gift, back ? 0.156 : 0.045, back ? -0.71 : 0.302);
+    const target = worldOffset(plan.gift, 0.0545, back ? -0.263 : -0.155);
+    const shot = view(eye.x, eye.z, 1.598, target.x, target.z, 1.538, 24, 'gift-cart');
+    // Both close-ups look over the deck. Step off it into the sweets aisle to walk.
+    const start = worldOffset(plan.gift, 0.0545, 1.18);
+    return { ...shot, followYaw: true, frameWidth: 0.149,
+      start: { ...start, yaw: plan.gift.yaw, pitch: -0.12 } };
+  }
   // x, z, y at the observation point, then x, z, y at the gaze target.
   function view(x, z, y, tx, tz, ty, fov, fixture) {
     return {
@@ -218,6 +227,8 @@ export function roomViews(plan = room) {
     cardons: greens(1.174, 1.425, 1.94, 1.93, 0.101, 0.877, 58.8),
     emporter: view(cx - 1.206, cz + 1.761, 1.90, cx + 1.788, cz + 1.57, -0.358, 58.4),
     gifts: view(plan.gift.x + 1.872, plan.gift.z + 0.783, 1.677, plan.gift.x, plan.gift.z, 0.918, 53.7, 'gift-cart'),
+    bocalCardons: jar(false),
+    dosCardons: jar(true),
     tropical: fruits(-0.18, 2.36, 2.83, -0.103, 0.086, 0.714, 40, 5.93),
     fruitsDepuisCharrette: fruits(-3.29, 1.768, 1.613, -1.038, 0.066, 0.73, 57.7, 3.62),
     fruitsDepuisBalance: fruits(3.334, 1.821, 1.704, 1.052, 0.123, 0.73, 56.4, 3.61),
