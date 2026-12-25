@@ -13,8 +13,9 @@ export function makeBagBasket(m) {
   bundles.forEach(({ x, y, z, orientation }, i) => {
     addBundle(model.child([x, y, z], orientation), m, i % 3, y + packetRadius < filets.rim);
   });
-  // Resolve individual fabric folds at the basket, not across the aisle.
-  return finishDisplay(model, filets.id, m, false, 2.01);
+  // Keep both switching distances between the last close-up (1.96 m)
+  // and the aisle views, regardless of the order of the camera stops.
+  return finishDisplay(model, filets.id, m, false, { distance: 2.04, hysteresis: 0.025 });
 }
 
 export async function loadBagBasket(stock, renderer, signal) {

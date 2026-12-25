@@ -186,3 +186,29 @@ test('moving or duplicating the basket carries the contents and releases its ori
   assert.equal(editor.pathOpen(centre.x, centre.z), false);
   editor.dispose();
 });
+
+test('a named view shows the same net detail after approaching or backing away', () => {
+  const basket = build();
+  const camera = new THREE.PerspectiveCamera();
+  const lod = basket.children.find((o) => o.isLOD);
+  const detailAt = (xyz) => {
+    camera.position.fromArray(xyz);
+    camera.updateMatrixWorld();
+    lod.update(camera);
+    return lod.getCurrentLevel();
+  };
+  for (const pitch of [0.58, 0.6, 0.624]) {
+    const plan = roomPlan(pitch);
+    const { x, z } = basketPose(plan);
+    basket.position.set(x, 0, z);
+    basket.updateMatrixWorld(true);
+    for (const [name, view] of Object.entries(roomViews(plan))) {
+      detailAt([x, 0.7, z]);
+      const approach = detailAt(view.eye);
+      detailAt([x, 6, z]);
+      assert.equal(detailAt(view.eye), approach, name);
+      if (view.fixture === filets.id) assert.equal(approach, 0, name);
+      if (name === 'balanceBaies') assert.equal(approach, 1);
+    }
+  }
+});

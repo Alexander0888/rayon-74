@@ -71,7 +71,9 @@ export function covered(geometry) {
   return distant.get(geometry) ?? geometry;
 }
 
-export function finishDisplay(model, name, materials, crate = false, distance = crate ? 1.62 : 2.76) {
+export function finishDisplay(model, name, materials, crate = false, {
+  distance = crate ? 1.62 : 2.76, hysteresis = 0.06,
+} = {}) {
   const group = model.finish(name);
   const low = new THREE.Group(),
     high = new THREE.Group();
@@ -96,7 +98,7 @@ export function finishDisplay(model, name, materials, crate = false, distance = 
   const levels = new THREE.LOD();
   low.visible = false;
   levels.addLevel(high, 0);
-  levels.addLevel(low, distance, 0.06);
+  levels.addLevel(low, distance, hysteresis);
   group.add(levels);
   return group;
 }
