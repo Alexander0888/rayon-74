@@ -1,6 +1,7 @@
 import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { standColumns } from './tropical/layout.js';
 import { clementineViews } from './clementines/layout.js';
+import { orchardViews } from './verger/layout.js';
 import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
@@ -237,6 +238,7 @@ export function roomViews(plan = room) {
     bananesChiquita: fruits(2.229, 0.646, 1.299, 2.105, 0.115, 0.872, 35.4, 0.507),
     balanceFruits: fruits(4.214, 1.423, 1.56, 2.635, -0.36, 0.743, 48.8, 2.52, 'fruit-scale'),
     apples: view(citrus + 4.402, appleFace + 1.334, 2.149, citrus + 3.397, appleFace - 1.493, 0.65, 85.4, 'pear-stand'),
+    ...orchardViews(plan, view),
     cart: view(cart.x + 2.21, appleFace + 1.431, 2.32, cart.x - 0.14, appleFace - 0.447, 1.37, 55.3, 'charrette'),
     appleLane: view(citrus - 1.67, appleFace + 0.827, 1.88, citrus + 1.33, appleFace + 0.854, 0.784, 58),
     sushi: view(sushi.x + 4.58, sushi.z - 2.22, 1.96, sushi.x + 1.63, sushi.z - 1.67, 1.47, 84.4),

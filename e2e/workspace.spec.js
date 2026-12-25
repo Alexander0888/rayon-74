@@ -252,7 +252,9 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     }
     for (const x of [-room.doorway, 0]) if (editor.pathOpen(x, -0.52)) problems.push('reserve jamb');
     if (editor.pathOpen(-0.68, -0.91) || !editor.pathOpen(-0.68, -0.53)) problems.push('reserve');
-    if (department.editors.find((e) => e.kind === 'pear-crate').ids.length !== 24) problems.push('apple count');
+    const orchard = department.editors.filter((e) => e.standId === 'pear-stand');
+    if (orchard.length !== 2 || orchard.some((e) => e.floorCrates().length || Object.keys(e.record()).length ||
+        e.ids.length !== (e.kind === 'pear-crate' ? 23 : 2))) problems.push('apple and pear crates');
     const olives = department.editors.find((e) => e.kind === 'olive-pack');
     if (olives.ids.length !== 238 || olives.floorCrates().length || Object.keys(olives.record()).length ||
         new Set(olives.ids.map((id) => olives.itemById(id).type)).size !== 17) problems.push('olive display');
@@ -326,6 +328,9 @@ test('December navigation preserves the previous layout', async ({ page }, info)
       'tropical', 'fruitsDepuisCharrette', 'fruitsDepuisBalance', 'paniersExotiques', 'avocats', 'avocatsDuo',
       'mangues', 'manguePremium', 'physalis', 'melonsEtLitchis', 'litchis', 'kiwis', 'kiwisRouges', 'plantains',
       'bananes', 'bananesBio', 'bananesChiquita', 'balanceFruits',
+      'verger', 'depuisLesPommes', 'depuisLesPoires', 'pommesBio', 'pommesVictor', 'galaEmballees',
+      'pommesJaunesEtVertes', 'pommesBicolores', 'pommesJazz', 'poiresNashi', 'poiresConference',
+      'poiresBrunes', 'poiresAbate', 'poiresDecana', 'poiresSuisses', 'poiresFred', 'paniersPoires',
       'pesee', 'ecranBalance', 'plateauBalance', 'imprimante', 'dosBalance',
       'balanceHerbes', 'balanceBaies', 'balanceAgrumes', 'sacsPommesDeTerre', 'sacsAil',
       'fixationSacs', 'sacsBananes', 'sacsPommes', 'sacsClementines', 'sacsChampignons', 'sacsCarottes',
@@ -363,7 +368,7 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   expect(errors).toEqual([]);
 });
 
-test('December imports stay local and restores are independent on the three produce stands', async ({ page }) => {
+test('December imports stay local and restores are independent on the produce stands', async ({ page }) => {
   test.setTimeout(150_000);
   const { previous, errors } = await prepareDecemberTour(page);
   await page.goto('/#/visit/decembre?vue=tropical');
@@ -403,9 +408,18 @@ test('December imports stay local and restores are independent on the three prod
     'alixBio-clementines:3:4': { slot: 'clementines:3:5', yaw: 0 },
     'corse-clementines:3:5': { slot: 'clementines:3:4', yaw: Math.PI },
   };
-  const mixed = { ...draft, crates: { ...crates, ...fruitCrates, ...endCrates } };
+  const orchard = {
+    'verger-galaBio': { slot: '1:1:1', yaw: 0 }, 'verger-pommeJauneBio': { slot: '1:1:2', yaw: 0 },
+    'red-14': { slot: '2:12', yaw: 0 }, 'swiss-24': { slot: '2:2', yaw: Math.PI },
+  };
+  const mixed = { ...draft, crates: { ...crates, ...fruitCrates, ...endCrates, ...orchard } };
   await upload(JSON.stringify(mixed));
   expect(await saved()).toEqual(mixed);
+  await operations.click();
+  const restoreOrchard = 'Rétablir les caisses de pommes et de poires';
+  await page.getByRole('button', { name: restoreOrchard }).click();
+  await confirm(page, restoreOrchard);
+  expect(await saved()).toEqual({ ...draft, crates: { ...crates, ...fruitCrates, ...endCrates } });
   await operations.click();
   const restoreClementines = 'Rétablir les caisses du stand de clémentines';
   await page.getByRole('button', { name: restoreClementines }).click();

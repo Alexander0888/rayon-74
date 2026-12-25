@@ -8,10 +8,11 @@ import { islandRolls } from '../equipment/layout.js';
 import { makeRack } from '../carrot/fixtures.js';
 import { crateShell } from '../carrot/crates.js';
 import { rackCells } from '../carrot/layout.js';
-import { createRackCrateEditor } from '../carrot/rackCrateEditor.js';
+import { fillOrchard } from './verger/display.js';
+import { loadOrchardStock } from './verger/materials.js';
 import { cartBaskets } from './tropical/baskets.js';
 import { loadOrchardTextures } from '../pear/display.js';
-import { fillFruitCrate, orchardMaterials } from '../pear/fruit.js';
+import { orchardMaterials } from '../pear/fruit.js';
 import { cabbageEditors } from './choux/display.js';
 import { potatoEnd, reverseSide } from './choux/neighbours.js';
 import { batch } from './choux/surfaces.js';
@@ -105,31 +106,6 @@ function sideStock(stand, m, orchard, vegetables) {
   return model.finish(stand.name);
 }
 
-const fruitOrder = [
-  'golden', 'granny', 'blush', 'blush', 'red', 'blush', 'red', 'conference', 'kaiser', 'abate', 'fred', 'decana',
-  'red', 'red', 'blush', 'blush', 'red', 'golden', 'red', 'conference', 'louise', 'abate', 'nashi', 'swiss',
-];
-
-function applesAndPears(root, m, orchard, stand, proxy) {
-  const models = fruitOrder.map((type, i) => {
-    const model = new Model(), apples = i % 12 < 7;
-    fillFruitCrate(model, orchard, type, 8311 + i * 335, !apples, false);
-    if (apples && i < 12) label(model, m, -0.26);
-    if (i === 13) {
-      for (const x of [-0.087, 0.087]) for (const z of [-0.133, 0.133]) {
-        model.box(m.glass, [x, 0.148, z], [0.167, 0.028, 0.257]);
-        model.box(m.cream, [x, 0.168, z], [0.056, 0.009, 0.116]);
-      }
-    }
-    return model.finish(type);
-  });
-  root.add(...models);
-  return createRackCrateEditor({
-    root, stand, proxy, slots: rackCells(12), types: fruitOrder, models, ids: fruitOrder.map((name, i) => name + '-' + (i + 1)),
-    bounds: room.bounds, kind: 'pear-crate', pickHeight: 0.236,
-  });
-}
-
 export async function createIslands(materials, m, renderer, signal, vegetables) {
   const textures = await loadOrchardTextures(materials, renderer, signal);
   if (!textures) return null;
@@ -137,6 +113,8 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   if (!tropical) return null;
   const clementines = await loadClementines(materials, renderer, signal);
   if (!clementines) return null;
+  const fruit = await loadOrchardStock(materials, renderer, signal);
+  if (!fruit) return null;
   const root = new THREE.Group(), fixtures = [];
   root.name = 'Fruits et légumes';
   const orchard = orchardMaterials(materials, textures);
@@ -152,14 +130,13 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
     const { group, proxy, overhangs } = makeRack(materials, wood, stand);
     root.add(group);
     const fixture = { ...stand, node: group, overhangs, height: 1.14 };
-    if (id === 'pear-stand') {
-      const crates = applesAndPears(root, m, orchard, stand, proxy);
-      editors.push(crates);
-      fixture.follow = crates.setStandPose;
-      fixture.proxy = proxy;
-    } else if (['greens', 'tropical', 'mandarins'].includes(id)) {
+    if (['pear-stand', 'greens', 'tropical', 'mandarins'].includes(id)) {
       let display;
-      if (id === 'mandarins') {
+      if (id === 'pear-stand') {
+        const side = fillOrchard(root, group, stand, proxy, room.bounds, fruit);
+        display = side.editors;
+        fixture.copyStock = side.copyStock;
+      } else if (id === 'mandarins') {
         const end = fillClementines(root, group, stand, proxy, room.bounds, clementines);
         display = end.editors;
         fixture.copyStock = end.copyStock;

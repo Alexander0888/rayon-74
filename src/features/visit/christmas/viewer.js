@@ -934,7 +934,7 @@ export async function openChristmasViewer(canvas, {
       restoreTropical: () => resetCrates('tropical-crate', 'tropical-half-crate'),
       restoreClementines: () => resetCrates('clementine-crate', 'clementine-lower-crate'),
       restoreChoux: () => resetCrates('choux-crate', 'choux-half-crate'),
-      restorePears: () => resetCrates('pear-crate'),
+      restorePears: () => resetCrates('pear-crate', 'pear-half-crate'),
       restoreCarrots: () => resetCrates('crate'),
       restoreSalads: () => resetCrates('salad-crate', 'mushroom-crate'),
       restoreGroceries: () => resetCrates('olive-pack', 'herb-bunch'),
