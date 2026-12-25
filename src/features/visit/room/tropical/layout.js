@@ -48,5 +48,5 @@ export const mats = ['bananaBio', 'banana'].map((type, i) => ({
 export const baskets = [
   { id: 'basket-avocado', type: 'avocadoBag', dx: -0.54, dz: -1.567, r: 0.242, h: 0.668 },
   { id: 'basket-pineapple', type: 'pineapple', dx: 0.016, dz: -1.445, r: 0.277, h: 0.814 },
-  { id: 'basket-small-pineapple', type: 'litchiPack', dx: 0.693, dz: -1.339, r: 0.254, h: 0.721 },
+  { id: 'basket-small-pineapple', type: 'litchiPack', dx: 0.576, dz: -1.378, r: 0.254, h: 0.721 },
 ];

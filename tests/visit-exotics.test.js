@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { createCart } from '../src/features/visit/cart.js';
+import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
+import { overlapsFootprint, worldOffset } from '../src/features/visit/floorGeometry.js';
+import { roomPlan, roomViews } from '../src/features/visit/room/plan.js';
+import { exoticCart } from '../src/features/visit/room/exotics/display.js';
+import { bowls, boxes, cartSize, deck, floorY, foot, lift, profile, radius, rim, stem } from '../src/features/visit/room/exotics/layout.js';
+import { piles } from '../src/features/visit/room/exotics/piles.js';
+import { floorDetails } from '../src/features/visit/room/exotics/wicker.js';
+import { cartBaskets } from '../src/features/visit/room/tropical/baskets.js';
+import { baskets } from '../src/features/visit/room/tropical/layout.js';
+import { tropicalMaterials } from '../src/features/visit/room/tropical/surface.js';
+
+const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, a + ' ≠ ' + b);
+const m = Object.fromEntries(['oak', 'pine', 'wire', 'steel', 'iron', 'brass', 'dark', 'cream', 'sleeves',
+  'plain', 'net', 'produce', 'mesh', 'film', 'ink', 'contact'].map(name => [name, new THREE.MeshStandardMaterial()]));
+const cart = exoticCart(m, {});
+cart.updateMatrixWorld(true);
+const stock = {
+  textures: {}, material: (props) => new THREE.MeshStandardMaterial(props),
+  paint: (color) => new THREE.MeshStandardMaterial({ color }),
+};
+const tropical = tropicalMaterials(stock, { print: new THREE.Texture(), skins: new THREE.Texture() });
+const plan = roomPlan();
+const floor = cartBaskets(new THREE.Group(), plan.cart, tropical);
+floorDetails(floor, m, m);
+
+function batches(node, name) {
+  const result = [];
+  node.traverseVisible(child => {
+    if (child.isInstancedMesh && child.geometry.name === name) result.push(child);
+  });
+  return result;
+}
+function count(node, name) {
+  return batches(node, name).reduce((n, mesh) => n + mesh.count, 0);
+}
+function instance(mesh, i) {
+  const matrix = new THREE.Matrix4();
+  mesh.getMatrixAt(i, matrix);
+  return matrix.premultiply(mesh.matrixWorld);
+}
+
+test('the low row faces the aisle and the high boxes back onto the pears at every tile pitch', () => {
+  for (const size of [0.58, 0.60, 0.624]) {
+    const room = roomPlan(size);
+    const front = worldOffset(room.cart, bowls[0].x, bowls[0].z);
+    const rear = worldOffset(room.cart, 0, -0.29);
+    near(room.cart.yaw, Math.PI / 2);
+    assert.ok(front.x > room.cart.x && front.z > room.fruit);
+    assert.ok(rear.x < room.cart.x && rear.x > room.fruitEnd);
+    assert.ok(room.cart.x - cartSize.d / 2 > room.fruitEnd);
+    const fixtures = baskets.map(({ dx, dz, r }) => ({ ...worldOffset({ ...room.cart, yaw: 0 }, dx, dz), radius: r }));
+    for (const [i, position] of fixtures.entries()) {
+      assert.ok(!overlapsFootprint({ ...room.cart, ...cartSize }, position));
+      for (const other of fixtures.slice(i + 1)) assert.ok(!overlapsFootprint(position, other));
+    }
+  }
+});
+
+test('all 19 bowls share one profile and exactly nine identical pedestals at both resolutions', () => {
+  const levels = cart.children[0].children.find(o => o.isLOD).levels;
+  assert.equal(levels.length, 2);
+  assert.equal(bowls.length, 19);
+  assert.equal(bowls.filter(b => b.crate).length, 7);
+  for (const { object } of levels) {
+    const cups = object.children.find(mesh => mesh.geometry.name === 'Corbeille en fil');
+    const feet = object.children.find(mesh => mesh.geometry.name === 'Pied de corbeille');
+    assert.equal(cups.count, bowls.length);
+    assert.equal(feet.count, 9);
+    let raised = 0;
+    for (const [i, b] of bowls.entries()) {
+      const cup = instance(cups, i);
+      for (const [n, val] of [b.x, b.y, b.z].entries()) near(cup.elements[12 + n], val);
+      near(cup.determinant(), 1);
+      const base = b.crate ? deck + lift : deck;
+      near(b.y, base + (b.raised ? stem : 0));
+      if (b.raised) {
+        const mount = instance(feet, raised++);
+        near(mount.elements[12], b.x);
+        near(mount.elements[13], base);
+        near(mount.elements[14], b.z);
+        near(mount.determinant(), 1);
+      }
+      if (b.crate) {
+        const width = b.raised ? 0.069 : foot;
+        // Mangosteens straddle the seam between the two boxes. Sample
+        // the actual bearing ring, including the 2 mm gaps between slats.
+        let supported = 0;
+        for (let j = 0; j < 72; j++) {
+          const a = j * Math.PI / 36;
+          const x = b.x + width * Math.sin(a), z = b.z + width * Math.cos(a);
+          const onBox = boxes.some(center => Math.abs(x - center) <= 0.344);
+          const onSlat = [-2, -1, 0, 1, 2].some(k => Math.abs(z + 0.29 - k * 0.084) <= 0.041);
+          if (onBox && onSlat) supported++;
+        }
+        assert.ok(supported >= 64, b.type + ' supports ' + supported);
+      }
+      for (const other of bowls.slice(i + 1)) {
+        // The widest common section is at the lip of the lower bowl.
+        const rise = Math.abs(b.y - other.y);
+        if (rise >= rim) continue;
+        const t = Math.acos(Math.min(1, rise / (rim - profile(0)[1]))) * 2 / Math.PI;
+        const clearance = Math.hypot(b.x - other.x, b.z - other.z) - radius - profile(t)[0];
+        assert.ok(clearance > 0.004, b.type + ' / ' + other.type);
+      }
+    }
+  }
+});
+
+test('fruit, clips and both detail levels stay finite, grounded and inside the editor bounds', () => {
+  const matrix = new THREE.Matrix4(), point = new THREE.Vector3();
+  const bounds = new THREE.Box3();
+  let contacts = 0, printed = 0;
+  cart.traverse(mesh => {
+    if (!mesh.isInstancedMesh) return;
+    assert.ok(mesh.material.isMaterial);
+    assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+    for (const attr of Object.values(mesh.geometry.attributes)) assert.ok(attr.array.every(Number.isFinite), mesh.geometry.name);
+    if (mesh.material === m.ink) {
+      const cells = mesh.geometry.getAttribute('cell');
+      assert.equal(cells.count, mesh.count);
+      for (const tile of cells.array) if (tile === 20) printed++;
+    }
+    const p = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < mesh.count; i++) {
+      matrix.copy(instance(mesh, i));
+      let bottom = Infinity;
+      for (let j = 0; j < p.count; j++) {
+        point.fromBufferAttribute(p, j).applyMatrix4(matrix);
+        bounds.expandByPoint(point);
+        bottom = Math.min(bottom, point.y);
+      }
+      if (Math.abs(bottom - floorY) < 1e-5) contacts++;
+      if (mesh.material === m.produce) {
+        const bowl = bowls.find(b => b.type === mesh.geometry.name);
+        assert.ok(bottom >= bowl.y - 0.001, bowl.type);
+      }
+    }
+  });
+  assert.equal(printed, 2 * piles.kiwano.length);
+  assert.equal(contacts, 4);
+  near(bounds.min.y, floorY);
+  assert.ok(bounds.max.y < cartSize.height);
+  for (const p of [bounds.min, bounds.max]) {
+    assert.ok(Math.abs(p.x) <= cartSize.w / 2 && Math.abs(p.z) <= cartSize.d / 2);
+  }
+  for (const { type } of bowls) {
+    assert.equal(count(cart, type), piles[type].length);
+    assert.ok(piles[type].length >= 4);
+  }
+  assert.equal(count(cart, 'Ananas'), 0);
+});
+
+test('exactly three free-standing wicker baskets carry packed avocado, seven pineapples and litchi trays', () => {
+  assert.deepEqual(floor.map(b => b.id), ['basket-avocado', 'basket-pineapple', 'basket-small-pineapple']);
+  for (const [i, { node, height }] of floor.entries()) {
+    node.updateWorldMatrix(true, true);
+    assert.equal(batches(node, 'Brin de saule').length, 1);
+    const [lining] = batches(node, 'Doublure en osier');
+    lining.geometry.computeBoundingBox();
+    near(lining.geometry.boundingBox.min.y, floorY);
+    const contents = node.getObjectByName(baskets[i].type);
+    const name = ['Film • baby', 'Ananas', 'litchiPack'][i];
+    const [packs] = batches(contents, name);
+    assert.equal(packs.count, [18, 7, 22][i]);
+    const point = new THREE.Vector3(), pos = packs.geometry.attributes.position;
+    for (let j = 0; j < packs.count; j++) {
+      const transform = instance(packs, j);
+      let low = Infinity;
+      for (let k = 0; k < pos.count; k++) {
+        point.fromBufferAttribute(pos, k).applyMatrix4(transform);
+        low = Math.min(low, point.y);
+        assert.ok(point.y < height);
+        if (point.y < baskets[i].h) {
+          const v = point.y / baskets[i].h;
+          const inner = baskets[i].r * 0.942 * (0.644 + 0.28 * v + 0.076 * v ** 10) - 0.008;
+          assert.ok(Math.hypot(point.x - node.position.x, point.z - node.position.z) <= inner + 0.001, name);
+        }
+      }
+      const pitch = [0.0577, 0, 0.0595][i];
+      near(low, contents.position.y + Math.floor(j / [4, 7, 5][i]) * pitch, 0.0005);
+    }
+  }
+});
+
+test('the cart moves and copies as a unit, leaving the three basket fixtures and November HUD intact', () => {
+  const root = new THREE.Group();
+  const node = cart.clone();
+  node.position.set(plan.cart.x, 0, plan.cart.z);
+  node.rotation.y = plan.cart.yaw;
+  root.add(node);
+  const spec = { id: 'charrette', node, ...cartSize };
+  const fixtures = floor.map(b => ({ ...b, node: b.node.clone() }));
+  const editor = createFixtureEditor(root, [spec, ...fixtures], plan.bounds, {});
+  const before = fixtures.map(({ node }) => node.position.clone());
+  const pose = editor.rotate('charrette', Math.PI, []);
+  assert.ok(pose);
+  editor.commit('charrette', pose);
+  const copy = editor.copyDestination('charrette', []);
+  assert.ok(copy);
+  editor.apply({ charrette: pose, 'copy-1': copy }, { 'copy-1': 'charrette' });
+  const duplicate = editor.entries.get('copy-1').node;
+  assert.equal(count(duplicate, 'Corbeille en fil'), 19);
+  assert.equal(count(duplicate, 'Pied de corbeille'), 9);
+  assert.equal(count(duplicate, 'Ananas'), 0);
+  assert.equal(editor.entries.get('copy-1').hudHost, false);
+  assert.deepEqual(fixtures.map(({ node }) => node.position), before);
+  assert.ok(roomViews().corbeilles.followYaw);
+  assert.equal(roomViews().litchisEnBarquettes.fixture, 'basket-small-pineapple');
+  editor.apply({});
+  assert.ok(!editor.entries.has('copy-1'));
+  assert.deepEqual(editor.location('charrette'), plan.cart);
+  editor.dispose();
+
+  const legacy = createCart(new Proxy({}, { get: () => m.plain }));
+  assert.deepEqual(legacy.userData.hudTargets.map(t => t.id), ['avocado', 'pineapple', 'yellowDragon']);
+  assert.ok(legacy.getObjectByName('Panières au sol'));
+  assert.equal(count(legacy, 'Corbeille en fil'), 0);
+});

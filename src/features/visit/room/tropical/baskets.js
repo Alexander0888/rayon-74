@@ -1,6 +1,6 @@
 import { Model, plane, randomSource, tau } from '../../model.js';
 import { finishDisplay } from '../champignons/surface.js';
-import { basket } from '../champignons/wicker.js';
+import { wickerBasket } from '../exotics/wicker.js';
 import { baskets } from './layout.js';
 import { trayPack } from './packs.js';
 import { fold, glaze, peel, shade } from './surface.js';
@@ -90,46 +90,51 @@ function pineapples(root, m, rng) {
   for (let i = 0; i < 7; i++) {
     const a = (i * tau) / 6 + 0.3,
       middle = i === 6;
-    const r = middle ? 0 : 0.172;
-    const size = (middle ? 1.051 : 0.948) + 0.069 * rng();
+    const r = middle ? 0 : 0.157;
+    const size = (middle ? 0.985 : 0.907) + 0.038 * rng();
+    const tilt = middle ? 0.038 : 0.114 + 0.047 * rng();
     const stem = root.child(
-      [r * sin(a), 0.006, r * cos(a)],
-      [middle ? 0.038 : 0.124 + 0.072 * rng(), a, 0.045 * sin(a * 2), 'YXZ'],
+      [r * sin(a), size * (radius(0) + 0.0048) * sin(tilt), r * cos(a)],
+      [tilt, a, 0, 'YXZ'],
       [size, size, size],
     );
     pineapple(stem, m, rng, i % 2 === 0);
   }
 }
 
-// Barquettes face out around the rim. The top row is set into the gaps
-// of the preceding one. A final packet lies across the middle.
+// Alternate crosswise layers. Each clamshell sits on two lids below,
+// leaving the 17 × 10.3 cm trays clear of the tapered wicker sides.
 function packets(root, m, type, rng) {
-  const bag = type === 'avocadoBag',
-    count = bag ? 5 : 7;
-  for (let layer = 0; layer < 3; layer++) {
-    const y = 0.009 + layer * 0.058;
-    for (let j = 0; j <= count; j++) {
-      const center = j === count;
-      const a = ((j + layer * 0.426) * tau) / count + 0.033 * rng();
-      const r = center ? 0 : bag ? 0.137 : 0.157;
-      const angle = a + (bag || center ? PI / 2 : 0) + (rng() - 0.5) * 0.29;
-      const tilt = layer ? (rng() - 0.5) * 0.438 : 0;
-      const pack = root.child(
-        [sin(a) * r, y + (center ? 0.012 : 0), cos(a) * r],
-        [tilt, angle, (rng() - 0.5) * 0.239, 'YXZ'],
-      );
-      trayPack(pack, m, bag ? 'baby' : type, rng, layer === 0);
+  const bag = type === 'avocadoBag';
+  const step = bag ? 0.0577 : 0.0595;
+  const size = bag ? [0.844, 1, 0.825] : [1, 1, 1];
+  for (let i = 0; i < 4; i++) {
+    const layer = root.child([0, i * step, 0], [0, 0.237 + i * (bag ? 0.66 : 1.43), 0]);
+    const put = (base, x, z, yaw) => {
+      const pack = base.child([x, 0, z], [0, yaw + (rng() - 0.5) * 0.038, 0], size);
+      trayPack(pack, m, bag ? 'baby' : type, rng, false);
+    };
+    if (bag) {
+      for (let j = 0; j < 4; j++) put(layer.child([0, 0, 0], [0, j * PI / 2, 0]), 0.092, 0.049, 0);
+    } else {
+      for (const side of [-1, 1]) put(layer, 0, side * 0.142, side === 1 ? 0 : PI);
+      for (const j of [-1, 0, 1]) put(layer, j * 0.108, 0, PI / 2);
     }
+  }
+  for (const side of [-1, 1]) {
+    const cap = root.child([0, 4 * step, 0], [0, -0.31, 0]);
+    trayPack(cap.child([side * 0.076, 0, side * 0.019], [0, side * 0.116 + (bag ? 0 : PI / 2), 0], size),
+      m, bag ? 'baby' : type, rng);
   }
 }
 
 export function tropicalBasket(spec, m) {
   const { type, r, h, id } = spec;
   const pine = type === 'pineapple',
-    level = pine ? -0.073 : -0.105;
+    level = pine ? -0.071 : -0.11;
   const rng = randomSource(9817 + baskets.indexOf(spec) * 11104);
   const model = new Model();
-  basket(model, { ...m, paper: m.wicker }, rng, { x: 0, z: 0, r, h, level });
+  wickerBasket(model, m, rng, { r, h }, level);
   const body = finishDisplay(model, id, m);
   const top = new Model();
   if (pine) pineapples(top, m, rng);
@@ -154,7 +159,7 @@ export function cartBaskets(root, cart, m) {
       w: r * 2,
       d: r * 2,
       radius: r,
-      height: h + (type === 'pineapple' ? 0.34 : 0.092),
+      height: h + (type === 'pineapple' ? 0.34 : 0.19),
     };
   });
 }
