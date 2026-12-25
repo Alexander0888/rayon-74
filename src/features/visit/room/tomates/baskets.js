@@ -2,90 +2,115 @@ import { atlasUV, lathe, Model, randomSource, ring, tau, tubes } from '../../mod
 import { bud, patch, twig, variation } from '../choux/surfaces.js';
 import { panel } from './materials.js';
 
-const { cos, sin, abs, sqrt } = Math;
-const wicker = lathe([[0.004, 0], [0.15, 0], [0.163, 0.036], [0.202, 0.568], [0.231, 0.658],
-  [0.236, 0.7], [0.229, 0.7], [0.216, 0.667], [0.193, 0.619], [0.001, 0.602]], 40);
+const { cos, sin, abs, sqrt, PI } = Math;
+const wicker = lathe([[0.004, 0], [0.139, 0], [0.147, 0.021], [0.188, 0.537], [0.187, 0.553],
+  [0.166, 0.565], [0.18, 0.582], [0.217, 0.646], [0.232, 0.7], [0.223, 0.7],
+  [0.207, 0.65], [0.179, 0.605], [0.001, 0.594]], 48);
 const uv = wicker.attributes.uv;
-for (let i = 0; i < uv.count; i++) uv.setY(i, wicker.attributes.position.getY(i) * 4.52);
-const trim = tubes([ring(0.233, 0.7), ring(0.232, 0.686), ring(0.161, 0.018)], 0.007, 6);
-const braid = tubes([-1, 1].map((s) => Array.from({ length: 201 }, (_, i) => {
-  const a = i * tau / 200, r = 0.233 + s * 0.006 * cos(32 * a);
-  return [r * sin(a), 0.703 + s * 0.006 * sin(32 * a), r * cos(a)];
-})), 0.0043, 4);
+for (let i = 0; i < uv.count; i++) uv.setY(i, wicker.attributes.position.getY(i) * 3.56);
+const trim = tubes([ring(0.231, 0.7), ring(0.229, 0.689), ring(0.14, 0.009),
+  ring(0.188, 0.544), ring(0.184, 0.556), ring(0.174, 0.577)], 0.0063, 6);
+const braid = tubes([-1, 1].map((s) => Array.from({ length: 161 }, (_, i) => {
+  const a = i * tau / 160, r = 0.23 + s * 0.005 * cos(22 * a);
+  return [r * sin(a), 0.702 + s * 0.006 * sin(22 * a), r * cos(a)];
+})), 0.0046, 5);
 
 function straw(body, m, rand) {
-  body.put(bud, m.reed, [0, 0.613, 0], [0.202, 0.036, 0.202], undefined, 0x997054);
-  for (let j = 0; j < 360; j++) {
-    const a = j * 2.4, r = 0.194 * sqrt(j / 360);
-    body.box(m.reed, [r * cos(a), 0.648 - 0.358 * r * r + 0.013 * rand(), r * sin(a)],
-      [0.052 + 0.036 * rand(), 0.0022, 0.0034], [rand(), 0.49 * rand() - a + 1.32, 0.23 * rand()],
-      variation(rand, 0xffddad, 0.93));
+  body.put(bud, m.reed, [0, 0.616, 0], [0.197, 0.036, 0.197], undefined, 0x956942);
+  for (let j = 0; j < 423; j++) {
+    const a = j * 2.4, r = 0.186 * sqrt(j / 423);
+    body.box(m.reed, [r * cos(a), 0.646 - 0.193 * r * r + 0.014 * rand(), r * sin(a)],
+      [0.048 + 0.036 * rand(), 0.0021, 0.0038], [rand(), 3.6 * rand() - a, 0.37 * rand() - 0.19],
+      variation(rand, 0xffdfac, 0.81, 1.22));
   }
 }
 
-// Fold the outer leaves around a pale, elongated heart. The frontmost
-// wrapping leaf faces the aisle and carries a raised central rib.
-const cabbage = patch(16, 14, (u, v) => {
-  const s = u * 2 - 1, a = s * 1.018, edge = abs(s);
-  const wave = 0.042 * sin(v * 27 + 4 * s) + 0.026 * sin(s * 24 - 7 * v);
-  const b = v * (2.373 + wave - 0.416 * edge * edge) - 1.194;
-  const vein = Math.exp(-128 * s * s);
-  const r = 1.037 + 0.049 * vein + wave + 0.078 * (edge * edge + v * v);
+// Broad Portuguese cabbage leaves, rolled around a compact heart.
+// The petiole continues along the centre fold of each wrapping leaf.
+function leaf(u, v) {
+  const s = u * 2 - 1, edge = abs(s);
+  const a = s * (0.42 + 0.819 * sin(v * 2.7) ** 0.72);
+  const wave = 0.038 * sin(v * 26 + 4 * s) + 0.037 * sin(s * 24 - 5 * v) + 0.021 * sin(36 * v + 12 * s);
+  const b = v * (2.721 + wave - 0.413 * edge ** 2) - 1.438;
+  const vein = Math.exp(-145 * s * s);
+  const lift = 0.039 + edge ** 3 * (0.05 + 0.093 * sin(23 * v)) + v ** 4 * 0.145;
+  const r = 0.98 + 0.094 * vein + wave + lift;
   return [sin(a) * cos(b) * r, cos(a) * cos(b) * r, -sin(b) * r,
-    u, v, (0.85 + 0.33 * v + 0.74 * vein + wave * 2) * (1 - 0.15 * edge)];
-});
+    u, v, (0.581 + 0.39 * v + 0.488 * vein + wave * 1.75) * (1 - 0.098 * edge)];
+}
+const cabbage = patch(18, 17, leaf);
 atlasUV(cabbage, 14, 4, 4, 0.027, 0.027);
+const spine = tubes([Array.from({ length: 14 }, (_, i) => leaf(0.5, i * 0.046).slice(0, 3))], 0.057, 6);
+
 function choux(p, h, m, random) {
   for (let i = 0; i < 3; i++) {
-    const a = tau * i / 3 + 0.25;
-    const head = p.child([0.106 * sin(a), h + 0.023, 0.106 * cos(a)],
-      [0.16, a + 1.5 + 0.22 * random(), 0.28 * random() - 0.08, 'YXZ'], [0.074, 0.071, 0.099]);
-    head.put(bud, m.produce, [0, 0, 0], [0.94, 0.93, 0.998], undefined, 0x557732);
-    for (let j = 0; j < 6; j++) {
-      const turn = j * 2.4;
-      const t = 0.996 + 0.024 * j;
-      head.put(cabbage, m.leaves, [0, 0, j * 0.014],
-        [t, t, 1.01 - 0.026 * j], [0.13 * cos(turn), -0.1 * sin(turn), turn],
-        variation(random, j % 2 ? 0xf1ffd1 : 0xcae39c, 0.24));
+    const a = tau * i / 3 + 0.17 + 0.16 * random();
+    const head = p.child([0.109 * sin(a), h + 0.017, 0.109 * cos(a)],
+      [0.093, a + 1.364 + 0.373 * random(), 0.65 * random() - 0.325, 'YXZ'], [0.069, 0.066, 0.098]);
+    head.put(bud, m.produce, [0, 0, 0], [0.784, 0.808, 0.883], undefined, 0x5b792f);
+    for (let j = 0; j < 7; j++) {
+      const turn = (j - 6) * 2.4;
+      const t = 0.94 + 0.034 * j;
+      const wrapper = head.child([0, 0, j * 0.016], [0.046 * cos(turn), -0.076 * sin(turn), turn],
+        [t, t, 0.99 - 0.012 * j]);
+      wrapper.put(cabbage, m.leaves, [0, 0, 0], undefined, undefined,
+        variation(random, j < 4 ? 0xf1ffbd : i === 1 ? 0xd8faa3 : 0xbddc98, 0.29, 1.02));
+      if (j >= 4) wrapper.put(spine, m.produce, [0, 0, 0], undefined, undefined, 0xc9d990);
     }
-    head.put(twig, m.produce, [0, 0, 0.947], [0.153, 0.34, 0.144], [1.57, 0, 0], 0xc0ce67);
+    head.put(twig, m.produce, [0, 0, 0.986], [0.124, 0.34, 0.122], [PI / 2, 0, 0], 0xb8c86c);
   }
 }
 
-const blade = patch(7, 16, (u, v) => {
+const blade = patch(8, 13, (u, v) => {
   const s = 2 * u - 1;
-  const w = sin(Math.PI * v) ** 0.53 * (0.46 - 0.071 * sin(43 * v + 4 * s));
-  const lift = 0.061 * sin(13 * v + s * 4) + w * s * s * 0.16;
-  return [s * w, lift + 0.069 * sin(v * Math.PI), -v, u, v, 0.56 + 0.61 * v + 0.16 * cos(s * 17)];
+  const w = sin(PI * v) ** 0.67 * (0.487 - 0.128 * sin(29 * v + 4 * s) + 0.044 * sin(45 * v));
+  const lift = 0.068 * sin(19 * v + s * 4) + w * s * s * 0.216;
+  return [s * w, lift + 0.079 * sin(v * PI), -v, u, v, 0.49 + 0.534 * v + 0.152 * cos(s * 17)];
 });
 atlasUV(blade, 14, 4, 4, 0.027, 0.027);
-const sleeve = patch(18, 13, (u, v) => {
+const stem = tubes([[[0, 0, 0], [0.002, 0.002, -0.064], [-0.004, 0.006, -0.132],
+  [0.005, 0.011, -0.203]]], 0.0031, 6);
+
+function wrapping(u, v) {
   const x = u - 0.5, z = v - 0.5;
-  const crown = (1 - (2 * x) ** 6) * (1 - (2 * z) ** 10);
-  return [x * (0.985 - 0.23 * z), 0.073 * crown ** 0.22 + 0.0034 * sin(41 * u + 17 * v), z, u, v];
+  const top = (1 - (2 * x) ** 8) * (1 - (2 * z) ** 10);
+  const crease = 0.0048 * sin(43 * u + 16 * v) + 0.0029 * sin(54 * v - 36 * u);
+  const smooth = Math.min(1, 20 * (x * x + (z - 0.11) ** 2));
+  const tuck = 1 - 0.58 * (2 * z) ** 8;
+  return [x * (0.144 - 0.036 * z) * tuck, (0.081 - 0.029 * z) * top ** 0.22 + crease * smooth, z * 0.321, u, v];
+}
+const sleeve = patch(24, 22, wrapping, true);
+const label = patch(9, 7, (u, v) => {
+  const [x, y, z] = wrapping(0.346 + u * 0.302, 0.556 + v * 0.1);
+  return [x, y + 0.001, z, u, 1 - v];
 }, true);
+atlasUV(label, 29, 6, 7, 0.009, 0.012);
+
 function cime(p, h, m, random) {
   for (const s of [-1, 1, 0]) {
-    const bunch = p.child([s * 0.111, h - 0.041 + (s === 0 ? 0.042 : 0), s * 0.023], [0.073, s * -0.091, 0]);
-    for (let j = 0; j < 15; j++) {
-      const base = bunch.child([(random() - 0.5) * 0.084, random() * 0.031, 0.161 - random() * 0.056],
-        [0, (random() - 0.5) * 0.142, 0]);
-      base.put(twig, m.produce, [0, 0, -0.087], [0.003, 0.176, 0.003], [-1.57, 0, 0], 0xa7ce4e);
+    const bunch = p.child([s * 0.108, h - 0.039, s * 0.006],
+      [0.092, s * -0.088, -s * 0.05]);
+    for (let j = 0; j < 16; j++) {
+      const x = (random() - 0.5) * 0.082;
+      const base = bunch.child([x, random() * 0.033, 0.148 - random() * 0.034],
+        [0, -0.36 * x + (random() - 0.5) * 0.139, 0]);
+      base.put(stem, m.produce, [0, 0, 0], undefined, undefined, variation(random, 0x7ba534, 0.62));
       for (const side of [-1, 1]) {
-        base.put(blade, m.leaves, [0, 0, -0.115 + side * 0.03],
-          [0.067, 0.095, 0.122 + random() * 0.044], [random() * 0.133, side * 0.155, random() * 0.66 - 0.33],
-          variation(random, 0xb8dc88, 0.69));
+        base.put(blade, m.leaves, [0, 0.006, -0.106 + side * 0.04],
+          [0.069, 0.064, 0.106 + random() * 0.023], [random() * 0.091, side * 0.093, random() * 0.62 - 0.31],
+          variation(random, 0xb3d383, 0.578));
       }
     }
-    bunch.put(sleeve, m.film, [0, -0.002, 0], [0.142, 1, 0.367]);
-    bunch.put(panel(29), m.paper, [0, 0.075, 0.052], [0.043, 0.033, 1], [-1.57, 0.13, 0, 'YXZ']);
+    bunch.put(sleeve, m.film, [0, 0, 0]);
+    bunch.put(label, m.paper, [0, 0, 0]);
   }
 }
 
 function slate(p, m, h, tile, back) {
   const z = back ? -0.214 : 0.231;
   p.box(m.lip, [0, h + 0.024, z], [0.031, 0.097, 0.02]);
-  const clip = p.child([0, h + 0.086, z + 0.015], [-0.532, 0, 0]);
+  p.box(m.lip, [0, h + 0.074, z], [0.021, 0.024, 0.039]);
+  const clip = p.child([0, h + 0.086, z + (back ? 0.015 : -0.013)], [-0.532, 0, 0]);
   clip.box(m.lip, [0, 0, 0], [0.147, 0.099, 0.008]);
   clip.put(panel(tile), m.paper, [0, 0, 0.0042], [0.143, 0.096, 1]);
 }
@@ -98,10 +123,11 @@ export function vegetableBaskets(m, materials, tomatoes) {
     const p = model.child([dx, 0, dz], [0, dx > 0 ? 2.46 : 2.994, 0]);
     const body = p.child([0, 0, 0], undefined, [1, h / 0.7, 1]);
     materials.contact(p, 0, 0.011, 0, 0.549, 0.555);
-    body.put(wicker, m.wicker, [0, 0, 0], undefined, undefined, 0xd1ac86);
-    body.put(trim, m.reed, [0, 0, 0], undefined, undefined, 0xd2ac87);
+    body.put(wicker, m.wicker, [0, 0, 0], undefined, undefined, 0xf5dcca);
+    body.put(trim, m.reed, [0, 0, 0], undefined, undefined, 0xffe8d1);
     body.put(braid, m.reed, [0, 0, 0], undefined, undefined, 0xffefcb);
     straw(body, m, random);
+    materials.contact(body, 0, 0.666, 0, 0.421, 0.423);
     if (back) cime(p, h, tomatoes, random);
     else choux(p, h, tomatoes, random);
     if (back === (dx < 0)) slate(p, tomatoes, h, back ? 23 : 24, back);

@@ -38,9 +38,9 @@ export function tomatoViews(plan, view) {
     return { ...shot, frameWidth, followYaw: true };
   }
   return {
-    legumesDuSoleil: camera([0, 2.45, 2.46], [0, 0.783, 0.04], 57, 4.17),
-    depuisCourgettes: camera([-2.245, 1.63, 1.364], [-0.85, 0.765, 0.12], 59, 2.84),
-    depuisTomates: camera([2.134, 1.71, 1.61], [0.42, 0.814, 0.03], 55, 3.28),
+    legumesDuSoleil: camera([0, 2.45, 2.46], [0, 0.783, 0.04], 57, 4.49),
+    depuisCourgettes: camera([-2.245, 1.63, 1.364], [-0.85, 0.765, 0.12], 59, 2.98),
+    depuisTomates: camera([2.134, 1.71, 1.61], [0.67, 0.762, 0.046], 56, 3.37),
     courgettes: camera([-1.503, 1.79, 1.022], [-1.32, 0.836, 0.056], 53, 1.115),
     courgettesBarquette: camera([-1.549, 1.183, 0.652], [-1.58, 0.697, 0.364], 39, 0.425),
     aubergines: camera([-0.98, 1.715, 0.966], [-0.925, 0.827, 0.052], 53, 1.082),
