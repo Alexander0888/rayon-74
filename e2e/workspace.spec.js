@@ -254,8 +254,7 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
   expect(result).toEqual([]);
 });
 
-test('December preserves the previous layout and keeps editing local', async ({ page }, info) => {
-  test.setTimeout(150_000);
+async function prepareDecemberTour(page) {
   const previous = JSON.stringify({ ...defaultVisitLayout(), crates: { 'pastry-product-1:6': { x: 2, z: 3, yaw: 0 } } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -267,6 +266,12 @@ test('December preserves the previous layout and keeps editing local', async ({ 
     return Boolean(gl);
   }, previous);
   test.skip(!webgl, 'WebGL 2 is required for the tour');
+  return { previous, errors };
+}
+
+test('December navigation preserves the previous layout', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const { previous, errors } = await prepareDecemberTour(page);
   if (info.project.name === 'ipad-mini') {
     await page.goto('/#/visit/decembre?vue=door');
   } else {
@@ -314,50 +319,60 @@ test('December preserves the previous layout and keeps editing local', async ({ 
   await expect(page.getByText('Ouvrir le plan de décembre')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ancienne visite avec statistiques' })).toBeVisible();
   await operations.click();
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
 
-  if (info.project.name === 'desktop') {
-    await page.getByRole('button', { name: 'Mode déplacement', exact: true }).click();
-    const file = page.locator('input[type=file]');
-    const upload = async (text) => {
-      await file.setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(text) });
-      await confirm(page, 'Importer la disposition');
-    };
-    await upload(previous);
-    await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
-    const draft = { ...defaultDecemberLayout(), fixtures: { 'local-sign': { x: 7.63, z: 11.31, yaw: 0.12 } } };
-    await upload(JSON.stringify(draft));
-    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('rayon74.visit-layout.december-2026')));
-    expect(await saved()).toEqual(draft);
-    await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
-    expect(await saved()).toEqual(defaultDecemberLayout());
-    await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
-    expect(await saved()).toEqual(draft);
-    const crates = {
-      'choux-navet-1:1:1': { slot: 'choux:2:1:1', yaw: 0 }, 'choux-rouge-2:1:1': { slot: 'choux:1:1:1', yaw: 0 },
-      'choux-poireau-5:2:1': { slot: 'choux:6:2:1', yaw: 0 }, 'choux-fenouil-6:2:1': { slot: 'choux:5:2:1', yaw: 0 },
-    };
-    const fruitCrates = {
-      'tropical-hass-2:1:1': { slot: 'tropical:3:2:1', yaw: 0 }, 'tropical-premium-3:2:1': { slot: 'tropical:2:1:1', yaw: 0 },
-      'tropical-mini-9:1:1': { slot: 'tropical:5:1:2', yaw: 0 }, 'tropical-grenade-5:1:2': { slot: 'tropical:9:1:1', yaw: 0 },
-    };
-    const mixed = { ...draft, crates: { ...crates, ...fruitCrates } };
-    await upload(JSON.stringify(mixed));
-    expect(await saved()).toEqual(mixed);
-    await operations.click();
-    const restoreTropical = 'Rétablir les caisses de fruits exotiques';
-    await page.getByRole('button', { name: restoreTropical }).click();
-    await confirm(page, restoreTropical);
-    expect(await saved()).toEqual({ ...draft, crates });
-    await operations.click();
-    const restoreChoux = 'Rétablir les caisses du stand de choux';
-    await page.getByRole('button', { name: restoreChoux }).click();
-    await confirm(page, restoreChoux);
-    expect(await saved()).toEqual(draft);
-    await operations.click();
-    await page.getByRole('button', { name: 'Rétablir le plan de décembre' }).click();
-    await confirm(page, 'Rétablir le plan de décembre');
-    expect(await saved()).toEqual(defaultDecemberLayout());
-  }
+test('December keeps imports local and restores tropical and cabbage crates independently', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { previous, errors } = await prepareDecemberTour(page);
+  await page.goto('/#/visit/decembre?vue=tropical');
+  await expect(page.locator('canvas.noel-canvas')).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  const views = page.getByRole('combobox', { name: 'Se placer dans le rayon' });
+  await expect(views).toHaveValue('tropical');
+  const operations = page.getByLabel('Actions de la scène', { exact: true });
+  await page.getByRole('button', { name: 'Mode déplacement', exact: true }).click();
+  const file = page.locator('input[type=file]');
+  const upload = async (text) => {
+    await file.setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await confirm(page, 'Importer la disposition');
+  };
+  await upload(previous);
+  await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
+  const draft = { ...defaultDecemberLayout(), fixtures: { 'local-sign': { x: 7.63, z: 11.31, yaw: 0.12 } } };
+  await upload(JSON.stringify(draft));
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('rayon74.visit-layout.december-2026')));
+  expect(await saved()).toEqual(draft);
+  await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+  expect(await saved()).toEqual(defaultDecemberLayout());
+  await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
+  expect(await saved()).toEqual(draft);
+  const crates = {
+    'choux-navet-1:1:1': { slot: 'choux:2:1:1', yaw: 0 }, 'choux-rouge-2:1:1': { slot: 'choux:1:1:1', yaw: 0 },
+    'choux-poireau-5:2:1': { slot: 'choux:6:2:1', yaw: 0 }, 'choux-fenouil-6:2:1': { slot: 'choux:5:2:1', yaw: 0 },
+  };
+  const fruitCrates = {
+    'tropical-hass-2:1:1': { slot: 'tropical:3:2:1', yaw: 0 }, 'tropical-premium-3:2:1': { slot: 'tropical:2:1:1', yaw: 0 },
+    'tropical-mini-9:1:1': { slot: 'tropical:5:1:2', yaw: 0 }, 'tropical-grenade-5:1:2': { slot: 'tropical:9:1:1', yaw: 0 },
+  };
+  const mixed = { ...draft, crates: { ...crates, ...fruitCrates } };
+  await upload(JSON.stringify(mixed));
+  expect(await saved()).toEqual(mixed);
+  await operations.click();
+  const restoreTropical = 'Rétablir les caisses de fruits exotiques';
+  await page.getByRole('button', { name: restoreTropical }).click();
+  await confirm(page, restoreTropical);
+  expect(await saved()).toEqual({ ...draft, crates });
+  await operations.click();
+  const restoreChoux = 'Rétablir les caisses du stand de choux';
+  await page.getByRole('button', { name: restoreChoux }).click();
+  await confirm(page, restoreChoux);
+  expect(await saved()).toEqual(draft);
+  await operations.click();
+  await page.getByRole('button', { name: 'Rétablir le plan de décembre' }).click();
+  await confirm(page, 'Rétablir le plan de décembre');
+  expect(await saved()).toEqual(defaultDecemberLayout());
+  await expect(views).toHaveValue('tropical');
   expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
   expect(errors).toEqual([]);
 });
