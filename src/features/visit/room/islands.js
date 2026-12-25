@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Model, plane, randomSource } from '../model.js';
 import { fillTropical, loadTropical } from './tropical/display.js';
+import { fillBerries } from './baies/display.js';
+import { loadBerries } from './baies/materials.js';
 import { fillClementines } from './clementines/display.js';
 import { lower } from './clementines/layout.js';
 import { loadClementines } from './clementines/materials.js';
@@ -22,20 +24,14 @@ import { room } from './plan.js';
 const varieties = {
   orange: [4, 6, 0xf48618, 0xfa9e12], lemon: [4, 6, 0xffcf18, 0xf7e642],
   lime: [5, 7, 0x789722, 0x95bf22], pomelo: [3, 4, 0xf49c4b, 0xf3c55e],
-  persimmon: [4, 6, 0xf49024, 0xe97115],
-  grapes: [6, 10, 0xc3d46a, 0xc5bc30], dark: [6, 10, 0x37223d, 0x69304f],
-  fig: [5, 7, 0x4c2234, 0x85476f], quince: [3, 5, 0xe9c540, 0xf3da68],
-  berries: [7, 11, 0xc91e35, 0xeb4138], blue: [7, 11, 0x33476e, 0x524275],
   sweet: [4, 4, 0xbc6126, 0xe37c2b], onion: [4, 6, 0x9f3260, 0xac6629],
 };
 const stock = {
   citrus: ['orange', 'orange', 'lime', 'orange', 'pomelo', 'orange', 'orange', 'orange', 'pomelo', 'lemon', 'lemon', 'lime'],
-  berries: ['berries', 'blue', 'berries', 'grapes', 'grapes', 'dark', 'fig', 'persimmon', 'quince'],
   vegetables: ['squash', 'squash', 'aubergine', 'pepper', 'yellow', 'pepper', 'tomato', 'tomato', 'tomato'],
 };
 
 const fruitBody = new THREE.SphereGeometry(1, 10, 7);
-const leaf = new THREE.SphereGeometry(1, 6, 3);
 
 function label(crate, m, z) {
   const card = crate.child([-0.087, 0.175, z], [-0.38, 0, 0]);
@@ -46,12 +42,10 @@ function label(crate, m, z) {
   card.box(m.cream, [0.032, -0.017, 0.005], [0.033, 0.008, 0.002]);
 }
 
-function loadedCrate(crate, m, orchard, type, rand, half = false) {
-  const depth = half ? 0.26 : 0.54;
-  crateShell(half ? crate.child([0, 0, 0], undefined, [1, 1, 0.49]) : crate, orchard);
-  const [cols, fullRows, a, b] = varieties[type];
-  const rows = half ? Math.ceil(fullRows / 2) : fullRows;
-  const pitch = 0.35 / cols, span = depth / rows;
+function loadedCrate(crate, m, orchard, type, rand) {
+  crateShell(crate, orchard);
+  const [cols, rows, a, b] = varieties[type];
+  const pitch = 0.35 / cols, span = 0.54 / rows;
   const height = Math.min(pitch * 0.55, span * 0.54);
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
     const x = (i + 0.5 - cols / 2 + 0.13 * (rand() - 0.5)) * pitch;
@@ -61,17 +55,6 @@ function loadedCrate(crate, m, orchard, type, rand, half = false) {
     const tint = new THREE.Color(a).lerp(new THREE.Color(b), rand()).multiplyScalar(0.78 + rand() * 0.33);
     const rot = [0.04 - rand() * 0.12, (rand() - 0.5) * 0.79, 0.2 - 0.4 * rand()];
     crate.put(fruitBody, m.produce, [x, y, z], [rx, height, rz], rot, tint);
-    if (type === 'persimmon' && rand() > 0.43) {
-      crate.put(leaf, m.produce, [x + 0.009, y + height, z], [rx * 0.73, 0.0035, rz * 0.25],
-        [0.18, rand() * 6, 0.19], rand() < 0.6 ? 0x4a712b : 0x6e9a27);
-    }
-  }
-  if (['grapes', 'dark', 'berries', 'blue', 'fig'].includes(type)) {
-    for (let i = 0; i < 2; i++) for (let j = 0; j < (half ? 1 : 2); j++) {
-      const x = (i - 0.5) * 0.175, z = half ? 0 : (j - 0.5) * depth / 2;
-      crate.box(m.glass, [x, 0.176, z], [0.168, 0.01, 0.248]);
-      crate.box(m.pack, [x, 0.183, z], [0.054, 0.002, 0.112], undefined, 0xf6efd7);
-    }
   }
 }
 
@@ -90,8 +73,6 @@ function sideStock(stand, m, orchard, vegetables) {
       for (const side of [-1, 1]) {
         paint.slate(crate, plane, 19, [side * 0.12, 0.065, side * 0.294], [0.087, 0.022, 1], [0, side < 0 ? Math.PI : 0, 0]);
       }
-    } else if (stand.id === 'berries' && index === 11) {
-      for (const offset of [-0.15, 0.15]) loadedCrate(crate.child([0, 0, offset]), m, orchard, type, rand, true);
     } else loadedCrate(crate, m, orchard, type, rand);
     if (index < stand.columns) label(crate, m, -0.258);
     if (stand.id === 'potatoes' && index >= stand.columns) {
@@ -137,6 +118,8 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   if (!tropical) return null;
   const clementines = await loadClementines(materials, renderer, signal);
   if (!clementines) return null;
+  const berries = await loadBerries(materials, renderer, signal);
+  if (!berries) return null;
   const root = new THREE.Group(), fixtures = [];
   root.name = 'Fruits et légumes';
   const orchard = orchardMaterials(materials, textures);
@@ -157,10 +140,12 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
       editors.push(crates);
       fixture.follow = crates.setStandPose;
       fixture.proxy = proxy;
-    } else if (['greens', 'tropical', 'mandarins'].includes(id)) {
+    } else if (['greens', 'tropical', 'mandarins', 'berries'].includes(id)) {
       let display;
-      if (id === 'mandarins') {
-        const end = fillClementines(root, group, stand, proxy, room.bounds, clementines);
+      if (id === 'mandarins' || id === 'berries') {
+        const end = id === 'berries'
+          ? fillBerries(root, stand, proxy, room.bounds, berries)
+          : fillClementines(root, group, stand, proxy, room.bounds, clementines);
         display = end.editors;
         fixture.copyStock = end.copyStock;
       } else if (id === 'tropical') display = fillTropical(root, group, stand, proxy, room.bounds, tropical, orchard);

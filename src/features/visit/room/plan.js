@@ -1,6 +1,7 @@
 import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { standColumns } from './tropical/layout.js';
 import { clementineViews } from './clementines/layout.js';
+import { berryViews } from './baies/layout.js';
 import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
@@ -247,6 +248,7 @@ export function roomViews(plan = room) {
       [filets.id]: basketPose(plan),
     }, view),
     kiwisEtPommes: fruits(.04, 1.18, 1.81, .047, -.559, .983, 43, 1.69),
+    ...berryViews(plan, view),
     ...clementineViews(plan, view),
   };
 }

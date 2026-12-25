@@ -316,6 +316,11 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   const views = page.getByRole('combobox', { name: 'Se placer dans le rayon' });
   if (info.project.name === 'ipad-mini') {
     await expect(views).toHaveValue('door');
+    for (const spot of ['baies', 'muresEtGroseilles', 'raisinRose', 'kakis']) {
+      await page.goto('/#/visit/decembre?vue=' + spot);
+      await expect(views).toHaveValue(spot);
+      await expect(canvas).toHaveAttribute('data-ready', 'true');
+    }
     await views.selectOption('chilled');
     await page.getByRole('button', { name: 'Point de vue suivant' }).click();
     await expect(views).toHaveValue('sauces');
