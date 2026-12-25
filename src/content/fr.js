@@ -296,6 +296,8 @@ export const decemberVisit = {
     cross: 'Vers Fnac',
     reverse: 'Vers Noël',
     door: 'Porte de la réserve',
+    boutonReserve: 'Bouton de la réserve',
+    reserveEtJus: 'Réserve et vitrine de jus',
     cream: 'Crèmerie',
     fromDoor: 'Depuis le seuil',
     coldLane: 'Allée des salades',

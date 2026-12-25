@@ -101,7 +101,7 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
   function pick(ray, { except, limit = Infinity, padding = 0, blockersOnly = false, hud = false } = {}) {
     let best = null;
     for (const [id, spec] of entries) {
-      if (id === except || blockersOnly && spec.floorCover || hud && spec.hudHost) continue;
+      if (id === except || blockersOnly && spec.floorCover || hud && spec.hudHost || spec.isOpen?.()) continue;
       localRay.copy(ray).applyMatrix4(spec.inverse);
       let distance = Infinity;
       for (const box of spec.boxes) {
@@ -158,7 +158,7 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
     },
     pathOpen(x, z) {
       return [...entries.values()].every((spec) => {
-        if (spec.floorCover) return true;
+        if (spec.floorCover || spec.isOpen?.()) return true;
         const pose = locations.get(spec.id);
         if (spec.radius) return Math.hypot(x - pose.x, z - pose.z) >= spec.radius + 0.135;
         if (coversFloor(footprint(spec, pose), x, z, 0.135)) return false;
