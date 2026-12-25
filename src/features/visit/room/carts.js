@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Model, cylinder, lathe, plane, randomSource, rounded, tau } from '../model.js';
 import { createCart } from '../cart.js';
 import { cabbageScale } from './choux/balance.js';
+import { fruitScale } from './tropical/details.js';
 import { giftCart } from './choux/giftCart.js';
 import { vegetableBaskets } from './choux/neighbours.js';
 import { makeScale } from '../surroundings.js';
@@ -88,9 +89,10 @@ export function cartsAndScales(m, place, vegetables, pumpkins) {
   basket(nuts, m, 0, -0.221, 0.219, 0.895, 'nuts', 372);
   basket(nuts, m, 0, 0.248, 0.214, 0.657, 'nuts', 532);
   place('nut-baskets', nuts, { x: citrus + 4.505, z: north + 1.001 }, 0.446, 0.924, 1.02);
+  place('fruit-scale', fruitScale(m, vegetables), { x: citrus - .267, z: fruit - .02, yaw: -quarter },
+    .49, .421, 1.33, { type: 'scale' });
   for (const [id, x, z, yaw] of [
     ['berry-scale', citrus - 0.261, north + 0.09, -quarter + 0.24],
-    ['fruit-scale', citrus - 0.275, fruit - 0.02, -quarter - 0.32],
     ['citrus-scale', citrus + 3.962, north + 1.045, 0],
   ]) place(id, makeScale(m), { x, z, yaw }, 0.4, 0.41, 1.36, { type: 'scale' });
   return exotic;

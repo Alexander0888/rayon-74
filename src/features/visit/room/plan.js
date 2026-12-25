@@ -1,4 +1,5 @@
 import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
+import { standColumns } from './tropical/layout.js';
 import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
@@ -44,7 +45,7 @@ export function roomPlan(tile = tilePitch) {
     citrus: [citrus + 2.45, north - 0.637, Math.PI, 12],
     berries: [citrus + 1.85, north + 0.637, 0, 9],
     mandarins: [citrusEnd - 0.625, north, quarter, 6],
-    tropical: [citrus + 2.45, fruit - 0.637, Math.PI, 12],
+    tropical: [citrus + 2.45, fruit - 0.637, Math.PI, standColumns],
     'pear-stand': [citrus + 2.45, fruit + 0.637, 0, 12],
     potatoes: [vegEnd - cabbageWidth - 0.65, veg, -quarter, 6],
     vegetables: [vegCenter, veg - 0.637, Math.PI, columns.length],
@@ -114,8 +115,21 @@ export function roomViews(plan = room) {
     pose.start.z = Math.max(cz + 0.96, Math.min(pose.start.z, plan.takeAway.z - 0.9));
     return pose;
   }
-  // The display faces the aisle. Work in its local left-to-right frame,
-  // including the three baskets beside the pillar on the left.
+  // The tropical face is turned through 180°. Keep the camera coordinates
+  // in shopper order, with walking starts on the clear strip by the berries.
+  function fruits(x, z, y, tx, tz, ty, fov, frameWidth, fixture = 'tropical') {
+    const [sx, sz] = plan.stands.tropical;
+    const pose = view(sx - x, sz - z, y, sx - tx, sz - tz, ty, fov, fixture);
+    const dx = Math.abs(x) > 2.45 ? x : tx;
+    const dz = fixture === 'basket-pineapple' ? 1.82 : 1.247;
+    pose.frameWidth = frameWidth;
+    pose.start = {
+      x: sx - dx, z: sz - dz, yaw: Math.atan2(tx - dx, tz - dz),
+      pitch: Math.atan2(ty - 1.57, Math.hypot(tx - dx, tz - dz)),
+    };
+    return pose;
+  }
+  // The mushroom display faces the aisle with three baskets on its left.
   const fungi = inRoom(mushroomStand, false, plan);
   function mushrooms(x, z, height, tx, tz, ty, fov, frameWidth, baskets = false) {
     const pose = view(fungi.x + z, fungi.z - x, height, fungi.x + tz, fungi.z - tx, ty, fov,
@@ -201,6 +215,24 @@ export function roomViews(plan = room) {
     cardons: greens(1.174, 1.425, 1.94, 1.93, 0.101, 0.877, 58.8),
     emporter: view(cx - 1.206, cz + 1.761, 1.90, cx + 1.788, cz + 1.57, -0.358, 58.4),
     gifts: view(plan.gift.x + 1.872, plan.gift.z + 0.783, 1.677, plan.gift.x, plan.gift.z, 0.918, 53.7, 'gift-cart'),
+    tropical: fruits(-0.18, 2.36, 2.83, -0.103, 0.086, 0.714, 40, 5.93),
+    fruitsDepuisCharrette: fruits(-3.29, 1.768, 1.613, -1.038, 0.066, 0.73, 57.7, 3.62),
+    fruitsDepuisBalance: fruits(3.334, 1.821, 1.704, 1.052, 0.123, 0.73, 56.4, 3.61),
+    paniersExotiques: fruits(-3.892, 2.452, 1.703, -3.13, 0.796, 0.576, 46, 2.21, 'basket-pineapple'),
+    avocats: fruits(-1.908, 1.14, 1.764, -1.969, 0.06, 0.816, 51, 1.12),
+    avocatsDuo: fruits(-2.15, 0.742, 1.426, -2.2, 0.329, 0.72, 46, 0.593),
+    mangues: fruits(-1.139, 1.114, 1.77, -1.065, 0.039, 0.832, 53.5, 1.315),
+    manguePremium: fruits(-1.572, 0.699, 1.343, -1.396, 0.318, 0.759, 43.9, 0.535),
+    physalis: fruits(-0.492, 0.193, 1.72, -0.6, -0.233, 0.953, 42, 0.548),
+    melonsEtLitchis: fruits(-0.323, 1.02, 1.891, -0.187, 0.052, 0.81, 48.2, 0.899),
+    litchis: fruits(-0.279, 0.756, 1.261, -0.2, 0.339, 0.775, 43.2, 0.472),
+    kiwis: fruits(0.383, 1.089, 1.75, 0.404, 0.053, 0.827, 52.6, 1.039),
+    kiwisRouges: fruits(0.293, 0.185, 1.506, 0.202, -0.225, 0.968, 42.7, 0.483),
+    plantains: fruits(0.885, 0.996, 1.829, 1.003, 0.073, 0.812, 54.7, 0.868),
+    bananes: fruits(1.8, 1.128, 1.857, 1.8, 0.091, 0.822, 53.8, 1.542),
+    bananesBio: fruits(1.497, 0.535, 1.315, 1.499, 0.019, 0.894, 33.7, 0.462),
+    bananesChiquita: fruits(2.229, 0.646, 1.299, 2.105, 0.115, 0.872, 35.4, 0.507),
+    balanceFruits: fruits(4.214, 1.423, 1.56, 2.635, -0.36, 0.743, 48.8, 2.52, 'fruit-scale'),
     apples: view(citrus + 4.402, appleFace + 1.334, 2.149, citrus + 3.397, appleFace - 1.493, 0.65, 85.4, 'pear-stand'),
     cart: view(cart.x + 2.21, appleFace + 1.431, 2.32, cart.x - 0.14, appleFace - 0.447, 1.37, 55.3, 'charrette'),
     appleLane: view(citrus - 1.67, appleFace + 0.827, 1.88, citrus + 1.33, appleFace + 0.854, 0.784, 58),

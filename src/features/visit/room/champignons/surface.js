@@ -49,7 +49,11 @@ export function shape(name, build, rows = 4) {
     return geometry;
   }
   const near = level(false);
-  if (build.length > 1) distant.set(near, level(true));
+  return build.length > 1 ? withDetailLevels(near, level(true)) : near;
+}
+
+export function withDetailLevels(near, far) {
+  distant.set(near, far);
   return near;
 }
 
@@ -84,7 +88,7 @@ export function finishDisplay(model, name, materials, crate = false) {
     }
   }
   const shade = crate ? materials.shade : materials.shadeBaskets;
-  shade(high);
+  if (high.children.some((mesh) => mesh.material === shaded)) shade(high);
   high.children.forEach((mesh, i) => {
     const origin = mesh.geometry.attributes.binOrigin;
     if (origin) low.children[i].geometry.setAttribute('binOrigin', origin);
@@ -122,9 +126,9 @@ function lit(stock, map, key, base, diffuse, props) {
 
 // Thin, almost colourless wrap. Creases and the long ceiling light are
 // visible only where their reflections would meet the eye.
-function clearFilm(stock) {
+export function clearFilm(stock, crinkled = false) {
   const film = stock.material({ transparent: true, depthWrite: false, toneMapped: false, roughness: 0.15 });
-  film.customProgramCacheKey = () => 'champignons-film';
+  film.customProgramCacheKey = () => crinkled ? 'crinkled-film' : 'champignons-film';
   film.onBeforeCompile = (shader) => {
     shader.vertexShader =
       'varying vec2 sheet; varying float phase;\n' +
@@ -161,6 +165,17 @@ function clearFilm(stock) {
       outgoingLight = mix(vec3(.51,.55,.60),vec3(1.16),sky);
       diffuseColor.a = min(.86,.021+.44*edge+.85*glint+.117*corners
         + .48*creaseLight + .109*seam + .37*shimmer);
+      ${crinkled ? `
+        // Per-packet tension breaks up the ceiling reflections in taut,
+        // nearly horizontal areas between the avocado halves and tray rim.
+        float grain = sin(dot(sheet,vec2(148.,-73.)) + 3.1*tuck + phase);
+        float ripple = sin(dot(sheet,vec2(31.,44.)) + .57*grain + phase);
+        float glimmer = smoothstep(.876,1.,grain) * smoothstep(.48,.91,ripple);
+        outgoingLight += vec3(.575*glimmer + .062);
+        diffuseColor.a = min(.94, .93*diffuseColor.a + (.08+.4*corners)*glimmer
+          + .066*abs(ripple*tuck) + .224*seam);
+      ` : ''}
+
       #include <opaque_fragment>
     `,
       );

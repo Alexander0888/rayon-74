@@ -931,6 +931,7 @@ export async function openChristmasViewer(canvas, {
       setHudLosses: hud?.setLosses,
       closeHud: hud?.close,
       restore: restoreNoel,
+      restoreTropical: () => resetCrates('tropical-crate', 'tropical-half-crate'),
       restoreChoux: () => resetCrates('choux-crate', 'choux-half-crate'),
       restorePears: () => resetCrates('pear-crate'),
       restoreCarrots: () => resetCrates('crate'),

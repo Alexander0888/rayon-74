@@ -157,6 +157,7 @@ export function basket(model, m, random, { x, z, r, h, level, tag, yaw }) {
   top.put(cylinder, m.charcoal, [0, level - 0.022, 0], [floor, 0.038, floor]);
   top.put(bed, m.paper, [0, level, 0], [floor + 0.014, 1, floor + 0.014]);
   top.put(fibres(random), m.reed, [0, level, 0], [floor + 0.006, 1, floor + 0.006], undefined, 0xbaa179);
+  if (tag == null) return top;
   const clip = top.child([0, 0, 0], [0, yaw, 0]);
   clip.box(m.charcoal, [0, 0.006, r + 0.011], [0.031, 0.062, 0.012]);
   clip.box(m.charcoal, [0, 0.017, r], [0.026, 0.012, 0.038]);

@@ -233,6 +233,15 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
         new Set(fungi.ids.map((id) => fungi.itemById(id).type)).size !== 10 ||
         fungi.itemById(fungi.ids[9]).type !== 'paris-white-500' ||
         !department.fixtures.find((item) => item.id === 'pumpkin-baskets')) problems.push('mushrooms and baskets');
+    const tropical = department.editors.filter((e) => e.standId === 'tropical');
+    const products = tropical.flatMap((e) => e.ids.map((id) => e.itemById(id).type));
+    if (tropical.length !== 2 || new Set(products).size !== 18 || tropical.some((e) =>
+      e.floorCrates().length || Object.keys(e.record()).length ||
+      e.ids.length !== (e.kind === 'tropical-crate' ? 16 : 4))) problems.push('tropical display');
+    const baskets = department.fixtures.filter((item) => item.id.startsWith('basket-'));
+    for (const type of ['basket-avocadoBag', 'basket-litchiPack', 'basket-pineapple']) {
+      if (baskets.filter((f) => f.type === type).length !== 1) problems.push(type);
+    }
     const greens = department.editors.filter((e) => e.standId === 'greens');
     if (greens.length !== 2 || greens.some((e) => e.floorCrates().length ||
         e.ids.length !== (e.kind === 'choux-crate' ? 13 : 10))) problems.push('choux display');
@@ -275,7 +284,10 @@ test('December preserves the previous layout and keeps editing local', async ({ 
     for (const key of ['coupe', 'bio', 'eisberg', 'melanges', 'bioDetail', 'saucesDetail', 'from4M', 'pizzas',
       'olives', 'olivesNoires', 'olivesVertes', 'olivesMarinees', 'olivesDouces', 'olivesBio', 'olivesMaxi',
       'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter', 'gifts',
-      'champignons', 'champignonsEtCourges', 'courges']) {
+      'champignons', 'champignonsEtCourges', 'courges',
+      'tropical', 'fruitsDepuisCharrette', 'fruitsDepuisBalance', 'paniersExotiques', 'avocats', 'avocatsDuo',
+      'mangues', 'manguePremium', 'physalis', 'melonsEtLitchis', 'litchis', 'kiwis', 'kiwisRouges', 'plantains',
+      'bananes', 'bananesBio', 'bananesChiquita', 'balanceFruits']) {
       await views.selectOption(key);
       await expect(views).toHaveValue(key);
       await expect(canvas).toHaveAttribute('data-ready', 'true');
@@ -324,8 +336,18 @@ test('December preserves the previous layout and keeps editing local', async ({ 
       'choux-navet-1:1:1': { slot: 'choux:2:1:1', yaw: 0 }, 'choux-rouge-2:1:1': { slot: 'choux:1:1:1', yaw: 0 },
       'choux-poireau-5:2:1': { slot: 'choux:6:2:1', yaw: 0 }, 'choux-fenouil-6:2:1': { slot: 'choux:5:2:1', yaw: 0 },
     };
-    await upload(JSON.stringify({ ...draft, crates }));
-    expect((await saved()).crates).toEqual(crates);
+    const fruitCrates = {
+      'tropical-hass-2:1:1': { slot: 'tropical:3:2:1', yaw: 0 }, 'tropical-premium-3:2:1': { slot: 'tropical:2:1:1', yaw: 0 },
+      'tropical-mini-9:1:1': { slot: 'tropical:5:1:2', yaw: 0 }, 'tropical-grenade-5:1:2': { slot: 'tropical:9:1:1', yaw: 0 },
+    };
+    const mixed = { ...draft, crates: { ...crates, ...fruitCrates } };
+    await upload(JSON.stringify(mixed));
+    expect(await saved()).toEqual(mixed);
+    await operations.click();
+    const restoreTropical = 'Rétablir les caisses de fruits exotiques';
+    await page.getByRole('button', { name: restoreTropical }).click();
+    await confirm(page, restoreTropical);
+    expect(await saved()).toEqual({ ...draft, crates });
     await operations.click();
     const restoreChoux = 'Rétablir les caisses du stand de choux';
     await page.getByRole('button', { name: restoreChoux }).click();

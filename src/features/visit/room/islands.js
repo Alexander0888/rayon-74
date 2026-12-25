@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { Model, plane, randomSource } from '../model.js';
-import { bananas } from '../produce.js';
+import { fillTropical, loadTropical } from './tropical/display.js';
 import { makeRack } from '../carrot/fixtures.js';
 import { crateShell } from '../carrot/crates.js';
 import { rackCells } from '../carrot/layout.js';
 import { createRackCrateEditor } from '../carrot/rackCrateEditor.js';
-import { makeFloorBaskets } from '../pear/baskets.js';
+import { cartBaskets } from './tropical/baskets.js';
+import { promotion } from './tropical/details.js';
 import { loadOrchardTextures } from '../pear/display.js';
 import { fillFruitCrate, orchardMaterials } from '../pear/fruit.js';
 import { makeLocalSign } from '../pear/localSign.js';
 import { cabbageEditors } from './choux/display.js';
 import { potatoEnd, reverseSide } from './choux/neighbours.js';
 import { batch } from './choux/surfaces.js';
-import { quarter, room } from './plan.js';
+import { room } from './plan.js';
 
 // Group the provisional stock by silhouette and colour. Unidentified products
 // intentionally have no SKU, shelf price or link to sales data.
@@ -23,9 +24,6 @@ const varieties = {
   grapes: [6, 10, 0xc3d46a, 0xc5bc30], dark: [6, 10, 0x37223d, 0x69304f],
   fig: [5, 7, 0x4c2234, 0x85476f], quince: [3, 5, 0xe9c540, 0xf3da68],
   berries: [7, 11, 0xc91e35, 0xeb4138], blue: [7, 11, 0x33476e, 0x524275],
-  avocado: [4, 5, 0x314222, 0x613b2b], mango: [3, 5, 0x9bac2c, 0xd9541a],
-  melon: [2, 3, 0xddbf7e, 0xaaa647], lychee: [7, 10, 0xcb6250, 0xcf8863],
-  kiwi: [5, 7, 0x926435, 0xae8650],
   sweet: [4, 4, 0xbc6126, 0xe37c2b], onion: [4, 6, 0x9f3260, 0xac6629],
   nuts: [4, 6, 0xc9a879, 0xb4925c],
 };
@@ -33,7 +31,6 @@ const stock = {
   citrus: ['orange', 'orange', 'lime', 'orange', 'pomelo', 'orange', 'orange', 'orange', 'pomelo', 'lemon', 'lemon', 'lime'],
   berries: ['berries', 'blue', 'berries', 'grapes', 'grapes', 'dark', 'fig', 'persimmon', 'quince'],
   mandarins: Array(6).fill('mandarin'),
-  tropical: ['avocado', 'avocado', 'mango', 'mango', 'melon', 'melon', 'lychee', 'kiwi', 'kiwi', 'banana', 'banana', 'banana'],
   vegetables: ['squash', 'squash', 'aubergine', 'pepper', 'yellow', 'pepper', 'tomato', 'tomato', 'tomato'],
 };
 
@@ -52,13 +49,6 @@ function label(crate, m, z) {
 function loadedCrate(crate, m, orchard, type, rand, half = false) {
   const depth = half ? 0.26 : 0.54;
   crateShell(half ? crate.child([0, 0, 0], undefined, [1, 1, 0.49]) : crate, orchard);
-  if (type === 'banana') {
-    crate.box(m.pack, [0, 0.055, 0], [0.357, 0.042, 0.552], undefined, 0x3c679b);
-    for (let row = 0; row < 4; row++) for (const side of [-1, 1]) {
-      bananas(crate, m, [side * 0.087, 0.109 + 0.03 * rand(), (row - 1.5) * 0.133], 0.089, side * (0.16 + 0.1 * rand()));
-    }
-    return;
-  }
   const [cols, fullRows, a, b] = varieties[type];
   const rows = half ? Math.ceil(fullRows / 2) : fullRows;
   const pitch = 0.35 / cols, span = depth / rows;
@@ -101,7 +91,7 @@ function sideStock(stand, m, orchard, vegetables) {
       for (const side of [-1, 1]) {
         paint.slate(crate, plane, 19, [side * 0.12, 0.065, side * 0.294], [0.087, 0.022, 1], [0, side < 0 ? Math.PI : 0, 0]);
       }
-    } else if (type === 'mango' || (stand.id === 'berries' && index === 11)) {
+    } else if (stand.id === 'berries' && index === 11) {
       for (const offset of [-0.15, 0.15]) loadedCrate(crate.child([0, 0, offset]), m, orchard, type, rand, true);
     } else loadedCrate(crate, m, orchard, type, rand);
     if (index < stand.columns) label(crate, m, -0.258);
@@ -144,6 +134,8 @@ function applesAndPears(root, m, orchard, stand, proxy) {
 export async function createIslands(materials, m, renderer, signal, vegetables) {
   const textures = await loadOrchardTextures(materials, renderer, signal);
   if (!textures) return null;
+  const tropical = await loadTropical(materials, renderer, signal);
+  if (!tropical) return null;
   const root = new THREE.Group(), fixtures = [];
   root.name = 'Fruits et légumes';
   const orchard = orchardMaterials(materials, textures);
@@ -151,7 +143,7 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   const editors = [];
   for (const [id, [x, z, yaw, columns]] of Object.entries(room.stands)) {
     const stand = { id, name: id, x, z, yaw, columns, w: columns * 0.4 + 0.1, d: 1.25, y: 0.68, slope: 0.35,
-      openBase: ['potatoes', 'mandarins'].includes(id), dispenser: ['potatoes', 'mandarins', 'tropical'].includes(id) };
+      openBase: ['potatoes', 'mandarins'].includes(id), dispenser: ['potatoes', 'mandarins'].includes(id) };
     const { group, proxy } = makeRack(materials, wood, stand);
     root.add(group);
     const fixture = { ...stand, node: group, height: 1.14 };
@@ -160,12 +152,13 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
       editors.push(crates);
       fixture.follow = crates.setStandPose;
       fixture.proxy = proxy;
-    } else if (id === 'greens') {
-      const display = cabbageEditors(root, stand, proxy, room.bounds, m, orchard, vegetables);
+    } else if (id === 'greens' || id === 'tropical') {
+      const display = id === 'tropical' ? fillTropical(root, group, stand, proxy, room.bounds, tropical, orchard) :
+        cabbageEditors(root, stand, proxy, room.bounds, m, orchard, vegetables);
       editors.push(...display);
       fixture.follow = (pose) => display.forEach((editor) => editor.setStandPose(pose));
       fixture.proxy = proxy;
-      fixture.height = 1.23;
+      fixture.height = id === 'tropical' ? 1.57 : 1.23;
     } else group.add(sideStock(stand, m, orchard, vegetables));
     fixtures.push(fixture);
   }
@@ -177,15 +170,11 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   local.node.position.set(room.citrus - 0.31, 0, room.appleFace - 0.32);
   local.node.rotation.y = -0.17;
   root.add(local.node);
-  const floor = makeFloorBaskets(materials, m, orchard, textures, 0);
-  const aroundCart = [[-0.318, -1.414], [0.239, -1.439], [0.777, -1.152]];
-  floor.fixtures.forEach(({ node }, i) => {
-    const [dx, dz] = aroundCart[i];
-    node.position.set(room.cart.x + dx, 0, room.cart.z + dz);
-    node.rotation.y = quarter;
-  });
-  root.add(floor.group);
-  fixtures.push(local, ...floor.fixtures);
-  return { root, fixtures, editors, hudSources: floor.hudSources,
-    dispose() { editors.forEach((editor) => editor.dispose()); floor.dispose(); } };
+  const sign = promotion(tropical);
+  sign.node.position.set(room.citrus - .303, 0, room.fruit - .797);
+  sign.node.rotation.y = -2.289;
+  root.add(sign.node);
+  fixtures.push(local, sign, ...cartBaskets(root, room.cart, tropical));
+  return { root, fixtures, editors, hudSources: [],
+    dispose() { editors.forEach((editor) => editor.dispose()); } };
 }
