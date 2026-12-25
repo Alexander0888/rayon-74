@@ -13,7 +13,10 @@ import { cartBaskets } from './tropical/baskets.js';
 import { loadOrchardTextures } from '../pear/display.js';
 import { fillFruitCrate, orchardMaterials } from '../pear/fruit.js';
 import { cabbageEditors } from './choux/display.js';
-import { potatoEnd, reverseSide } from './choux/neighbours.js';
+import { fillBulbs } from './bulbes/display.js';
+import { bottom } from './bulbes/layout.js';
+import { loadBulbs } from './bulbes/materials.js';
+import { reverseSide } from './choux/neighbours.js';
 import { batch } from './choux/surfaces.js';
 import { room } from './plan.js';
 
@@ -26,7 +29,6 @@ const varieties = {
   grapes: [6, 10, 0xc3d46a, 0xc5bc30], dark: [6, 10, 0x37223d, 0x69304f],
   fig: [5, 7, 0x4c2234, 0x85476f], quince: [3, 5, 0xe9c540, 0xf3da68],
   berries: [7, 11, 0xc91e35, 0xeb4138], blue: [7, 11, 0x33476e, 0x524275],
-  sweet: [4, 4, 0xbc6126, 0xe37c2b], onion: [4, 6, 0x9f3260, 0xac6629],
 };
 const stock = {
   citrus: ['orange', 'orange', 'lime', 'orange', 'pomelo', 'orange', 'orange', 'orange', 'pomelo', 'lemon', 'lemon', 'lime'],
@@ -83,10 +85,9 @@ function sideStock(stand, m, orchard, vegetables) {
   rackCells(stand.columns).forEach(({ x, z }, index) => {
     const col = index % stand.columns, type = stock[stand.id]?.[col];
     const crate = shelf.child([x, 0.004, z]);
-    if (stand.id === 'potatoes' || stand.id === 'vegetables') {
+    if (stand.id === 'vegetables') {
       crateShell(crate, orchard);
-      if (stand.id === 'potatoes') potatoEnd(crate, m, paint, col, index >= stand.columns, rand);
-      else reverseSide(crate, m, paint, type, rand);
+      reverseSide(crate, m, paint, type, rand);
       for (const side of [-1, 1]) {
         paint.slate(crate, plane, 19, [side * 0.12, 0.065, side * 0.294], [0.087, 0.022, 1], [0, side < 0 ? Math.PI : 0, 0]);
       }
@@ -94,12 +95,6 @@ function sideStock(stand, m, orchard, vegetables) {
       for (const offset of [-0.15, 0.15]) loadedCrate(crate.child([0, 0, offset]), m, orchard, type, rand, true);
     } else loadedCrate(crate, m, orchard, type, rand);
     if (index < stand.columns) label(crate, m, -0.258);
-    if (stand.id === 'potatoes' && index >= stand.columns) {
-      const foot = model.child([x, 0.17, 0.303], [0.16, 0, 0]);
-      const type = col < 3 ? 'sweet' : 'onion';
-      foot.box(m.dark, [0, -0.038, 0], [0.375, 0.032, 0.56]);
-      loadedCrate(foot, m, orchard, type, rand);
-    }
   });
   paint.finish();
   return model.finish(stand.name);
@@ -137,6 +132,8 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   if (!tropical) return null;
   const clementines = await loadClementines(materials, renderer, signal);
   if (!clementines) return null;
+  const bulbs = await loadBulbs(materials, renderer, signal);
+  if (!bulbs) return null;
   const root = new THREE.Group(), fixtures = [];
   root.name = 'Fruits et légumes';
   const orchard = orchardMaterials(materials, textures);
@@ -145,8 +142,8 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   for (const [id, [x, z, yaw, columns]] of Object.entries(room.stands)) {
     const stand = { id, name: id, x, z, yaw, columns, w: columns * 0.4 + 0.1, d: 1.25, y: 0.68, slope: 0.35,
       openBase: ['potatoes', 'mandarins'].includes(id), dispensers: islandRolls[id] };
-    if (id === 'mandarins') {
-      stand.lowerShelf = lower;
+    if (id === 'mandarins' || id === 'potatoes') {
+      stand.lowerShelf = id === 'mandarins' ? lower : bottom;
       stand.cheek = [0.611, 1.063];
     }
     const { group, proxy, overhangs } = makeRack(materials, wood, stand);
@@ -157,10 +154,12 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
       editors.push(crates);
       fixture.follow = crates.setStandPose;
       fixture.proxy = proxy;
-    } else if (['greens', 'tropical', 'mandarins'].includes(id)) {
+    } else if (['greens', 'tropical', 'mandarins', 'potatoes'].includes(id)) {
       let display;
-      if (id === 'mandarins') {
-        const end = fillClementines(root, group, stand, proxy, room.bounds, clementines);
+      if (id === 'mandarins' || id === 'potatoes') {
+        const end = id === 'mandarins'
+          ? fillClementines(root, group, stand, proxy, room.bounds, clementines)
+          : fillBulbs(root, group, stand, proxy, room.bounds, bulbs);
         display = end.editors;
         fixture.copyStock = end.copyStock;
       } else if (id === 'tropical') display = fillTropical(root, group, stand, proxy, room.bounds, tropical, orchard);

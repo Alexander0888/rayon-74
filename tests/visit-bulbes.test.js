@@ -1,0 +1,204 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { decemberVisit, departmentVisit } from '../src/content/fr.js';
+import { makeRack } from '../src/features/visit/carrot/fixtures.js';
+import { islandRolls } from '../src/features/visit/equipment/layout.js';
+import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
+import { defaultDecemberLayout, parseLayout } from '../src/features/visit/layoutStorage.js';
+import { room, roomPlan, roomViews } from '../src/features/visit/room/plan.js';
+import { bays, bottom, bulbViews, positions } from '../src/features/visit/room/bulbes/layout.js';
+import { bulbMaterials } from '../src/features/visit/room/bulbes/materials.js';
+import { fillBulbs } from '../src/features/visit/room/bulbes/display.js';
+import { netStock } from '../src/features/visit/room/bulbes/nets.js';
+import { packets } from '../src/features/visit/room/bulbes/recipe.js';
+import harvest from '../src/features/visit/room/bulbes/harvest.json' with { type: 'json' };
+import { checkPiles, checkStacks } from '../scripts/settle-bulbs.js';
+
+const stock = {
+  material: (options) => new THREE.MeshStandardMaterial(options),
+  paint: (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness }),
+  textures: {},
+};
+const map = new THREE.Texture();
+const m = bulbMaterials(stock, { skins: map, packs: map, slates: map });
+const [x, z, yaw, columns] = room.stands.potatoes;
+const stand = { id: 'potatoes', x, z, yaw, columns, w: 2.5, d: 1.25, y: 0.68, slope: 0.35,
+  openBase: true, lowerShelf: bottom, cheek: [0.611, 1.063], dispensers: islandRolls.potatoes };
+const { group, proxy, overhangs } = makeRack(stock, null, stand);
+const root = new THREE.Group();
+root.add(group);
+const { editors, copyStock } = fillBulbs(root, group, stand, proxy, room.bounds, m);
+const node = (p) => root.getObjectByName(p.productId);
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.00001, a + ' ≠ ' + b);
+
+test('the six bays run from loose potatoes at the tomatoes to garlic at the scale', () => {
+  assert.deepEqual(bays[0], ['racletteVrac', 'chairFerme', 'patateDouce']);
+  assert.deepEqual(bays[5], [['ailBio', 'ailFilet'], ['ailFrais', 'ailNoir'], 'filetBlanc']);
+  assert.deepEqual(bays.map((bay) => bay[2]),
+    ['patateDouce', 'echaloteBio', 'echalote', 'sunions', 'filetRouge', 'filetBlanc']);
+  assert.equal(new Set(positions.map((p) => p.id)).size, 26);
+  assert.equal(new Set(positions.map((p) => p.type)).size, 25);
+  assert.equal(new Set(editors.flatMap((e) => e.ids)).size, 26);
+  assert.deepEqual(editors.map((e) => e.ids.length), [4, 16, 6]);
+  assert.equal(group.children.filter((n) => n.name === 'Distributeur de sacs').length, 2);
+  assert.equal(overhangs.length, 4);
+  for (const p of positions) {
+    assert.ok(departmentVisit.crateTypes[p.type]);
+    assert.equal(root.getObjectsByProperty('name', p.productId).length, 1);
+    const { slope, y } = p.foot ? bottom : stand;
+    const pos = node(p).position;
+    near(pos.y, y - p.z * Math.sin(slope) + 0.0045 * Math.cos(slope));
+    near(pos.x, x - p.z * Math.cos(slope) - 0.0045 * Math.sin(slope));
+    near(pos.z, z + p.x);
+  }
+});
+
+test('the actual surfaces touch the bed or the previous layer in every saved pile and stack', async () => {
+  assert.deepEqual(checkPiles(harvest), harvest);
+  assert.equal(Object.keys(await checkStacks()).length, 15);
+  for (const p of positions) if (harvest[p.id]) assert.ok(harvest[p.id].length >= 25);
+});
+
+test('the moulded feet rest inside the steel guides, even on the half-depth crates', () => {
+  for (const item of positions) {
+    const shell = node(item).children.find((mesh) => mesh.material === m.bin);
+    const position = shell.geometry.attributes.position;
+    const matrix = new THREE.Matrix4(), point = new THREE.Vector3();
+    shell.getMatrixAt(0, matrix);
+    const corners = new Set();
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(matrix);
+      if (point.y > 0.024) continue;
+      assert.ok(Math.abs(point.x) < 0.1945 && Math.abs(point.z) < (item.half ? 0.143 : 0.293), item.id);
+      if (Math.abs(point.y) < 1e-6 && Math.abs(point.x) < 0.17) {
+        corners.add([Math.sign(point.x), Math.sign(point.z)].join(','));
+      }
+    }
+    assert.equal(corners.size, 4, item.id);
+  }
+});
+
+function visibleStock(p) {
+  const bounds = new THREE.Box3();
+  const point = new THREE.Vector3(), mat = new THREE.Matrix4();
+  const counts = {};
+  node(p).traverseVisible((mesh) => {
+    if (![m.flesh, m.net, m.wrap, m.window, m.paper].includes(mesh.material)) return;
+    const { name, attributes: { position } } = mesh.geometry;
+    if (name === 'Plaquette IFCO') return;
+    counts[name] = (counts[name] ?? 0) + mesh.count;
+    for (let k = 0; k < mesh.count; k++) {
+      mesh.getMatrixAt(k, mat);
+      for (let i = 0; i < position.count; i++) bounds.expandByPoint(point.fromBufferAttribute(position, i).applyMatrix4(mat));
+    }
+  });
+  return { bounds, counts };
+}
+
+test('full crates, half crates, windows and wrapped trays keep their stock at both detail levels', () => {
+  const camera = new THREE.PerspectiveCamera();
+  for (const p of positions) {
+    let close;
+    for (const distance of [0, 8]) {
+      camera.position.copy(node(p).position);
+      camera.position.y += distance;
+      camera.updateMatrixWorld();
+      node(p).traverse((n) => { if (n.isLOD) n.update(camera); });
+      const { bounds, counts } = visibleStock(p);
+      assert.ok(!bounds.isEmpty(), p.type);
+      const width = Math.max(-bounds.min.x, bounds.max.x), depth = Math.max(-bounds.min.z, bounds.max.z);
+      assert.ok(width < 0.18 && depth < (p.half ? 0.139 : 0.278), p.type + ' ' + width + ' / ' + depth);
+      assert.ok(bounds.max.y < 0.235 && bounds.max.y > 0.141, p.type);
+      if (!distance) {
+        near(bounds.min.y, 0.0265);
+        close = counts;
+      } else assert.deepEqual(counts, close);
+      if (p.type in netStock) {
+        const [cols, rows, layers] = netStock[p.type];
+        assert.equal(counts['Filet • ' + p.type], cols * rows * layers);
+        assert.ok(packets[p.type]);
+      }
+      if (p.type.startsWith('sac')) assert.equal(counts['Maille de la fenêtre'], 2);
+      if (p.type === 'mignonne') {
+        assert.equal(counts['Barquette en carton'], 27);
+        assert.equal(counts['Film tendu'], 9);
+        assert.equal(counts['Pastille Miss Mignonne'], 9);
+      }
+      if (p.type === 'ailNoir') assert.equal(counts['Étui plié • ail noir'], 20);
+    }
+  }
+});
+
+test('all 26 crates are pickable on their own deck and can swap, turn, save and reload', () => {
+  for (const editor of editors) {
+    const [a, b] = editor.ids;
+    for (const id of editor.ids) {
+      const target = root.getObjectByName(id);
+      const point = target.localToWorld(new THREE.Vector3(0, 0.076, 0));
+      const direction = editor.kind === 'bulb-lower-crate' ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, -1, 0);
+      const ray = new THREE.Ray(point.sub(direction), direction);
+      assert.deepEqual(editor.pick(ray)?.item, editor.itemById(id), id);
+      for (const other of editors) if (other !== editor) assert.equal(other.pick(ray), null);
+      if (id === b) {
+        const next = editor.destination(ray, 0, () => false, []);
+        assert.ok(next.swapping);
+        editor.commit(next.locations);
+        editor.commit(editor.rotate(0, 1, []));
+        const saved = editor.record();
+        assert.equal(saved[a].slot, positions.find((p) => p.productId === b).id);
+        assert.equal(saved[a].yaw, Math.PI);
+        const layout = parseLayout(JSON.stringify({ ...defaultDecemberLayout(), crates: saved }), true);
+        editor.load({});
+        assert.deepEqual(editor.record(), {});
+        editor.load(layout.crates);
+        assert.deepEqual(editor.record(), saved);
+        editor.load({});
+      }
+    }
+  }
+});
+
+test('the lower prices follow the occupied cells, and old stand copies retain the photographed arrangement', () => {
+  const lower = editors[2];
+  const [a, b] = lower.ids;
+  const price = 'Prix du bas • patateDouce';
+  const label = group.getObjectByName(price), home = label.position.x;
+  lower.load({ [a]: { slot: 'bulbes:2:3:1' }, [b]: { slot: 'bulbes:1:3:1' } });
+  near(label.position.x, home + 0.4);
+  const pose = { x: -2, z: 3, yaw: 0 };
+  lower.load({ 'copy-1': pose }, { 'copy-1': a });
+  assert.equal(lower.floorCrates().length, 1);
+  assert.ok(root.getObjectByName('copy-1'));
+  lower.load({ [a]: pose });
+  assert.equal(label.visible, false);
+  const follow = (value) => editors.forEach((e) => e.setStandPose(value));
+  const fixture = createFixtureEditor(root, [{ ...stand, node: group, proxy, follow, copyStock, overhangs, height: 1.23 }], room.bounds, {});
+  const copy = { x: 2, z: 4, yaw: Math.PI / 2 };
+  fixture.apply({ 'copy-2': copy }, { 'copy-2': stand.id });
+  const clone = fixture.entries.get('copy-2').node;
+  assert.equal(clone.getObjectByName(price).visible, true);
+  for (const p of positions) assert.ok(clone.getObjectByName('copy-2-' + p.productId));
+  fixture.commit(stand.id, { x: x + 2, z, yaw: 0 });
+  near(node(positions[0]).position.x, x + 1);
+  near(root.getObjectByName(a).position.x, pose.x);
+  lower.load({});
+  near(root.getObjectByName(a).position.x, x + 1);
+  near(label.position.x, home);
+  fixture.apply({});
+  fixture.dispose();
+});
+
+test('the French viewpoints track the stand while their walking starts stay in front of it', () => {
+  for (const tile of [0.58, 0.6, 0.624]) {
+    const plan = roomPlan(tile), views = roomViews(plan);
+    const ids = Object.keys(bulbViews(plan, () => ({})));
+    assert.equal(ids.length, 18);
+    for (const key of ids) {
+      assert.ok(decemberVisit.views[key]);
+      assert.equal(views[key].fixture, 'potatoes');
+      assert.equal(views[key].followYaw, true);
+      assert.ok(views[key].start.x < plan.stands.potatoes[0] - 1, key);
+    }
+  }
+});

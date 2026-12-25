@@ -10,7 +10,7 @@ import { randomSource } from '../src/features/visit/model.js';
 import { room, roomPlan, roomViews } from '../src/features/visit/room/plan.js';
 import { fillClementines } from '../src/features/visit/room/clementines/display.js';
 import { fillPile } from '../src/features/visit/room/clementines/fruit.js';
-import { lower, positions } from '../src/features/visit/room/clementines/layout.js';
+import { clementineViews, lower, positions } from '../src/features/visit/room/clementines/layout.js';
 import { clementineMaterials } from '../src/features/visit/room/clementines/materials.js';
 import { bagSizes } from '../src/features/visit/room/clementines/net.js';
 
@@ -194,7 +194,7 @@ test('an older whole-stand copy keeps its full stock, independent of edits to th
 test('the twelve new views follow the end cap while starting walks in the aisle', () => {
   for (const tile of [0.58, 0.60, 0.624]) {
     const plan = roomPlan(tile), views = roomViews(plan);
-    const keys = Object.keys(views).slice(Object.keys(views).indexOf('clementines'));
+    const keys = Object.keys(clementineViews(plan, () => ({})));
     assert.equal(keys.length, 12);
     for (const id of keys) {
       assert.ok(decemberVisit.views[id]);
