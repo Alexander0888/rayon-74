@@ -1,10 +1,11 @@
 import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { standColumns } from './tropical/layout.js';
 import { clementineViews } from './clementines/layout.js';
+import { packViews } from './emballages/views.js';
 import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
-import { mushroomStand } from '../salads/layout.js';
+import { mushroomStand, saladStand } from '../salads/layout.js';
 import { herbScale, oliveStand } from '../groceries/layout.js';
 import { equipmentViews } from '../equipment/views.js';
 import { basketPose, filets } from './filets/layout.js';
@@ -185,6 +186,7 @@ export function roomViews(plan = room) {
     noel: view(tree.x + 3.19, tree.z - 2.776, 2.01, tree.x + 0.26, tree.z - 2.125, 0.91, 86.1, 'noel-tree'),
     carrots: view(mx - 1.414, north - 0.21, 1.72, mx + 0.06, north, 0.68, 74, 'carrot-stand'),
     salads: view(mx + 2.93, face + 0.69, 1.81, mx + 2.61, north - 0.57, 0.72, 66, 'salad-stand'),
+    ...packViews(view, inRoom(shiftMarket(carrotStand), false, plan), inRoom(saladStand, false, plan)),
     champignons: mushrooms(-0.03, 1.78, 2.34, .023, .086, .811, 42.53, 1.839),
     champignonsEtCourges: mushrooms(-1.104, 2.784, 1.61, -0.471, 0.245, 0.678, 48.4, 3.529),
     parisVrac: mushrooms(0.068, 0.938, 1.481, 0, 0.41, 0.733, 52.8, 0.712),

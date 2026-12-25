@@ -27,7 +27,7 @@ function mistHeads(m, rack) {
   rack.add(model.finish('Buses d’humidification'));
 }
 
-export async function createSaladDisplay(m, renderer, signal, { bounds = departmentBounds, mushrooms } = {}) {
+export async function createSaladDisplay(m, renderer, signal, { bounds = departmentBounds, mushrooms, fillEndives } = {}) {
   const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'salad-');
   if (!textures) return null;
   const materials = marketMaterials(m, textures);
@@ -40,7 +40,7 @@ export async function createSaladDisplay(m, renderer, signal, { bounds = departm
   const mushroom = makeRack(m, wood, fungi);
   mistHeads(m, salad.group);
 
-  const saladModels = makeSaladCrates(m, materials);
+  const saladModels = makeSaladCrates(m, materials, fillEndives);
   saladModels.forEach((node, index) => {
     const id = saladIds[index];
     const box = rackCrateHitBox(crateSize, saladTypes[index], saladPickHeight);
