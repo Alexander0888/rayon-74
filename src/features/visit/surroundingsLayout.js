@@ -1,7 +1,9 @@
+import { scaleSize } from './equipment/layout.js';
+
 export const produceStands = [{ x: -2.95, z: -1.62, length: 2.95, yaw: Math.PI / 2, selection: [3, 7, 1, 2] }];
 
 export const cartPlacement = { x: -0.42, z: 0, yaw: -0.155 };
-export const scaleLayout = { x: -0.98, z: -1.07, w: 0.40, d: 0.41, y: 1.36, yaw: -0.66 };
+export const scaleLayout = { x: -0.98, z: -1.07, ...scaleSize, yaw: -0.66 };
 export const floorBaskets = [
   { id: 'avocado', x: 0.945, z: 0.38, radius: 0.269, height: 0.755 },
   { id: 'pineapple', x: 1.26, z: -0.13, radius: 0.265, height: 0.825 },

@@ -18,6 +18,7 @@ export function makeLocalSign(m, texture) {
   node.rotation.y = yaw;
   return { id: 'local-sign', node, w, d, height, thin: true, hitBoxes: [
     { w: width + 0.012, d: 0.038, base: centerY - posterHeight / 2, height },
+    ...[-1, 1].map((side) => ({ x: side * width / 2, w: .013, d: .014, height })),
     { w, d, height: 0.022 },
   ] };
 }

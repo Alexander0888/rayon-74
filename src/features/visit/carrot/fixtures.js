@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Model, plane } from '../model.js';
+import { attachDispensers } from '../equipment/dispenser.js';
 import { workCard } from '../workInProgress.js';
 import { surface } from '../christmas/geometry.js';
 import { cellDepth, cellWidth, partitions, rackCells, reservePartitions, rows } from './layout.js';
@@ -74,9 +75,8 @@ export function makeCabinet(m, wood, stand) {
 }
 
 export function makeRack(m, wood, stand) {
-  const { group, structure, proxy, invisible, plinth, recess, screw } = makeCabinet(m, wood, stand);
-  const { w, d, slope, columns, rows: rowCount = rows, cellDepth: slotDepth = cellDepth } = stand;
-  const half = w / 2;
+  const { group, structure, proxy, invisible, recess, screw } = makeCabinet(m, wood, stand);
+  const { slope, columns, rows: rowCount = rows, cellDepth: slotDepth = cellDepth } = stand;
   const steel = m.paint(0x44494a, 0.61, 0.38);
   const folds = m.paint(0x555959, 0.55, 0.36);
   const bed = structure.child([0, stand.y, 0], [slope, 0, 0]);
@@ -105,18 +105,10 @@ export function makeRack(m, wood, stand) {
     bed.box(folds, [0, -0.029, z], [totalWidth + 0.02, 0.039, 0.028]);
   }
 
-  if (stand.dispenser) {
-    const dispenser = structure.child([-half + 0.01, 0.63, d / 2 - 0.165], [0.13, 0, 0.09]);
-    dispenser.box(plinth, [0.008, -0.17, 0], [0.022, 0.35, 0.024]);
-    dispenser.box(recess, [0.007, 0.013, -0.025], [0.125, 0.082, 0.092]);
-    dispenser.rod(m.paint(0xd3d3c8, 0.73), [-0.05, 0.008, 0.001], [0.062, 0.008, 0.001], 0.034);
-    dispenser.rod(plinth, [-0.052, 0.008, 0.001], [-0.050, 0.008, 0.001], 0.015);
-    dispenser.box(plinth, [0.004, 0.051, 0.009], [0.136, 0.013, 0.080]);
-  }
   group.add(structure.finish('Chêne et acier'));
 
   addBedProxy(proxy, invisible, stand);
-  return { group, proxy };
+  return { group, proxy, overhangs: attachDispensers(group, m, stand) };
 }
 
 export function addBedProxy(proxy, material, { w, d, y, slope }) {

@@ -17,7 +17,7 @@ export const mushroomStand = {
   id: 'mushroom-stand', name: 'Présentoir de champignons', x: saladStand.x,
   z: startZ + saladLength + clearance + mushroomDepth / 2,
   w: 1.30, d: mushroomDepth, y: 0.72, slope: 0.31,
-  yaw: 0, columns: 3, rows: 4, cellDepth: 0.38, cheek: [0.58, 1.15], dispenser: true,
+  yaw: 0, columns: 3, rows: 4, cellDepth: 0.38, cheek: [0.58, 1.15], dispensers: { right: 'short' },
 };
 
 export const saladTypes = [

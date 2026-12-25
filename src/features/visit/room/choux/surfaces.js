@@ -12,7 +12,7 @@ export const skin = {
 export const print = {
   bio: 0, organic: 1, fronds: 2, jar: 3, cardons: 4, verso: 5,
   fruits: 6, squares: 7, citrus: 8, candied: 9, sweets: 10, figs: 11, jelly: 12,
-  pine: 13, scale: 14, ticket: 15, bowl: 16, onion: 17, potato: 18, tomato: 19, tag: 20,
+  pine: 13, bowl: 16, onion: 17, potato: 18, tomato: 19, tag: 20,
   salad: 21, nuts: 22, onion2: 23, tray: 24, garlic: 25, paper: 26, greenBag: 27, zucchini: 28,
   aubergine: 29, herbs: 30, net: 31, courgettes: 32, artichoke: 33, garlicTag: 34,
   croquant: 35, corbeille: 36, dattes: 37, massepain: 38, collection: 39,

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { stainlessSteel } from './equipment/pan.js';
+import { powderCoat, screenGlass } from './equipment/finish.js';
 import oakUrl from './assets/oak.webp';
 import pineUrl from './assets/pine.webp';
 import stoneUrl from './assets/limestone.webp';
@@ -75,7 +77,9 @@ export async function loadMaterials(anisotropy, { boundaryFog = true } = {}) {
     leaves: standard(0xffffff, { side: THREE.DoubleSide, vertexColors: true, roughness: 0.7 }),
     sleeves: standard(0xf2ede0, { roughness: 0.9 }),
     photos: standard(0xffffff, { map: photos, roughness: 0.76 }),
-    scaleScreen: new THREE.MeshBasicMaterial({ map: scaleScreen, toneMapped: false }),
+    scaleBody: powderCoat(standard(0xffffff, { vertexColors: true, roughness: .47, metalness: .23 })),
+    scaleSteel: stainlessSteel(),
+    scaleScreen: screenGlass(standard(0xffffff, { map: scaleScreen, toneMapped: false })),
     film: standard(0xfcfbef, {
       roughness: 0.18,
       transparent: true,

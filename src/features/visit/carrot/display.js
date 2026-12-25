@@ -24,7 +24,7 @@ export async function createCarrotDisplay(m, work, renderer, signal, { bounds = 
   const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'carrot-');
   if (!textures || signal.aborted) return null;
   const stand = { ...shiftMarket(carrotStand), id: 'carrot-stand' };
-  const { group, proxy } = makeRack(m, textures['stand-oak'], stand);
+  const { group, proxy, overhangs } = makeRack(m, textures['stand-oak'], stand);
   const root = new THREE.Group();
   const models = makeCrateModels(m, textures, full);
   models.forEach((node, index) => {
@@ -47,7 +47,7 @@ export async function createCarrotDisplay(m, work, renderer, signal, { bounds = 
   });
   return {
     root, crates, fixtures: [
-      { ...stand, node: group, height: 1.0, proxy, follow: crates.setStandPose },
+      { ...stand, node: group, height: 1.0, proxy, overhangs, follow: crates.setStandPose },
       ...panels,
     ],
     dispose: crates.dispose,

@@ -196,6 +196,18 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     const editor = createFixtureEditor(corner, [...department.fixtures, fir], room.bounds, {});
     const fixtures = editor.footprints();
     const problems = [];
+    const rolls = { 'carrot-stand': 1, 'mushroom-stand': 1, potatoes: 2, mandarins: 2,
+      citrus: 1, berries: 1, tropical: 1, 'pear-stand': 1 };
+    const scales = ['choux-scale', 'fruit-scale', 'berry-scale', 'citrus-scale', 'herb-scale'];
+    for (const { id, node } of department.fixtures) {
+      const count = node.children.filter((child) => child.name === 'Distributeur de sacs').length;
+      let pans = 0;
+      node.traverseVisible((child) => { if (child.geometry?.name === 'Plateau de pesée en inox') pans++; });
+      if (count !== (rolls[id] ?? 0) || pans !== Number(scales.includes(id))) problems.push(id);
+    }
+    for (const id of [...Object.keys(rolls), ...scales]) {
+      if (!editor.entries.has(id) || !editor.rotate(id, 0, [])) problems.push('equipment ' + id);
+    }
     for (const [index, a] of fixtures.entries()) {
       if (!containsFootprint(room.bounds, a) || /^(fence-|partition-|bakery-wall-\d|covered-)/.test(a.id)) problems.push(a.id);
       for (const b of fixtures.slice(index + 1)) {
@@ -292,7 +304,10 @@ test('December navigation preserves the previous layout', async ({ page }, info)
       'champignons', 'champignonsEtCourges', 'courges',
       'tropical', 'fruitsDepuisCharrette', 'fruitsDepuisBalance', 'paniersExotiques', 'avocats', 'avocatsDuo',
       'mangues', 'manguePremium', 'physalis', 'melonsEtLitchis', 'litchis', 'kiwis', 'kiwisRouges', 'plantains',
-      'bananes', 'bananesBio', 'bananesChiquita', 'balanceFruits']) {
+      'bananes', 'bananesBio', 'bananesChiquita', 'balanceFruits',
+      'pesee', 'ecranBalance', 'plateauBalance', 'imprimante', 'dosBalance',
+      'balanceHerbes', 'balanceBaies', 'balanceAgrumes', 'sacsPommesDeTerre', 'sacsAil',
+      'fixationSacs', 'sacsBananes', 'sacsPommes', 'sacsClementines', 'sacsChampignons', 'sacsCarottes']) {
       await views.selectOption(key);
       await expect(views).toHaveValue(key);
       await expect(canvas).toHaveAttribute('data-ready', 'true');

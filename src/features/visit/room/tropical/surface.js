@@ -212,14 +212,6 @@ export function tropicalMaterials(stock, { skins, print: labels }) {
     paper: enamel(stock, skins, 'paper'),
     film: clearFilm(stock, true),
     stretch: stretchMaterial(stock),
-    bag: stock.material({
-      color: 0xf2eeee,
-      opacity: 0.507,
-      transparent: true,
-      roughness: 0.23,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    }),
     charcoal: stock.paint(0x18181b, 0.64),
     frame: stock.paint(0x393e43, 0.46, 0.35),
     foam: stock.paint(0xfff9eb, 0.77),
@@ -236,6 +228,5 @@ export function tropicalMaterials(stock, { skins, print: labels }) {
     }),
     reed: stock.paint(0xd2b58c, 0.87),
     red: stock.paint(0xb30a19, 0.49),
-    white: stock.paint(0xffffff, 0.55),
   };
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { worldOffset } from '../floorGeometry.js';
 import { cartOrigin, walkFromCart, walkFromNoel } from '../departmentLayout.js';
 import { walkFromBakery } from '../bakery/layout.js';
 import { walkFromCarrots } from '../carrot/layout.js';
@@ -43,11 +44,26 @@ export function createCameraNavigation({ camera, orbit, bounds, fixtures, showDe
     return { x: pose.x - initial.x, z: pose.z - initial.z };
   }
 
+  // A close-up must stay on the same side of a rotated screen or dispenser.
+  // Aisle views keep their original compass bearing.
+  function landmarkPoint(spot, x, z) {
+    const { fixture, followYaw } = landmarks[spot];
+    if (!followYaw) {
+      const offset = landmarkOffset(spot);
+      return { x: x + offset.x, z: z + offset.z, yaw: 0 };
+    }
+    const pose = fixtures.location(fixture);
+    if (!pose) return { x, z, yaw: 0 };
+    const initial = fixtures.entries.get(fixture).initial;
+    const yaw = pose.yaw - initial.yaw;
+    return { ...worldOffset({ ...pose, yaw }, x - initial.x, z - initial.z), yaw };
+  }
+
   function walkStart(spot) {
     const { fixture, start } = landmarks[spot];
     if (!fixture) return start;
-    const offset = landmarkOffset(spot);
-    return { ...start, x: start.x + offset.x, z: start.z + offset.z };
+    const point = landmarkPoint(spot, start.x, start.z);
+    return { ...start, ...point, yaw: start.yaw + point.yaw };
   }
 
   function closestLandmark() {
@@ -92,9 +108,10 @@ export function createCameraNavigation({ camera, orbit, bounds, fixtures, showDe
     const aspect = camera.aspect;
     if (views) {
       const { eye, target } = views[spot];
-      const { x, z } = landmarkOffset(spot);
-      orbit.target.fromArray(target).add(new THREE.Vector3(x, 0, z));
-      camera.position.fromArray(eye).add(new THREE.Vector3(x, 0, z));
+      const focus = landmarkPoint(spot, target[0], target[2]);
+      const from = landmarkPoint(spot, eye[0], eye[2]);
+      orbit.target.set(focus.x, target[1], focus.z);
+      camera.position.set(from.x, eye[1], from.z);
     } else if (spot === 'fences') {
       orbit.target.set(-8.15, 0.65, 2.3);
       camera.position.set(-2.9, 7.95, 11.9);

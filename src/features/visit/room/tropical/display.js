@@ -142,7 +142,7 @@ export function fillTropical(root, group, stand, proxy, bounds, m, orchard) {
   const bed = bananaDisplay(m);
   bed.position.y = stand.y;
   bed.rotation.x = stand.slope;
-  group.add(bed, accessories(stand, m));
+  group.add(bed, accessories(m));
 
   return [false, true].map((half) => {
     const slots = positions.filter((item) => item.half === half);

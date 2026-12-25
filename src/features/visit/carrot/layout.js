@@ -5,7 +5,7 @@ export const cellDepth = 0.60;
 export const crateSize = { width: 0.388, depth: 0.584, height: 0.131 };
 export const carrotStand = {
   name: 'Présentoir de carottes', x: 0.38, z: 3.51, y: 0.68, w: 2.50, d: 1.25, slope: 0.35,
-  columns, yaw: Math.PI, dispenser: true,
+  columns, yaw: Math.PI, dispensers: { left: 'short' },
 };
 // Keep the original order for the default layout. The product belongs to the crate ID.
 const carrotCrates = {

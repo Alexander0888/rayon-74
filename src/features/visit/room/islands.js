@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Model, plane, randomSource } from '../model.js';
 import { fillTropical, loadTropical } from './tropical/display.js';
+import { islandRolls } from '../equipment/layout.js';
 import { makeRack } from '../carrot/fixtures.js';
 import { crateShell } from '../carrot/crates.js';
 import { rackCells } from '../carrot/layout.js';
@@ -143,10 +144,10 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   const editors = [];
   for (const [id, [x, z, yaw, columns]] of Object.entries(room.stands)) {
     const stand = { id, name: id, x, z, yaw, columns, w: columns * 0.4 + 0.1, d: 1.25, y: 0.68, slope: 0.35,
-      openBase: ['potatoes', 'mandarins'].includes(id), dispenser: ['potatoes', 'mandarins'].includes(id) };
-    const { group, proxy } = makeRack(materials, wood, stand);
+      openBase: ['potatoes', 'mandarins'].includes(id), dispensers: islandRolls[id] };
+    const { group, proxy, overhangs } = makeRack(materials, wood, stand);
     root.add(group);
-    const fixture = { ...stand, node: group, height: 1.14 };
+    const fixture = { ...stand, node: group, overhangs, height: 1.14 };
     if (id === 'pear-stand') {
       const crates = applesAndPears(root, m, orchard, stand, proxy);
       editors.push(crates);

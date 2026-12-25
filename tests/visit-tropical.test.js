@@ -3,6 +3,8 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { departmentVisit } from '../src/content/fr.js';
 import { Model, randomSource } from '../src/features/visit/model.js';
+import { makeRack } from '../src/features/visit/carrot/fixtures.js';
+import { islandRolls } from '../src/features/visit/equipment/layout.js';
 import { room } from '../src/features/visit/room/plan.js';
 import { cartBaskets } from '../src/features/visit/room/tropical/baskets.js';
 import { bananaPack } from '../src/features/visit/room/tropical/bananas.js';
@@ -16,11 +18,12 @@ const stock = {
   paint: (color) => new THREE.MeshStandardMaterial({ color }),
 };
 const m = tropicalMaterials(stock, { print: new THREE.Texture(), skins: new THREE.Texture() });
-const root = new THREE.Group(),
-  group = new THREE.Group();
+const root = new THREE.Group();
 const [x, z, yaw, columns] = room.stands.tropical;
-const stand = { id: 'tropical', x, z, yaw, columns, w: columns * 0.4 + 0.1, y: 0.68, slope: 0.35 };
-const editors = fillTropical(root, group, stand, new THREE.Group(), room.bounds, m, {
+const stand = { id: 'tropical', x, z, yaw, columns, w: columns * 0.4 + 0.1, d: 1.25,
+  y: 0.68, slope: 0.35, dispensers: islandRolls.tropical };
+const { group, proxy } = makeRack(stock, new THREE.Texture(), { ...stand, x: 0, z: 0, yaw: 0 });
+const editors = fillTropical(root, group, stand, proxy, room.bounds, m, {
   base: m.charcoal,
   plastic: m.charcoal,
   lip: m.frame,
@@ -81,7 +84,14 @@ test('24 December fruit display fills the entire slope from the cart to the scal
   assert.equal(count(crate('physalis'), 'Gobelet kraft'), 6);
   assert.equal(count(crate('mini'), 'miniPack'), 6);
   assert.equal(count(crate('plantain'), 'Banane plantain'), 11);
-  assert.equal(count(group, 'Anse'), 2);
+  assert.equal(count(group, 'Dévidoir en acier plié'), 1);
+  const [bag] = named(group, 'Sachet · split');
+  const tips = new Set();
+  const film = bag.geometry.attributes.position;
+  for (let i = 0; i < film.count; i++) {
+    if (film.getY(i) < -.05) tips.add(Math.sign(film.getX(i)));
+  }
+  assert.deepEqual(tips, new Set([-1, 1]));
   assert.equal(count(group, 'mures'), 1);
   assert.deepEqual(
     baskets.map((b) => b.type),

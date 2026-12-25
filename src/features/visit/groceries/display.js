@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { departmentBounds } from '../departmentLayout.js';
-import { makeColumn, makeScale } from '../surroundings.js';
+import { makeScale, scaleBounds } from '../equipment/balance.js';
+import { makeColumn } from '../surroundings.js';
 import { loadDisplayTextures } from '../texture.js';
 import { createProductEditor } from './editor.js';
 import { herbColumn, herbPieces, herbScale, herbSlots, herbStand, olivePieces, oliveSlots, oliveStand } from './layout.js';
@@ -40,7 +41,8 @@ export async function createGroceriesDisplay(m, cartMaterials, renderer, signal,
   ];
 
   const pillar = makeColumn(cartMaterials, column).finish(herbColumn.id);
-  const scale = makeScale(cartMaterials).finish(herbScale.id);
+  const scale = makeScale(cartMaterials, true);
+  scale.name = herbScale.id;
   pillar.position.set(herbColumn.x, 0, herbColumn.z);
   scale.position.set(herbScale.x, 0, herbScale.z);
   scale.rotation.y = herbScale.yaw;
@@ -50,7 +52,7 @@ export async function createGroceriesDisplay(m, cartMaterials, renderer, signal,
     root, editors: displays.map(({ editor }) => editor),
     fixtures: [...displays.map(({ fixture }) => fixture),
       { ...column, w: 2 * radius, d: 2 * radius, node: pillar },
-      { ...herbScale, height: herbScale.y, node: scale },
+      { ...herbScale, height: herbScale.y, ...scaleBounds, node: scale },
     ],
     dispose() { displays.forEach(({ editor }) => editor.dispose()); },
   };

@@ -4,7 +4,8 @@ import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
 import { mushroomStand } from '../salads/layout.js';
-import { oliveStand } from '../groceries/layout.js';
+import { herbScale, oliveStand } from '../groceries/layout.js';
+import { equipmentViews } from '../equipment/views.js';
 import { shiftMarket } from '../salads/marketPosition.js';
 import { worldOffset } from '../floorGeometry.js';
 
@@ -237,5 +238,10 @@ export function roomViews(plan = room) {
     cart: view(cart.x + 2.21, appleFace + 1.431, 2.32, cart.x - 0.14, appleFace - 0.447, 1.37, 55.3, 'charrette'),
     appleLane: view(citrus - 1.67, appleFace + 0.827, 1.88, citrus + 1.33, appleFace + 0.854, 0.784, 58),
     sushi: view(sushi.x + 4.58, sushi.z - 2.22, 1.96, sushi.x + 1.63, sushi.z - 1.67, 1.47, 84.4),
+    ...equipmentViews(plan, {
+      'herb-scale': inRoom(herbScale, false, plan),
+      'mushroom-stand': fungi,
+      'carrot-stand': inRoom(shiftMarket(carrotStand), false, plan),
+    }, view),
   };
 }

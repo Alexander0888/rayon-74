@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import { Model, cylinder, lathe, plane, randomSource, rounded, tau } from '../model.js';
 import { createCart } from '../cart.js';
-import { cabbageScale } from './choux/balance.js';
-import { fruitScale } from './tropical/details.js';
 import { giftCart } from './choux/giftCart.js';
 import { vegetableBaskets } from './choux/neighbours.js';
-import { makeScale } from '../surroundings.js';
+import { makeScale, scaleBounds } from '../equipment/balance.js';
+import { islandScales, scaleSize } from '../equipment/layout.js';
 import { quarter, room } from './plan.js';
 
 const hamper = lathe([[0.02, 0], [0.7, 0], [0.73, 0.12], [0.98, 0.9], [1.01, 0.98], [1, 1],
@@ -73,11 +72,14 @@ export function standingSign(m, heading, subheading) {
 }
 
 export function cartsAndScales(m, place, vegetables, pumpkins) {
-  const { cart, gift, citrus, north, veg, fruit, appleFace, market } = room;
+  const { cart, gift, citrus, north, veg, appleFace, market } = room;
   const exotic = createCart(m, { includeFloorBaskets: false });
   place('charrette', exotic, cart, 2.22, 1.15, 1.48, { hudHost: true });
   place('gift-cart', giftCart(m, vegetables, gift.size), gift, 2.144 * gift.size[0], 1.126 * gift.size[2], 1.61);
-  place('choux-scale', cabbageScale(m, vegetables), room.scale, 0.49, 0.421, 1.33, { type: 'scale' });
+  for (const [id, pose] of Object.entries(islandScales(room))) {
+    place(id, makeScale(m, pose.sample), pose, scaleSize.w, scaleSize.d, scaleSize.y,
+      { type: 'scale', ...scaleBounds });
+  }
   place('fruit-sign', standingSign(m, 'Accords', 'fruits & fromages'),
     { x: cart.x + 0.153, z: appleFace + 0.4, yaw: 0.48 }, 0.46, 0.4, 1.76, { type: 'market-sign', thin: true });
   place('gift-baskets', vegetableBaskets(m, vegetables), { x: market.x + 5.27, z: veg - 0.801 }, 0.984, 0.97, 0.994);
@@ -89,11 +91,5 @@ export function cartsAndScales(m, place, vegetables, pumpkins) {
   basket(nuts, m, 0, -0.221, 0.219, 0.895, 'nuts', 372);
   basket(nuts, m, 0, 0.248, 0.214, 0.657, 'nuts', 532);
   place('nut-baskets', nuts, { x: citrus + 4.505, z: north + 1.001 }, 0.446, 0.924, 1.02);
-  place('fruit-scale', fruitScale(m, vegetables), { x: citrus - .267, z: fruit - .02, yaw: -quarter },
-    .49, .421, 1.33, { type: 'scale' });
-  for (const [id, x, z, yaw] of [
-    ['berry-scale', citrus - 0.261, north + 0.09, -quarter + 0.24],
-    ['citrus-scale', citrus + 3.962, north + 1.045, 0],
-  ]) place(id, makeScale(m), { x, z, yaw }, 0.4, 0.41, 1.36, { type: 'scale' });
   return exotic;
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { atlasUV, ball, cylinder, Model, photoPlane, plane, randomSource, rounded, tau, tubes } from './model.js';
+import { makeScale, scaleBounds } from './equipment/balance.js';
 import { coverProduce, workCard } from './workInProgress.js';
 import { column, produceStands, scaleLayout, timberFloor } from './surroundingsLayout.js';
 
@@ -153,18 +154,6 @@ export function createVisitFloor(material, { width = 19.2, depth = 19.2, x = 0, 
   return floor;
 }
 
-export function makeScale(m) {
-  const scale = new Model();
-  scale.box(m.dark, [0, 0.455, 0], [0.395, 0.91, 0.399]);
-  scale.box(m.steel, [0, 0.925, 0.064], [0.36, 0.032, 0.275]);
-  scale.box(m.dark, [0, 1.081, -0.166], [0.054, 0.33, 0.06]);
-  const monitor = scale.child([0, 1.262, -0.14], [-0.13, 0, 0]);
-  monitor.put(rounded, m.dark, [0, 0, 0], [0.296, 0.172, 0.05]);
-  const { width, height } = m.scaleScreen.map.image;
-  monitor.put(plane, m.scaleScreen, [0, 0, 0.026], [0.268, 0.268 * height / width, 1]);
-  return scale;
-}
-
 export function makeColumn(m, { radius, height, banded }) {
   const pillar = new Model();
   pillar.put(cylinder, m.plain, [0, height / 2, 0], [radius - 0.004, height, radius - 0.004], undefined, 0x464646);
@@ -182,7 +171,8 @@ export function createSurroundings(m, work, cartZ) {
   const fixtures = [];
 
   function place(id, model, x, z, yaw, dimensions) {
-    const node = model.finish(id);
+    const node = model instanceof Model ? model.finish(id) : model;
+    node.name = id;
     node.position.set(x, 0, z);
     node.rotation.y = yaw;
     for (const mesh of node.children) {
@@ -202,7 +192,7 @@ export function createSurroundings(m, work, cartZ) {
     { w: stand.length + 0.08, d: 1.01, height: 1.10 });
 
   place('scale', makeScale(m), scaleLayout.x, cartZ + scaleLayout.z, scaleLayout.yaw,
-    { w: scaleLayout.w, d: scaleLayout.d, height: scaleLayout.y });
+    { w: scaleLayout.w, d: scaleLayout.d, height: scaleLayout.y, ...scaleBounds });
 
   const timber = new Model(), coffee = new Model(), tree = new Model();
   woodenFloor(timber, m);

@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import { containsFootprint, coversFloor, overlapsFootprint } from './floorGeometry.js';
+import { containsFootprint, coversFloor, overlapsFootprint, worldOffset } from './floorGeometry.js';
 import { nearbyPose, releaseCopyNode } from './sceneCopies.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const floor = new THREE.Plane(up, 0);
+
+const hitBox = ({ x = 0, z = 0, base = 0, w, d, height }) =>
+  new THREE.Box3(new THREE.Vector3(x - w / 2, base, z - d / 2), new THREE.Vector3(x + w / 2, height, z + d / 2));
 
 export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
   const locations = new Map();
@@ -31,8 +34,8 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
     const initial = { x: node.position.x, z: node.position.z, yaw: node.rotation.y };
     entries.set(id, {
       ...spec, initial, inverse: new THREE.Matrix4(),
-      boxes: (spec.hitBoxes ?? [{ w, d, height }]).map(({ x = 0, z = 0, base = 0, w, d, height }) =>
-        new THREE.Box3(new THREE.Vector3(x - w / 2, base, z - d / 2), new THREE.Vector3(x + w / 2, height, z + d / 2))),
+      boxes: (spec.hitBoxes ?? [{ w, d, height }]).map(hitBox),
+      projecting: spec.overhangs?.map(hitBox) ?? [],
     });
   }
 
@@ -66,13 +69,32 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
     }
   }
 
-  function footprint(spec, pose) {
-    return { id: spec.id, ...pose, w: spec.w, d: spec.d, radius: spec.radius };
+  function footprint(spec, pose, extension) {
+    if (!extension) return { id: spec.id, ...pose, w: spec.w, d: spec.d, radius: spec.radius };
+    const { x = 0, z = 0, w, d, base = 0, height } = extension;
+    return { id: spec.id, ...worldOffset(pose, x, z), yaw: pose.yaw, w, d, base, height };
   }
 
-  function footprints(excluded) {
+  function volumes(spec, pose) {
+    const result = [footprint(spec, pose)];
+    for (const extension of spec.overhangs ?? []) result.push(footprint(spec, pose, extension));
+    return result;
+  }
+
+  function footprints(excluded, includeOverhangs = false) {
     return [...entries.values()].filter((spec) => !spec.floorCover && spec.id !== excluded)
-      .map((spec) => footprint(spec, locations.get(spec.id)));
+      .flatMap((spec) => includeOverhangs ? volumes(spec, locations.get(spec.id)) : footprint(spec, locations.get(spec.id)));
+  }
+
+  // A roll can project above the foot of a sign, but must clear its posts.
+  // Compare elevated parts against the actual heights on the other fixture.
+  function obstruction(part, other) {
+    const spec = entries.get(other.id);
+    const heightsOverlap = (box) => part.base < box.height && (box.base ?? 0) < part.height;
+    if (other.base != null) return heightsOverlap(other);
+    if (!spec) return true;
+    if (!spec.hitBoxes) return heightsOverlap(spec);
+    return spec.hitBoxes.some((box) => heightsOverlap(box) && overlapsFootprint(part, footprint(spec, other, box)));
   }
 
   function pick(ray, { except, limit = Infinity, padding = 0, blockersOnly = false, hud = false } = {}) {
@@ -89,12 +111,16 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
         }
         if (localRay.intersectBox(hitBox, point)) distance = Math.min(distance, point.distanceTo(localRay.origin));
       }
-      if (distance >= limit) continue;
-      if (spec.proxy) {
+      if (spec.proxy && distance < limit) {
         caster.ray.copy(ray);
         distance = caster.intersectObject(spec.proxy, true)[0]?.distance ?? Infinity;
-        if (distance >= limit) continue;
       }
+      // The wood proxy stops at the cheek. Attached equipment can be
+      // selected from the aisle even when the ray misses the cabinet.
+      for (const box of spec.projecting) {
+        if (localRay.intersectBox(box, point)) distance = Math.min(distance, point.distanceTo(localRay.origin));
+      }
+      if (distance >= limit) continue;
       limit = distance;
       best = { item: itemById(id), distance };
     }
@@ -107,15 +133,19 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
   }
 
   function valid(spec, target, obstacles, excludeSource = true) {
-    const box = footprint(spec, target);
-    if (spec.fixed || !containsFootprint(bounds, box)) return false;
+    const boxes = volumes(spec, target);
+    if (spec.fixed || !boxes.every((box) => containsFootprint(bounds, box))) return false;
     if (spec.floorCover) return true;
-    return !footprints(excludeSource ? spec.id : undefined).concat(obstacles).some((other) => {
+    const others = footprints(excludeSource ? spec.id : undefined, true).concat(obstacles);
+    return !boxes.some((box) => others.some((other) => {
       if (spec.panel && entries.get(other.id)?.panel) {
         return overlapsFootprint({ ...box, w: box.w - .08, d: .055 }, { ...other, w: other.w - .08, d: .055 });
       }
-      return overlapsFootprint(box, other);
-    });
+      if (!overlapsFootprint(box, other)) return false;
+      if (box.base != null) return obstruction(box, other);
+      if (other.base != null) return obstruction(other, box);
+      return true;
+    }));
   }
 
   apply(saved, copies);
@@ -129,8 +159,9 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
       return [...entries.values()].every((spec) => {
         if (spec.floorCover) return true;
         const pose = locations.get(spec.id);
-        return spec.radius ? Math.hypot(x - pose.x, z - pose.z) >= spec.radius + 0.135 :
-          !coversFloor(footprint(spec, pose), x, z, 0.135);
+        if (spec.radius) return Math.hypot(x - pose.x, z - pose.z) >= spec.radius + 0.135;
+        if (coversFloor(footprint(spec, pose), x, z, 0.135)) return false;
+        return !spec.overhangs?.some((box) => coversFloor(footprint(spec, pose, box), x, z, 0.135));
       });
     },
     grab(id, ray, distance) {
