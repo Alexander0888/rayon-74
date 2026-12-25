@@ -224,7 +224,10 @@ export function tropicalMaterials(stock, { skins, print: labels }) {
     frame: stock.paint(0x393e43, 0.46, 0.35),
     foam: stock.paint(0xfff9eb, 0.77),
     blue: stock.paint(0x003a83, 0.82),
-    rubber: stock.material({ vertexColors: true, color: 0x094da1, roughness: 0.81 }),
+    bananaFoam(type, map) {
+      stock.textures['tropical-foam-' + type] = map;
+      return stock.material({ map, color: shade(0x094da1, 0.585), roughness: 0.81 });
+    },
     wicker: stock.material({ color: 0xe3c69c, roughness: 0.84, vertexColors: true, side: THREE.DoubleSide }),
     pineappleTag: stock.material({
       map: stock.textures['orchard-pine-tag'] ?? null,

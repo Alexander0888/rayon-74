@@ -153,6 +153,7 @@ const band = peel('Protection de la couronne', (add, far) => {
 
 // Fingers in a hand do not follow parallel arcs. The top tier and bottom
 // tier emerge from a common cut but change bearing, length and pitch.
+const firstWrappedHand = 12;
 const forms = [
   // Front / back count, mean length, bend, gauge, outward sweep, rake.
   [3, 4, 0.244, 0.034, 0.0195, 0.009, 0.021],
@@ -190,19 +191,28 @@ function specimen(index) {
     labels = [[], []];
   const spare = front === 2 && random() > 0.53 ? 4 : Math.floor(random() * (front + 1));
   const bend = 0.023 + 0.017 * random();
+  const onMat = index < firstWrappedHand;
   for (const under of [true, false]) {
     const count = under ? back : front;
+    // The bottom fingers of each loose hand carry its weight. Their bellies
+    // sit at one peel radius from the pad, with the tips curling back down.
+    const carriesWeight = onMat && under;
+    const reachScale = carriesWeight ? 0.979 : under ? 0.942 : 1.016;
+    const arch = !onMat ? bend : under ? 0.005 + 0.17 * (bend - 0.03) : 0.02 + 0.43 * (bend - 0.03);
+    const tipDrop = !onMat ? 0 : under ? 0.0085 : 0.0235;
+    const light = carriesWeight ? 0.83 : under ? 0.68 : 0.917;
     for (let j = 0; j < count; j++) {
       const slot = j - (count - 1) / 2 + (under ? 0 : 0.096 * Math.sin(index));
       const length =
-        size * ((under ? 0.942 : 1.016) - 0.035 * Math.abs(slot) + 0.087 * (random() - 0.5)) +
-        0.006 * slot * Math.sign(rake);
+        size * (reachScale - 0.035 * Math.abs(slot) + 0.087 * (random() - 0.5)) + 0.006 * slot * Math.sign(rake);
       const thickness = gauge * (0.93 + random() * 0.127);
       const reach = 0.004 + 0.008 * random();
-      const lift = (under ? 0.013 : 0.049) + random() * 0.012;
+      const lift = carriesWeight
+        ? thickness + 0.0019 * (random() - 0.5)
+        : (under ? 0.013 : 0.049) + random() * 0.012;
       const curl = curve + (random() - 0.5) * 0.007;
       const direction = rake + (random() - 0.5) * 0.013 + slot * sweep * 0.69;
-      const shadow = (under ? 0.68 : 0.917) + random() * 0.149;
+      const shadow = light + random() * 0.149;
       const ripeness = 0.23 + random() * 0.212;
       const form = {
         length,
@@ -215,8 +225,9 @@ function specimen(index) {
             1.97 * gauge * slot * fan + curl * sin(PI * t) + direction * t,
             lift +
               (0.094 - lift - 0.003 * slot) * (1 - t) ** 4 +
-              bend * sin(PI * t) -
-              (under ? 0.002 : reach) * t * t,
+              arch * sin(PI * t) -
+              (under ? 0.002 : reach) * t * t -
+              tipDrop * t ** 4,
             -0.113 + length * t + 0.002 * slot,
           );
         },
@@ -347,38 +358,9 @@ function seat(model, hand, x, z, width, depth, floor = 0, span = width) {
   }
 }
 
-// A few low hands show through the spaces between the crowns. They stay
-// in shadow under the label-bearing tier and use only the coarse peel.
-function lowerHands(model, spec, m) {
-  const rng = randomSource(spec.type === 'bananaBio' ? 1849 : 4787);
-  for (let row = 0; row < 5; row++) {
-    for (let col = 0; col < 4; col++) {
-      const index = [3, 8, 11, 6][Math.floor(4 * rng())];
-      const low = new Model().child(
-        [0, 0, 0],
-        [0, 0.43 * (rng() - 0.5), 0.15 * (rng() - 0.5)],
-        [1, 0.591, 0.938],
-      );
-      const tint = shade(0xffe798)
-        .lerp(shade(0xd8ee92), rng() * 0.674)
-        .multiplyScalar(0.751);
-      low.put(covered(handModel(index).fruit), m.produce, [0, 0, 0], undefined, undefined, tint);
-      low.put(covered(crown), m.produce, [0, 0.083, -0.111], [0.022, 0.023, 0.015]);
-      seat(
-        model,
-        low,
-        (col - 1.5) * 0.15 + 0.044 * (rng() - 0.5),
-        (row - 2) * 0.209 + 0.013 + 0.034 * (rng() - 0.5),
-        spec.width,
-      );
-    }
-  }
-}
-
 export function bananaMat(spec, m) {
   const model = new Model(),
     rng = randomSource(spec.type === 'bananaBio' ? 40128 : 82552);
-  lowerHands(model, spec, m);
   // Four, five or three hands can span the same 60 cm shelf. The spacing
   // follows their actual gauge and finger count, not a rectangular cell.
   const rows =
@@ -402,19 +384,24 @@ export function bananaMat(spec, m) {
     let left = -spec.width / 2;
     for (const index of row) {
       const width = (handModel(index).width * spec.width) / total;
-      const x = left + width / 2 + 0.014 * (rng() - 0.5);
+      const offset = 0.004 * (rng() - 0.5);
+      const x = left + width / 2 + offset;
       left += width;
-      const z = (j - 2) * 0.218 + 0.029 + 0.029 * (rng() - 0.5) + (0.239 - forms[index][2]) * 0.373;
+      const z = (j - 2) * 0.224 + 0.034 + 0.023 * (rng() - 0.5) + (0.239 - forms[index][2]) * 0.373;
       const lean = (rng() - 0.5) * 0.388;
       // Keep cuts facing out of the fan, away from the next stem.
       const splay = THREE.MathUtils.clamp(lean, -0.161, 0.161);
       const hand = new Model().child(
         [0, 0, 0],
-        [(rng() - 0.5) * 0.179, splay, (rng() - 0.5) * 0.67, 'YXZ'],
-        [((0.947 + 0.066 * rng()) * spec.width) / total, 0.872 + 0.198 * rng(), 0.938 + 0.102 * rng()],
+        [(rng() - 0.5) * 0.032 - 0.011, splay, (rng() - 0.5) * 0.065, 'YXZ'],
+        [((0.974 + 0.06 * rng()) * spec.width) / total, 0.919 + 0.147 * rng(), 0.979 + 0.096 * rng()],
       );
       bunch(hand, m, rng, spec.type, index, j);
-      seat(model, hand, x, z, spec.width, undefined, 0.04 + 0.013 * rng(), width * 1.127);
+      // Allow about 1.6 mm of give in the foam. Keep the exposed front
+      // row within its own spans so adjacent tips cannot cross at the lip.
+      const compression = 0.0014 + 0.0004 * rng();
+      const span = j === rows.length - 1 ? width - 2 * Math.abs(offset) : width * 1.035;
+      seat(model, hand, x, z, spec.width, undefined, -compression, span);
     }
   }
   return finishDisplay(model, spec.type, m);
@@ -489,7 +476,7 @@ const seam = peel('Pli du sachet', (add, far) => {
 
 const parcels = new Map();
 function wrappedPack(root, m, random, bottom, index) {
-  const fruit = handModel(12 + index).fruit;
+  const fruit = handModel(firstWrappedHand + index).fruit;
   if (!parcels.has(index)) {
     const stalk = crown.clone().scale(0.022, 0.023, 0.016).translate(0, 0.082, -0.111);
     const form = combine('Bananes sous film', [fruit, stalk]);

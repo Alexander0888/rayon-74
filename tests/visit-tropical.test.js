@@ -181,6 +181,50 @@ test('each mat has varied hands and stays on its own side at both detail levels'
   }
 });
 
+test('all loose banana hands rest on the foam across multiple fingers at both viewing distances', () => {
+  group.updateMatrixWorld(true);
+  const p = new THREE.Vector3(),
+    transform = new THREE.Matrix4();
+  for (const [side, pad] of pads.entries()) {
+    const [foam] = named(pad, 'Mousse bleue');
+    const map = foam.material.map;
+    assert.equal(map, stock.textures['tropical-foam-' + mats[side].type]);
+    assert.ok(map.image.data.some((value) => value < 110));
+    assert.ok(map.image.data.some((value, i) => i % 4 === 0 && value === 255));
+    foam.geometry.computeBoundingBox();
+    const surface = foam.geometry.boundingBox;
+    const fromWorld = new THREE.Matrix4();
+    foam.getMatrixAt(0, fromWorld);
+    fromWorld.premultiply(foam.matrixWorld).invert();
+    const hands = pad.getObjectByName(mats[side].type);
+    for (const { object } of hands.children.find((o) => o.isLOD).levels) {
+      let count = 0;
+      for (const mesh of object.children) {
+        if (!mesh.geometry.name.startsWith('Bananes • ')) continue;
+        const { position } = mesh.geometry.attributes;
+        for (let i = 0; i < mesh.count; i++) {
+          count++;
+          mesh.getMatrixAt(i, transform);
+          transform.premultiply(mesh.matrixWorld).premultiply(fromWorld);
+          const support = new THREE.Box3();
+          for (let k = 0; k < position.count; k++) {
+            p.fromBufferAttribute(position, k).applyMatrix4(transform);
+            if (p.x < surface.min.x || p.x > surface.max.x || p.z < surface.min.z || p.z > surface.max.z)
+              continue;
+            if (p.y <= surface.max.y + 0.003) support.expandByPoint(p);
+          }
+          // The foam can give slightly. A single low tip is not a stable contact.
+          const gap = support.min.y - surface.max.y;
+          assert.ok(gap >= -0.002 && gap <= 0.0001, 'clearance in mm ' + gap * 1000);
+          assert.ok(support.max.x - support.min.x > 0.05);
+          assert.ok(support.max.z - support.min.z > 0.035);
+        }
+      }
+      assert.equal(count, 20);
+    }
+  }
+});
+
 // Intersect the actual indexed triangles with a plane across the hand.
 // The strip must follow the curve from the cut to the tips, even where
 // the hand is substantially narrower than its overall bounding box.
@@ -266,6 +310,7 @@ test('near and far models use finite coordinates and local contact shadows', () 
   for (const node of [root, group])
     node.traverse((mesh) => {
       if (!mesh.isInstancedMesh) return;
+      assert.ok(mesh.material.isMaterial, mesh.geometry.name);
       if (mesh.material === m.produce || mesh.material === m.flesh)
         assert.equal(mesh.geometry.attributes.binOrigin.count, mesh.count);
       assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));

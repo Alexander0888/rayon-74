@@ -66,26 +66,51 @@ export function tropicalCrate(index, m, orchard) {
   return finishDisplay(model, productId, m, true);
 }
 
-// Soft fall-off at the outside edges, where the blue foam catches light.
+const foamWidth = 0.592,
+  foamDepth = 1.177,
+  foamTop = 0.1316;
+
+// Project the lower peel onto the foam once, in mat coordinates. A close
+// point makes a short soft shadow. Keep the strongest contribution so
+// overlapping fingers cannot darken an entire row.
+function foamContact(hands, peelMaterial) {
+  const w = 128,
+    h = 256;
+  const pixels = new Uint8Array(w * h * 4).fill(255);
+  const transform = new THREE.Matrix4(),
+    p = new THREE.Vector3();
+  hands.traverseVisible((mesh) => {
+    if (!mesh.isInstancedMesh || mesh.material !== peelMaterial) return;
+    const { position } = mesh.geometry.attributes;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, transform);
+      for (let j = 0; j < position.count; j++) {
+        p.fromBufferAttribute(position, j).applyMatrix4(transform);
+        if (p.y >= 0.03) continue;
+        const x = (p.x / foamWidth + 0.5) * w - 0.5,
+          y = (p.z / foamDepth + 0.5) * h - 0.5;
+        const strength = 0.72 * (1 - THREE.MathUtils.smoothstep(p.y, 0.0, 0.03));
+        const r = 4.35 + Math.max(0, p.y) * 85;
+        for (let b = Math.max(0, Math.ceil(y - r)); b <= Math.min(h - 1, y + r); b++) {
+          for (let a = Math.max(0, Math.ceil(x - r)); a <= Math.min(w - 1, x + r); a++) {
+            const q = Math.max(0, 1 - ((a - x) ** 2 + (b - y) ** 2) / (r * r));
+            const k = 4 * (b * w + a);
+            const v = Math.round(255 * (1 - strength * q * q));
+            if (pixels[k] > v) pixels[k] = pixels[k + 1] = pixels[k + 2] = v;
+          }
+        }
+      }
+    }
+  });
+  const image = new THREE.DataTexture(pixels, w, h);
+  image.minFilter = THREE.LinearMipmapLinearFilter;
+  image.magFilter = THREE.LinearFilter;
+  image.generateMipmaps = true;
+  image.needsUpdate = true;
+  return image;
+}
 const foam = peel('Mousse bleue', (add) => {
-  add(
-    null,
-    28,
-    44,
-    (u, v) => {
-      const edge = Math.min(u, 1 - u, v * 2, 2 - v * 2);
-      const gap = (1 + Math.cos(8 * Math.PI * u)) * (1 + Math.cos(10 * Math.PI * v));
-      return [
-        (u - 0.5) * 0.592,
-        0.1316,
-        (v - 0.5) * 1.177,
-        u,
-        v,
-        0.092 + 0.066 * gap + 0.49 * Math.max(0, 1 - 16 * edge),
-      ];
-    },
-    true,
-  );
+  add(null, 1, 1, (u, v) => [(u - 0.5) * foamWidth, foamTop, (v - 0.5) * foamDepth, u, v], true);
 });
 const logo = oval('chiquita', 0.116, 0.149, (x, z) => [x, 0.001, z]);
 
@@ -97,15 +122,15 @@ export function bananaDisplay(m, single) {
     const model = new Model();
     model.box(m.charcoal, [0, 0.067, 0], [0.596, 0.098, 1.185]);
     model.put(rounded, m.blue, [0, 0.121, 0], [0.596, 0.021, 1.189]);
-    model.put(foam, m.rubber, [0, 0, 0]);
+    const hands = bananaMat(spec, m);
+    model.put(foam, m.bananaFoam(spec.type, foamContact(hands, m.produce)), [0, 0, 0]);
     const upright = model.child([0, 0.243, -0.617], [-0.447, 0, 0]);
     upright.put(rounded, m.blue, [0, 0, 0], [0.594, 0.263, 0.024]);
     upright.put(panel('blue'), m.print, [0, 0, 0.0121], [0.575, 0.254, 1]);
     upright.put(logo, m.print, [0.188, 0.008, 0.0123], undefined, [Math.PI / 2, 0, 0]);
     slate(model, m, spec.type, spec.type === 'bananaBio' ? -0.184 : 0.198, -0.549, 0.377);
     const pad = model.finish(spec.type + '-support');
-    const hands = bananaMat(spec, m);
-    hands.position.y = 0.1315;
+    hands.position.y = foamTop;
     pad.add(hands);
     pad.position.x = single ? 0 : spec.x;
     bed.add(pad);
