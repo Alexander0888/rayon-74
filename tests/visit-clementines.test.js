@@ -194,7 +194,8 @@ test('an older whole-stand copy keeps its full stock, independent of edits to th
 test('the twelve new views follow the end cap while starting walks in the aisle', () => {
   for (const tile of [0.58, 0.60, 0.624]) {
     const plan = roomPlan(tile), views = roomViews(plan);
-    const keys = Object.keys(views).slice(Object.keys(views).indexOf('clementines'));
+    const order = Object.keys(views);
+    const keys = order.slice(order.indexOf('clementines'), order.indexOf('barquetteCorse') + 1);
     assert.equal(keys.length, 12);
     for (const id of keys) {
       assert.ok(decemberVisit.views[id]);

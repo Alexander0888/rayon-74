@@ -363,7 +363,7 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   expect(errors).toEqual([]);
 });
 
-test('December imports stay local and restores are independent on the three produce stands', async ({ page }) => {
+test('December imports stay local and restores are independent across produce stands', async ({ page }) => {
   test.setTimeout(150_000);
   const { previous, errors } = await prepareDecemberTour(page);
   await page.goto('/#/visit/decembre?vue=tropical');
@@ -404,7 +404,27 @@ test('December imports stay local and restores are independent on the three prod
     'corse-clementines:3:5': { slot: 'clementines:3:4', yaw: Math.PI },
   };
   const mixed = { ...draft, crates: { ...crates, ...fruitCrates, ...endCrates } };
-  await upload(JSON.stringify(mixed));
+  const withCitrus = { ...mixed, crates: {
+    ...mixed.crates,
+    'orangeFilet-agrumes:2:8': { slot: 'agrumes:1:9', yaw: Math.PI },
+    'lime-agrumes:1:9': { slot: 'agrumes:2:8', yaw: 0 },
+  } };
+  await upload(JSON.stringify(withCitrus));
+  expect(await saved()).toEqual(withCitrus);
+  // Opening a second direct link in this tab must keep the editor and
+  // history alive, including the unrelated stands in the draft.
+  await page.goto('/#/visit/decembre?vue=filetsOranges');
+  await expect(views).toHaveValue('filetsOranges');
+  await operations.click();
+  const restoreCitrus = 'Rétablir les caisses d’agrumes';
+  await page.getByRole('button', { name: restoreCitrus }).click();
+  await confirm(page, restoreCitrus);
+  expect(await saved()).toEqual(mixed);
+  await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+  expect(await saved()).toEqual(withCitrus);
+  await page.goto('/#/visit/decembre?vue=tropical');
+  await expect(views).toHaveValue('tropical');
+  await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
   expect(await saved()).toEqual(mixed);
   await operations.click();
   const restoreClementines = 'Rétablir les caisses du stand de clémentines';

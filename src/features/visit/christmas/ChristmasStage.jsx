@@ -199,6 +199,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const [params] = useSearchParams();
   const requestedView = december && params.get('vue');
   const startSpot = Object.hasOwn(decemberVisit.views, requestedView) ? requestedView : 'aisle';
+  const linkedSpot = useRef(startSpot);
   const [activeSpot, setActiveSpot] = useState(startSpot);
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState({ undo: false, redo: false });
@@ -288,6 +289,12 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     document.addEventListener('keydown', exitOnEscape);
     return () => document.removeEventListener('keydown', exitOnEscape);
   }, [fullscreen]);
+  // Two December links can open in the same tab. Reuse the viewer because
+  // disposing the renderer releases the WebGL context of this canvas.
+  useEffect(() => {
+    linkedSpot.current = startSpot;
+    if (december) viewer.current?.goTo(startSpot);
+  }, [december, startSpot]);
   useEffect(()=>{
     const controller=new AbortController();
     function fail() {
@@ -304,15 +311,17 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
       try {
         const [{ openChristmasViewer }, initialLayout] = await Promise.all([import('./viewer.js'), openLayout(controller.signal)]);
         if (controller.signal.aborted) return;
+        const spot = linkedSpot.current;
         const active=await openChristmasViewer(canvas.current,{
           frameMeter: frameMeter.current,
-          signal:controller.signal, showDepartment, december, startSpot, initialLayout, onLayoutChange:changeLayout,
+          signal:controller.signal, showDepartment, december, startSpot: spot, initialLayout, onLayoutChange:changeLayout,
           onFailure:fail, onView:setMode, onSpot:setActiveSpot, onSelection:setSelection, onCount:setCount,
           onShake:()=>setShakes((n)=>n+1),
           hudLayer: hudLayer.current, onHudChange: setHudSelection, onSaveFailure: setStorageBlocked, onHistoryChange: setHistory,
         });
         if (!controller.signal.aborted && active) {
           viewer.current=active;
+          if (december && spot !== linkedSpot.current) active.goTo(linkedSpot.current);
           setStatus('ready');
         }
       } catch {
@@ -321,7 +330,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     }
     start();
     return ()=>{ controller.abort(); viewer.current=null; };
-  },[attempt, showDepartment, december, startSpot, hudLayer, setHudSelection, openLayout, changeLayout]);
+  },[attempt, showDepartment, december, hudLayer, setHudSelection, openLayout, changeLayout]);
 
   function closeCatalog() {
     setShowCatalog(false);
@@ -507,7 +516,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                   <button type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm('restore')}>
                     <RotateCcw size={16} aria-hidden="true" />{scene.restore}
                   </button>
-                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', ...(december ? ['restoreChoux', 'restoreTropical', 'restoreClementines'] : []),
+                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', ...(december ? ['restoreChoux', 'restoreTropical', 'restoreClementines', 'restoreAgrumes'] : []),
                     'restoreGroceries', 'restorePastry'].map((action) => (
                     <button key={action} type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm(action)}>
                       <RotateCcw size={16} aria-hidden="true" />{scene[action]}

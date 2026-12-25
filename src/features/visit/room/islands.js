@@ -4,6 +4,8 @@ import { fillTropical, loadTropical } from './tropical/display.js';
 import { fillClementines } from './clementines/display.js';
 import { lower } from './clementines/layout.js';
 import { loadClementines } from './clementines/materials.js';
+import { fillCitrus } from './agrumes/display.js';
+import { loadCitrus } from './agrumes/materials.js';
 import { islandRolls } from '../equipment/layout.js';
 import { makeRack } from '../carrot/fixtures.js';
 import { crateShell } from '../carrot/crates.js';
@@ -20,8 +22,6 @@ import { room } from './plan.js';
 // Group the provisional stock by silhouette and colour. Unidentified products
 // intentionally have no SKU, shelf price or link to sales data.
 const varieties = {
-  orange: [4, 6, 0xf48618, 0xfa9e12], lemon: [4, 6, 0xffcf18, 0xf7e642],
-  lime: [5, 7, 0x789722, 0x95bf22], pomelo: [3, 4, 0xf49c4b, 0xf3c55e],
   persimmon: [4, 6, 0xf49024, 0xe97115],
   grapes: [6, 10, 0xc3d46a, 0xc5bc30], dark: [6, 10, 0x37223d, 0x69304f],
   fig: [5, 7, 0x4c2234, 0x85476f], quince: [3, 5, 0xe9c540, 0xf3da68],
@@ -29,7 +29,6 @@ const varieties = {
   sweet: [4, 4, 0xbc6126, 0xe37c2b], onion: [4, 6, 0x9f3260, 0xac6629],
 };
 const stock = {
-  citrus: ['orange', 'orange', 'lime', 'orange', 'pomelo', 'orange', 'orange', 'orange', 'pomelo', 'lemon', 'lemon', 'lime'],
   berries: ['berries', 'blue', 'berries', 'grapes', 'grapes', 'dark', 'fig', 'persimmon', 'quince'],
   vegetables: ['squash', 'squash', 'aubergine', 'pepper', 'yellow', 'pepper', 'tomato', 'tomato', 'tomato'],
 };
@@ -137,6 +136,8 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   if (!tropical) return null;
   const clementines = await loadClementines(materials, renderer, signal);
   if (!clementines) return null;
+  const citrus = await loadCitrus(materials, renderer, signal, clementines.flesh.map);
+  if (!citrus) return null;
   const root = new THREE.Group(), fixtures = [];
   root.name = 'Fruits et légumes';
   const orchard = orchardMaterials(materials, textures);
@@ -157,12 +158,14 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
       editors.push(crates);
       fixture.follow = crates.setStandPose;
       fixture.proxy = proxy;
-    } else if (['greens', 'tropical', 'mandarins'].includes(id)) {
+    } else if (['greens', 'tropical', 'mandarins', 'citrus'].includes(id)) {
       let display;
-      if (id === 'mandarins') {
-        const end = fillClementines(root, group, stand, proxy, room.bounds, clementines);
-        display = end.editors;
-        fixture.copyStock = end.copyStock;
+      if (id === 'mandarins' || id === 'citrus') {
+        const stock = id === 'citrus'
+          ? fillCitrus(root, group, stand, proxy, room.bounds, citrus)
+          : fillClementines(root, group, stand, proxy, room.bounds, clementines);
+        display = stock.editors;
+        fixture.copyStock = stock.copyStock;
       } else if (id === 'tropical') display = fillTropical(root, group, stand, proxy, room.bounds, tropical, orchard);
       else display = cabbageEditors(root, stand, proxy, room.bounds, m, orchard, vegetables);
       editors.push(...display);
