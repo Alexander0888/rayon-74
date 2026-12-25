@@ -104,27 +104,6 @@ function juiceShelf(m) {
   return rack;
 }
 
-function offerBoard(m) {
-  const board = new Model();
-  board.box(m.steel, [0, 0.018, 0], [0.787, 0.036, 0.191]);
-  board.box(m.satin, [0, 1.135, 0], [0.78, 2.236, 0.028]);
-  for (const angle of [0, Math.PI]) {
-    const face = board.child([0, 0, 0], [0, angle, 0]);
-    face.box(m.plain, [0, 1.244, 0.016], [0.772, 2.017, 0.008], undefined, 0x34542e);
-    m.letters(face, 'OFFRE', [0, 2.137, 0.022], 0.28, 0.085);
-    m.letters(face, 'FESTIVE', [0, 2.056, 0.022], 0.337, 0.092);
-    m.letters(face, 'DU JOUR', [0, 1.978, 0.022], 0.392, 0.081);
-    for (let col = 0; col < 2; col++) for (let row = 0; row < 4; row++) {
-      const x = col * 0.345 - 0.173, y = 1.758 - row * 0.306;
-      face.box(m.cream, [x, y, 0.028], [0.339, 0.296, 0.006]);
-      face.box(m.pack, [x, y + 0.016, 0.033], [0.167, 0.115, 0.003], [0, 0, 0.14], [0xd49b68, 0x9d3262, 0xa2a282, 0x85312d][row]);
-      for (const dy of [-0.069, -0.093]) face.box(m.frame, [x, y + dy, 0.033], [0.174, 0.008, 0.002]);
-    }
-    m.letters(face, 'MANOR FOOD', [0, 0.462, 0.024], 0.55, 0.107);
-  }
-  return board;
-}
-
 function booth(m, place, overhead) {
   const { sushi, ceiling, drinksWidth } = room;
   place('sushizen', sushiCounter(m), { ...sushi, x: sushi.x + 0.236 }, 3.47, 3.848, 1.53, { fixed: true });
@@ -134,8 +113,6 @@ function booth(m, place, overhead) {
     drinksWidth, 1.06, 1.59, { fixed: true });
   place('wine-shelf', wineShelf(m), room.wine, 2.581, 0.469, 1.40, { type: 'wine-shelf' });
   place('juice-shelf', juiceShelf(m), room.juice, 1.10, 0.501, 1.499);
-  place('sushi-offer', offerBoard(m), { x: sushi.x + 1.832, z: sushi.z - 2.237, yaw: 2.079 },
-    0.793, 0.195, 2.253, { type: 'market-sign', thin: true });
   const top = new Model();
   const canopy = top.child([sushi.x, 0, sushi.z], [0, quarter, 0]);
   canopy.box(m.satin, [0, 2.339, 0.192], [1.47, 0.398, 1.13]);

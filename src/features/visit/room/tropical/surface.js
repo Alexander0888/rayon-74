@@ -25,7 +25,6 @@ export const artwork = {
   wrapped: 16,
   bananaBio: 17,
   banana: 18,
-  mures: 19,
   avocadoSticker: 20,
   tropicalSticker: 21,
   premiumSticker: 22,
@@ -43,7 +42,6 @@ export const artwork = {
   organic: 34,
   snack: 35,
   packing: 36,
-  hit: 37,
   blue: 38,
   yellow: 39,
 };

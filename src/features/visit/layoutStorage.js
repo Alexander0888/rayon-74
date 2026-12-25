@@ -8,6 +8,7 @@ import { updateMarketPositions } from './salads/marketPosition.js';
 
 const key = 'rayon74.visit-layout';
 const decemberFormat = 'rayon74-december-2026-layout';
+const removedDecemberSigns = new Set(['local-sign', 'tropical-sign', 'fruit-sign', 'sushi-offer']);
 const format = 'rayon74-visit-layout';
 const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
 const identifier = (id) => /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,79}$/.test(id);
@@ -60,6 +61,15 @@ export function parseLayout(text, december = false) {
     if (!fixtures || !crates || !copies || !Object.keys(copies).every(isCopyId) || christmas === null || !Number.isInteger(sceneRevision) || sceneRevision < 0) return null;
     if (december) {
       if (sceneRevision !== 1 || christmas?.length) return null;
+      // Drop obsolete freestanding posters and their copies on import. The
+      // statistics map still has its own local-sign and uses the other format.
+      for (const id of removedDecemberSigns) delete fixtures[id];
+      for (const [id, source] of Object.entries(copies)) {
+        if (removedDecemberSigns.has(source)) {
+          delete fixtures[id];
+          delete copies[id];
+        }
+      }
       return { ...defaultDecemberLayout(), fixtures, crates, copies };
     }
     return updateMarketPositions({ format, version: 1, sceneRevision, fixtures, crates, christmas, copies });

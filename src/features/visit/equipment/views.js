@@ -43,5 +43,10 @@ export function equipmentViews(plan, market, view) {
       [0.786, 1.62],
     ),
     sacsCarottes: camera('carrot-stand', [-1.97, 1.362, 1.156], [-1.174, 0.791, 0.452], 43, 1.155, [-1.661, 1.32]),
+    panierMyrtilles: camera('berry-basket', [-0.04, 1.68, 1.011], [-0.097, 0.655, -0.044], 62, 0.998, [0, 0.757]),
+    panierFilets: camera('berry-basket', [0.362, 1.15, 0.72], [0, 0.322, 0], 36.1, 0.58, [0.317, 0.743]),
+    tressagePanier: camera('berry-basket', [0.674, 0.68, 0.464], [0, 0.308, 0], 44, 0.583, [0.553, 0.616]),
+    filetsManor: camera('berry-basket', [0.012, 1.016, 0.116], [0, 0.473, 0], 45, 0.459, [0, 0.668]),
+    detailFilets: camera('berry-basket', [0.054, 0.863, 0.164], [0.008, 0.518, 0.003], 35, 0.295, [0.041, 0.648]),
   };
 }

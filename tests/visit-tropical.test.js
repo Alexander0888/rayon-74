@@ -92,7 +92,8 @@ test('24 December fruit display fills the entire slope from the cart to the scal
     if (film.getY(i) < -.05) tips.add(Math.sign(film.getX(i)));
   }
   assert.deepEqual(tips, new Set([-1, 1]));
-  assert.equal(count(group, 'mures'), 1);
+  assert.equal(count(group, 'mures'), 0);
+  assert.equal(group.getObjectByName('Ardoise'), undefined);
   assert.deepEqual(
     baskets.map((b) => b.type),
     ['basket-avocadoBag', 'basket-pineapple', 'basket-litchiPack'],

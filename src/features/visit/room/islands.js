@@ -7,10 +7,8 @@ import { crateShell } from '../carrot/crates.js';
 import { rackCells } from '../carrot/layout.js';
 import { createRackCrateEditor } from '../carrot/rackCrateEditor.js';
 import { cartBaskets } from './tropical/baskets.js';
-import { promotion } from './tropical/details.js';
 import { loadOrchardTextures } from '../pear/display.js';
 import { fillFruitCrate, orchardMaterials } from '../pear/fruit.js';
-import { makeLocalSign } from '../pear/localSign.js';
 import { cabbageEditors } from './choux/display.js';
 import { potatoEnd, reverseSide } from './choux/neighbours.js';
 import { batch } from './choux/surfaces.js';
@@ -159,23 +157,11 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
       editors.push(...display);
       fixture.follow = (pose) => display.forEach((editor) => editor.setStandPose(pose));
       fixture.proxy = proxy;
-      fixture.height = id === 'tropical' ? 1.57 : 1.23;
+      fixture.height = id === 'tropical' ? 1.36 : 1.23;
     } else group.add(sideStock(stand, m, orchard, vegetables));
     fixtures.push(fixture);
   }
-  const local = makeLocalSign(materials, textures['local-sign']);
-  const reverse = new Model();
-  reverse.put(plane, materials.material({ map: textures['local-sign'], roughness: 0.54 }), [0, 1.3305, -0.007],
-    [0.395, 0.551, 1], [0, Math.PI, 0]);
-  local.node.add(reverse.finish('Local', false));
-  local.node.position.set(room.citrus - 0.31, 0, room.appleFace - 0.32);
-  local.node.rotation.y = -0.17;
-  root.add(local.node);
-  const sign = promotion(tropical);
-  sign.node.position.set(room.citrus - .303, 0, room.fruit - .797);
-  sign.node.rotation.y = -2.289;
-  root.add(sign.node);
-  fixtures.push(local, sign, ...cartBaskets(root, room.cart, tropical));
+  fixtures.push(...cartBaskets(root, room.cart, tropical));
   return { root, fixtures, editors, hudSources: [],
     dispose() { editors.forEach((editor) => editor.dispose()); } };
 }

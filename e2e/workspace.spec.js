@@ -208,6 +208,22 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     for (const id of [...Object.keys(rolls), ...scales]) {
       if (!editor.entries.has(id) || !editor.rotate(id, 0, [])) problems.push('equipment ' + id);
     }
+    for (const [id, x, z] of [
+      ['local-sign', room.citrus - .31, room.appleFace - .32],
+      ['tropical-sign', room.citrus - .303, room.fruit - .797],
+      ['fruit-sign', room.cart.x + .153, room.appleFace + .4],
+      ['sushi-offer', room.sushi.x + 1.832, room.sushi.z - 2.237],
+    ]) {
+      if (editor.entries.has(id) || corner.getObjectByName(id) || !editor.pathOpen(x, z)) problems.push(id);
+    }
+    if (materials.textures['orchard-local-sign'] || !materials.textures['groceries-olive-notice'])
+      problems.push('farm poster or olive warning');
+    const bagBasket = editor.entries.get('berry-basket');
+    let sleeves = 0;
+    bagBasket?.node.traverseVisible((node) => {
+      if (node.geometry?.name === 'Bandeau Veggiebags') sleeves += node.count;
+    });
+    if (sleeves !== 16 || !editor.rotate('berry-basket', 0, [])) problems.push('net basket');
     for (const [index, a] of fixtures.entries()) {
       if (!containsFootprint(room.bounds, a) || /^(fence-|partition-|bakery-wall-\d|covered-)/.test(a.id)) problems.push(a.id);
       for (const b of fixtures.slice(index + 1)) {
@@ -307,7 +323,8 @@ test('December navigation preserves the previous layout', async ({ page }, info)
       'bananes', 'bananesBio', 'bananesChiquita', 'balanceFruits',
       'pesee', 'ecranBalance', 'plateauBalance', 'imprimante', 'dosBalance',
       'balanceHerbes', 'balanceBaies', 'balanceAgrumes', 'sacsPommesDeTerre', 'sacsAil',
-      'fixationSacs', 'sacsBananes', 'sacsPommes', 'sacsClementines', 'sacsChampignons', 'sacsCarottes']) {
+      'fixationSacs', 'sacsBananes', 'sacsPommes', 'sacsClementines', 'sacsChampignons', 'sacsCarottes',
+      'panierMyrtilles', 'panierFilets', 'tressagePanier', 'filetsManor', 'detailFilets', 'kiwisEtPommes']) {
       await views.selectOption(key);
       await expect(views).toHaveValue(key);
       await expect(canvas).toHaveAttribute('data-ready', 'true');
@@ -354,8 +371,10 @@ test('December keeps imports local and restores tropical and cabbage crates inde
   };
   await upload(previous);
   await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
-  const draft = { ...defaultDecemberLayout(), fixtures: { 'local-sign': { x: 7.63, z: 11.31, yaw: 0.12 } } };
-  await upload(JSON.stringify(draft));
+  const pose = { x: 7.63, z: 11.31, yaw: 0.12 };
+  const draft = { ...defaultDecemberLayout(), fixtures: { 'berry-basket': pose } };
+  await upload(JSON.stringify({ ...draft, fixtures: { ...draft.fixtures, 'local-sign': pose, 'copy-1': pose },
+    copies: { 'copy-1': 'tropical-sign' } }));
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('rayon74.visit-layout.december-2026')));
   expect(await saved()).toEqual(draft);
   await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();

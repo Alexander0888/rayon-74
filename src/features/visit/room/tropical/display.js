@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Model, randomSource, rounded } from '../../model.js';
 import { loadDisplayTextures } from '../../texture.js';
-import { accessories } from './details.js';
 import { crateShell } from '../../carrot/crates.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { finishDisplay } from '../champignons/surface.js';
@@ -142,7 +141,7 @@ export function fillTropical(root, group, stand, proxy, bounds, m, orchard) {
   const bed = bananaDisplay(m);
   bed.position.y = stand.y;
   bed.rotation.x = stand.slope;
-  group.add(bed, accessories(m));
+  group.add(bed);
 
   return [false, true].map((half) => {
     const slots = positions.filter((item) => item.half === half);

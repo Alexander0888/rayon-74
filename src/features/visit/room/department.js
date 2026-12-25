@@ -16,6 +16,8 @@ import { chilledMaterials } from './fourM/materials.js';
 import { mushroomDisplay } from './champignons/display.js';
 import { cartsAndScales } from './carts.js';
 import { vegetableMaterials } from './choux/materials.js';
+import { loadBagBasket } from './filets/display.js';
+import { basketPose, filets } from './filets/layout.js';
 import { createIslands } from './islands.js';
 import { seasonalStand } from './season.js';
 import { prepareLighting } from './lighting.js';
@@ -77,6 +79,8 @@ export async function createDepartment(materials, renderer, signal) {
     const islands = await createIslands(materials, m, renderer, signal, vegetables);
     if (!islands) return null;
     sections.push(islands);
+    const bags = await loadBagBasket(materials, renderer, signal);
+    if (!bags) return null;
     const corner = new THREE.Group();
     corner.name = 'Rayon 74 • Décembre';
     const { fixtures, place } = roomFixtures(corner);
@@ -97,6 +101,7 @@ export async function createDepartment(materials, renderer, signal) {
     backdrop(m, place, overhead);
     seasonalStand(m, place, overhead);
     perimeter(corner, m, place, overhead, vegetables);
+    place(filets.id, bags, basketPose(room), 2 * filets.radius, 2 * filets.radius, filets.height, { radius: filets.radius });
     const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets);
     return {
       room, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,

@@ -6,6 +6,7 @@ import { carrotStand } from '../carrot/layout.js';
 import { mushroomStand } from '../salads/layout.js';
 import { herbScale, oliveStand } from '../groceries/layout.js';
 import { equipmentViews } from '../equipment/views.js';
+import { basketPose, filets } from './filets/layout.js';
 import { shiftMarket } from '../salads/marketPosition.js';
 import { worldOffset } from '../floorGeometry.js';
 
@@ -242,6 +243,8 @@ export function roomViews(plan = room) {
       'herb-scale': inRoom(herbScale, false, plan),
       'mushroom-stand': fungi,
       'carrot-stand': inRoom(shiftMarket(carrotStand), false, plan),
+      [filets.id]: basketPose(plan),
     }, view),
+    kiwisEtPommes: fruits(.04, 1.18, 1.81, .047, -.559, .983, 43, 1.69),
   };
 }
