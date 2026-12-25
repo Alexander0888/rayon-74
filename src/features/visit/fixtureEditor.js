@@ -43,9 +43,10 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
 
   function copySpec(id, source) {
     const original = entries.get(source);
-    const { node: template, proxy: originalProxy, follow, ...spec } = original;
+    const { node: template, proxy: originalProxy, follow, copyStock, ...spec } = original;
     const node = template.clone();
     node.name = id;
+    copyStock?.(node);
     const proxy = originalProxy ? node.children[template.children.indexOf(originalProxy)] : undefined;
     root.add(node);
     register({ ...spec, id, node, proxy, source, type: original.type ?? source, hudHost: false });

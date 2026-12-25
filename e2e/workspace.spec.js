@@ -266,6 +266,11 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     if (tropical.length !== 2 || new Set(products).size !== 18 || tropical.some((e) =>
       e.floorCrates().length || Object.keys(e.record()).length ||
       e.ids.length !== (e.kind === 'tropical-crate' ? 16 : 4))) problems.push('tropical display');
+    const clementines = department.editors.filter((e) => e.standId === 'mandarins');
+    if (clementines.length !== 2 || clementines.some((e) => e.floorCrates().length ||
+        Object.keys(e.record()).length || e.ids.length !== (e.kind === 'clementine-crate' ? 12 : 6))) {
+      problems.push('clementines and lower shelf');
+    }
     const baskets = department.fixtures.filter((item) => item.id.startsWith('basket-'));
     for (const type of ['basket-avocadoBag', 'basket-litchiPack', 'basket-pineapple']) {
       if (baskets.filter((f) => f.type === type).length !== 1) problems.push(type);
@@ -324,7 +329,10 @@ test('December navigation preserves the previous layout', async ({ page }, info)
       'pesee', 'ecranBalance', 'plateauBalance', 'imprimante', 'dosBalance',
       'balanceHerbes', 'balanceBaies', 'balanceAgrumes', 'sacsPommesDeTerre', 'sacsAil',
       'fixationSacs', 'sacsBananes', 'sacsPommes', 'sacsClementines', 'sacsChampignons', 'sacsCarottes',
-      'panierMyrtilles', 'panierFilets', 'tressagePanier', 'filetsManor', 'detailFilets', 'kiwisEtPommes']) {
+      'panierMyrtilles', 'panierFilets', 'tressagePanier', 'filetsManor', 'detailFilets', 'kiwisEtPommes',
+      'clementines', 'clementinesEtAgrumes', 'clementinesDepuisBaies', 'clementinesFeuilles', 'rameaux',
+      'clementinesEspagne', 'mandarinesTacle', 'basClementines', 'arachidesSachets', 'filetsBio',
+      'clementinesCorse', 'barquetteCorse']) {
       await views.selectOption(key);
       await expect(views).toHaveValue(key);
       await expect(canvas).toHaveAttribute('data-ready', 'true');
@@ -355,7 +363,7 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   expect(errors).toEqual([]);
 });
 
-test('December keeps imports local and restores tropical and cabbage crates independently', async ({ page }) => {
+test('December imports stay local and restores are independent on the three produce stands', async ({ page }) => {
   test.setTimeout(150_000);
   const { previous, errors } = await prepareDecemberTour(page);
   await page.goto('/#/visit/decembre?vue=tropical');
@@ -389,9 +397,20 @@ test('December keeps imports local and restores tropical and cabbage crates inde
     'tropical-hass-2:1:1': { slot: 'tropical:3:2:1', yaw: 0 }, 'tropical-premium-3:2:1': { slot: 'tropical:2:1:1', yaw: 0 },
     'tropical-mini-9:1:1': { slot: 'tropical:5:1:2', yaw: 0 }, 'tropical-grenade-5:1:2': { slot: 'tropical:9:1:1', yaw: 0 },
   };
-  const mixed = { ...draft, crates: { ...crates, ...fruitCrates } };
+  const endCrates = {
+    'calabria-clementines:1:1': { slot: 'clementines:1:5', yaw: 0 },
+    'espagne-clementines:1:5': { slot: 'clementines:1:1', yaw: 0 },
+    'alixBio-clementines:3:4': { slot: 'clementines:3:5', yaw: 0 },
+    'corse-clementines:3:5': { slot: 'clementines:3:4', yaw: Math.PI },
+  };
+  const mixed = { ...draft, crates: { ...crates, ...fruitCrates, ...endCrates } };
   await upload(JSON.stringify(mixed));
   expect(await saved()).toEqual(mixed);
+  await operations.click();
+  const restoreClementines = 'Rétablir les caisses du stand de clémentines';
+  await page.getByRole('button', { name: restoreClementines }).click();
+  await confirm(page, restoreClementines);
+  expect(await saved()).toEqual({ ...draft, crates: { ...crates, ...fruitCrates } });
   await operations.click();
   const restoreTropical = 'Rétablir les caisses de fruits exotiques';
   await page.getByRole('button', { name: restoreTropical }).click();

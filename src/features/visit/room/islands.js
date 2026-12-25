@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { Model, plane, randomSource } from '../model.js';
 import { fillTropical, loadTropical } from './tropical/display.js';
+import { fillClementines } from './clementines/display.js';
+import { lower } from './clementines/layout.js';
+import { loadClementines } from './clementines/materials.js';
 import { islandRolls } from '../equipment/layout.js';
 import { makeRack } from '../carrot/fixtures.js';
 import { crateShell } from '../carrot/crates.js';
@@ -19,17 +22,15 @@ import { room } from './plan.js';
 const varieties = {
   orange: [4, 6, 0xf48618, 0xfa9e12], lemon: [4, 6, 0xffcf18, 0xf7e642],
   lime: [5, 7, 0x789722, 0x95bf22], pomelo: [3, 4, 0xf49c4b, 0xf3c55e],
-  mandarin: [5, 7, 0xff7604, 0xfda20e], persimmon: [4, 6, 0xf49024, 0xe97115],
+  persimmon: [4, 6, 0xf49024, 0xe97115],
   grapes: [6, 10, 0xc3d46a, 0xc5bc30], dark: [6, 10, 0x37223d, 0x69304f],
   fig: [5, 7, 0x4c2234, 0x85476f], quince: [3, 5, 0xe9c540, 0xf3da68],
   berries: [7, 11, 0xc91e35, 0xeb4138], blue: [7, 11, 0x33476e, 0x524275],
   sweet: [4, 4, 0xbc6126, 0xe37c2b], onion: [4, 6, 0x9f3260, 0xac6629],
-  nuts: [4, 6, 0xc9a879, 0xb4925c],
 };
 const stock = {
   citrus: ['orange', 'orange', 'lime', 'orange', 'pomelo', 'orange', 'orange', 'orange', 'pomelo', 'lemon', 'lemon', 'lime'],
   berries: ['berries', 'blue', 'berries', 'grapes', 'grapes', 'dark', 'fig', 'persimmon', 'quince'],
-  mandarins: Array(6).fill('mandarin'),
   vegetables: ['squash', 'squash', 'aubergine', 'pepper', 'yellow', 'pepper', 'tomato', 'tomato', 'tomato'],
 };
 
@@ -60,7 +61,7 @@ function loadedCrate(crate, m, orchard, type, rand, half = false) {
     const tint = new THREE.Color(a).lerp(new THREE.Color(b), rand()).multiplyScalar(0.78 + rand() * 0.33);
     const rot = [0.04 - rand() * 0.12, (rand() - 0.5) * 0.79, 0.2 - 0.4 * rand()];
     crate.put(fruitBody, m.produce, [x, y, z], [rx, height, rz], rot, tint);
-    if (['mandarin', 'persimmon'].includes(type) && rand() > 0.43) {
+    if (type === 'persimmon' && rand() > 0.43) {
       crate.put(leaf, m.produce, [x + 0.009, y + height, z], [rx * 0.73, 0.0035, rz * 0.25],
         [0.18, rand() * 6, 0.19], rand() < 0.6 ? 0x4a712b : 0x6e9a27);
     }
@@ -79,7 +80,6 @@ function sideStock(stand, m, orchard, vegetables) {
   const paint = batch(vegetables);
   const rand = randomSource(557 + stand.id.charCodeAt(2));
   const shelf = model.child([0, stand.y, 0], [stand.slope, 0, 0]);
-  const cap = ['mandarins', 'potatoes'].includes(stand.id);
   rackCells(stand.columns).forEach(({ x, z }, index) => {
     const col = index % stand.columns, type = stock[stand.id]?.[col];
     const crate = shelf.child([x, 0.004, z]);
@@ -94,9 +94,9 @@ function sideStock(stand, m, orchard, vegetables) {
       for (const offset of [-0.15, 0.15]) loadedCrate(crate.child([0, 0, offset]), m, orchard, type, rand, true);
     } else loadedCrate(crate, m, orchard, type, rand);
     if (index < stand.columns) label(crate, m, -0.258);
-    if (cap && index >= stand.columns) {
+    if (stand.id === 'potatoes' && index >= stand.columns) {
       const foot = model.child([x, 0.17, 0.303], [0.16, 0, 0]);
-      const type = stand.id === 'mandarins' ? (col % 3 ? 'nuts' : 'mandarin') : (col < 3 ? 'sweet' : 'onion');
+      const type = col < 3 ? 'sweet' : 'onion';
       foot.box(m.dark, [0, -0.038, 0], [0.375, 0.032, 0.56]);
       loadedCrate(foot, m, orchard, type, rand);
     }
@@ -135,6 +135,8 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   if (!textures) return null;
   const tropical = await loadTropical(materials, renderer, signal);
   if (!tropical) return null;
+  const clementines = await loadClementines(materials, renderer, signal);
+  if (!clementines) return null;
   const root = new THREE.Group(), fixtures = [];
   root.name = 'Fruits et légumes';
   const orchard = orchardMaterials(materials, textures);
@@ -143,6 +145,10 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
   for (const [id, [x, z, yaw, columns]] of Object.entries(room.stands)) {
     const stand = { id, name: id, x, z, yaw, columns, w: columns * 0.4 + 0.1, d: 1.25, y: 0.68, slope: 0.35,
       openBase: ['potatoes', 'mandarins'].includes(id), dispensers: islandRolls[id] };
+    if (id === 'mandarins') {
+      stand.lowerShelf = lower;
+      stand.cheek = [0.611, 1.063];
+    }
     const { group, proxy, overhangs } = makeRack(materials, wood, stand);
     root.add(group);
     const fixture = { ...stand, node: group, overhangs, height: 1.14 };
@@ -151,9 +157,14 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
       editors.push(crates);
       fixture.follow = crates.setStandPose;
       fixture.proxy = proxy;
-    } else if (id === 'greens' || id === 'tropical') {
-      const display = id === 'tropical' ? fillTropical(root, group, stand, proxy, room.bounds, tropical, orchard) :
-        cabbageEditors(root, stand, proxy, room.bounds, m, orchard, vegetables);
+    } else if (['greens', 'tropical', 'mandarins'].includes(id)) {
+      let display;
+      if (id === 'mandarins') {
+        const end = fillClementines(root, group, stand, proxy, room.bounds, clementines);
+        display = end.editors;
+        fixture.copyStock = end.copyStock;
+      } else if (id === 'tropical') display = fillTropical(root, group, stand, proxy, room.bounds, tropical, orchard);
+      else display = cabbageEditors(root, stand, proxy, room.bounds, m, orchard, vegetables);
       editors.push(...display);
       fixture.follow = (pose) => display.forEach((editor) => editor.setStandPose(pose));
       fixture.proxy = proxy;

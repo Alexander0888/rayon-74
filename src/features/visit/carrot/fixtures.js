@@ -46,7 +46,8 @@ export function makeCabinet(m, wood, stand) {
   const side = wedge(sideThickness, frontHeight, backHeight, d);
   structure.put(side, oak, [half, 0, 0]);
   structure.put(side, oak, [-half + sideThickness, 0, 0]);
-  structure.box(plinth, [0, 0.035, 0.018], [w - 0.081, 0.07, d - 0.094]);
+  if (stand.lowerShelf) structure.box(plinth, [0, 0.035, -0.32], [w - 0.081, 0.07, 0.523]);
+  else structure.box(plinth, [0, 0.035, 0.018], [w - 0.081, 0.07, d - 0.094]);
   structure.box(recess, [0, 0.265, -d / 2 + 0.042], [w - 0.088, 0.39, 0.035]);
   structure.box(recess, [0, 0.67, -d / 2 + 0.046], [w - 0.088, 0.39, 0.035]);
   const cabinets = stand.openBase ? 0 : Math.round(w / 1.2);
@@ -111,7 +112,20 @@ export function makeRack(m, wood, stand) {
   return { group, proxy, overhangs: attachDispensers(group, m, stand) };
 }
 
-export function addBedProxy(proxy, material, { w, d, y, slope }) {
+export function addBedProxy(proxy, material, { w, d, y, slope, lowerShelf }) {
+  if (lowerShelf) {
+    // A solid wedge would intercept clicks on the crates under the slope.
+    for (const deck of [{ y, slope }, lowerShelf]) {
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * sideThickness, 0.049, 1.2), material);
+      bed.rotation.x = deck.slope;
+      bed.position.y = deck.y - 0.031;
+      proxy.add(bed);
+    }
+    const back = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * sideThickness, 0.85, 0.035), material);
+    back.position.set(0, 0.44, -d / 2 + 0.042);
+    proxy.add(back);
+    return;
+  }
   const rise = Math.tan(slope) * d / 2;
   const core = wedge(w - 2 * sideThickness, y - rise - 0.003, y + rise - 0.003, d, w / 2 - sideThickness);
   proxy.add(new THREE.Mesh(core, material));

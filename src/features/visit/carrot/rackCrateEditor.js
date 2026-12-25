@@ -14,7 +14,7 @@ export function rackCrateHitBox({ width, depth }, type, pickHeight) {
 }
 
 export function createRackCrateEditor({ root, stand: initial, slots, types: baseTypes, models: baseModels, proxy, ids: baseIds, bounds,
-  kind = 'crate', dimensions = crateSize, pickHeight }) {
+  kind = 'crate', dimensions = crateSize, pickHeight, onArrange }) {
   const { width, depth, height } = dimensions;
   const stand = { ...initial };
   const rows = slots.length / stand.columns;
@@ -56,6 +56,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
       (matrices[index] ??= new THREE.Matrix4()).copy(model.matrixWorld);
       (inverses[index] ??= new THREE.Matrix4()).copy(model.matrixWorld).invert();
     });
+    onArrange?.(locations, types);
   }
 
   function restorePreview(index) {

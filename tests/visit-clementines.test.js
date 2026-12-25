@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { decemberVisit, departmentVisit } from '../src/content/fr.js';
+import { makeRack } from '../src/features/visit/carrot/fixtures.js';
+import { islandRolls } from '../src/features/visit/equipment/layout.js';
+import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
+import { defaultDecemberLayout, parseLayout } from '../src/features/visit/layoutStorage.js';
+import { randomSource } from '../src/features/visit/model.js';
+import { room, roomPlan, roomViews } from '../src/features/visit/room/plan.js';
+import { fillClementines } from '../src/features/visit/room/clementines/display.js';
+import { fillPile } from '../src/features/visit/room/clementines/fruit.js';
+import { lower, positions } from '../src/features/visit/room/clementines/layout.js';
+import { clementineMaterials } from '../src/features/visit/room/clementines/materials.js';
+import { bagSizes } from '../src/features/visit/room/clementines/net.js';
+
+const stock = {
+  material: (o) => new THREE.MeshStandardMaterial(o),
+  paint: (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness }),
+  textures: {},
+};
+const m = clementineMaterials(stock, { skins: new THREE.Texture(), print: new THREE.Texture() });
+const [x, z, yaw, columns] = room.stands.mandarins;
+const stand = {
+  id: 'mandarins', x, z, yaw, columns, w: 2.5, d: 1.25, y: 0.68, slope: 0.35,
+  dispensers: islandRolls.mandarins, openBase: true, lowerShelf: lower, cheek: [0.611, 1.063],
+};
+const { group, proxy, overhangs } = makeRack(stock, null, stand);
+const root = new THREE.Group();
+root.add(group);
+const { editors, copyStock } = fillClementines(root, group, stand, proxy, room.bounds, m);
+const nodes = positions.map((p) => root.getObjectByName(p.productId));
+const camera = new THREE.PerspectiveCamera();
+function detail(distance) {
+  camera.position.set(x, 0.57, z + distance);
+  camera.updateMatrixWorld();
+  for (const model of nodes) model.traverse((n) => { if (n.isLOD) n.update(camera); });
+}
+function count(node, name) {
+  let total = 0;
+  node.traverseVisible((mesh) => { if (mesh.geometry?.name === name) total += mesh.count; });
+  return total;
+}
+
+test('the clementine end has two six-wide slopes, six permanent bottom crates and both dispensers', () => {
+  const row = ['calabria', 'calabria', 'calabria', 'calabria', 'espagne', 'tacle'];
+  assert.deepEqual(positions.map((s) => s.type),
+    [...row, ...row, 'peanutBio', 'peanutGold', 'peanutGold', 'alixBio', 'corse', 'corse']);
+  assert.equal(new Set(positions.map((p) => p.productId)).size, 18);
+  assert.equal(new Set(positions.map((p) => p.id)).size, 18);
+  assert.equal(group.children.filter((n) => n.name === 'Distributeur de sacs').length, 2);
+  assert.equal(overhangs.length, 4);
+  for (const spec of positions) {
+    assert.ok(departmentVisit.crateTypes[spec.type]);
+    assert.equal(root.getObjectsByProperty('name', spec.productId).length, 1);
+    const deck = spec.foot ? lower : stand;
+    const y = deck.y + 0.0045 - spec.z * Math.sin(deck.slope);
+    assert.ok(Math.abs(nodes[spec.index].position.y - y) < 1e-7);
+  }
+});
+
+test('the fruit, shells, mesh and pierced cartons stay stocked at both detail levels', () => {
+  let previous;
+  for (const distance of [0, 8]) {
+    detail(distance);
+    const numbers = nodes.map((model, i) => {
+      const { type, foot } = positions[i];
+      const fruit = count(model, 'Écorce de clémentine');
+      const leaves = count(model, 'Feuille de clémentinier');
+      if (!foot) {
+        assert.ok(fruit > (type === 'tacle' ? 72 : 100));
+        assert.equal(leaves > 0, type === 'calabria');
+        assert.equal(count(model, 'Pastille Tacle') > 0, type === 'tacle');
+      } else if (type === 'alixBio') {
+        assert.equal(count(model, 'Filet rouge à mailles losangées'), 6);
+        assert.equal(count(model, 'Étiquette Alix Bio'), 6);
+        assert.equal(fruit, 2 * bagSizes.reduce((a, b) => a + b, 0));
+      } else if (type === 'corse') {
+        assert.equal(count(model, 'Étui ajouré • Corse 500 g'), 20);
+        assert.equal(count(model, 'Feuille sous le rabat'), 80);
+        assert.equal(fruit, 200);
+      } else {
+        assert.equal(fruit, 0);
+        assert.equal(count(model, 'Film soudé'), 8);
+        assert.equal(count(model, 'Sachet • ' + (i === 12 ? 'green' : 'black')), 8);
+        assert.ok(count(model, 'Arachide en coque') > 650);
+      }
+      return [fruit, leaves, count(model, 'Arachide en coque')];
+    });
+    if (previous) assert.deepEqual(numbers, previous);
+    previous = numbers;
+  }
+  detail(0);
+  assert.ok(stock.textures['clementine-contact'].image.data.some((v) => v > 65));
+});
+
+test('each loose fruit rests on the crate or another fruit, with no detached top layer', () => {
+  for (const spec of positions.slice(0, 12)) {
+    const fruit = fillPile(spec.type, randomSource(spec.seed));
+    for (const a of fruit) {
+      let gap = a.y - a.ry - 0.0265;
+      assert.ok(gap >= -1e-7 && Math.abs(a.x) + a.rx <= 0.17901 && Math.abs(a.z) + a.rz <= 0.27701);
+      for (const b of fruit) {
+        if (b === a || b.y > a.y) continue;
+        const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+        const d = Math.hypot(dx, dy, dz);
+        const extent = (p) => Math.sqrt(p.r ** 2 + p.stretch *
+          ((dx * p.axis.x + dy * p.axis.y + dz * p.axis.z) / d) ** 2);
+        gap = Math.min(gap, d - extent(a) - extent(b));
+      }
+      assert.ok(gap < 0.0005 && gap > -0.0015, spec.productId + ' gap ' + gap);
+    }
+  }
+});
+
+test('top and lower crates can be selected, swapped, turned and reloaded on their own decks', () => {
+  for (const [level, editor] of editors.entries()) {
+    const [a, b] = editor.ids;
+    for (const id of editor.ids) {
+      const node = root.getObjectByName(id);
+      const point = node.localToWorld(new THREE.Vector3(0, 0.08, 0));
+      const offset = new THREE.Vector3(level, 1 - level, 0);
+      const ray = new THREE.Ray(point.add(offset), offset.negate());
+      assert.deepEqual(editor.pick(ray)?.item, editor.itemById(id), id);
+      assert.equal(editors[1 - level].pick(ray), null);
+      if (id !== b) continue;
+      const swap = editor.destination(ray, 0, () => false, []);
+      assert.equal(swap.swapping, true);
+      editor.commit(swap.locations);
+      editor.commit(editor.rotate(0, 1, []));
+      const saved = editor.record();
+      assert.equal(saved[a].slot, positions.find((p) => p.productId === b).id);
+      assert.equal(saved[a].yaw, Math.PI);
+      assert.deepEqual(editors[1 - level].record(), {});
+      const layout = parseLayout(JSON.stringify({ ...defaultDecemberLayout(), crates: saved }), true);
+      editor.load({});
+      assert.deepEqual(editor.record(), {});
+      editor.load(layout.crates);
+      assert.deepEqual(editor.record(), saved);
+      editor.load({});
+    }
+  }
+});
+
+test('the rail follows the packaged product and floor copies keep their contents', () => {
+  const lowerEditor = editors[1];
+  const card = group.getObjectByName('Prix • alixBio');
+  const home = card.position.x;
+  const [a, b] = lowerEditor.ids.slice(3, 5);
+  lowerEditor.load({ [a]: { slot: 'clementines:3:5' }, [b]: { slot: 'clementines:3:4' } });
+  assert.ok(Math.abs(card.position.x - home - 0.4) < 1e-7);
+  const floor = { x: room.citrusEnd + 1.5, z, yaw: 0 };
+  lowerEditor.load({ [a]: floor });
+  assert.equal(card.visible, false);
+  lowerEditor.load({ 'copy-alix': floor }, { 'copy-alix': a });
+  assert.equal(card.visible, true);
+  assert.equal(count(root.getObjectByName('copy-alix'), 'Filet rouge à mailles losangées'), 6);
+  assert.equal(lowerEditor.floorCrates().length, 1);
+  lowerEditor.load({});
+  assert.equal(root.getObjectByName('copy-alix'), undefined);
+  assert.equal(card.position.x, home);
+});
+
+test('an older whole-stand copy keeps its full stock, independent of edits to the original', () => {
+  const follow = (pose) => editors.forEach((e) => e.setStandPose(pose));
+  const spec = { ...stand, proxy, overhangs, node: group, copyStock, follow, height: 1.23 };
+  const fixture = createFixtureEditor(root, [spec], room.bounds, {});
+  const copy = { x: 1.5, z: 2, yaw: -Math.PI / 3 };
+  const lowerEditor = editors[1], net = lowerEditor.ids[3];
+  lowerEditor.load({ [net]: { x: 2, z: 4, yaw: 0 } });
+  fixture.apply({ 'copy-end': copy }, { 'copy-end': stand.id });
+  const duplicate = fixture.entries.get('copy-end').node;
+  assert.equal(duplicate.getObjectByName('Prix • alixBio').visible, true);
+  assert.equal(group.getObjectByName('Prix • alixBio').visible, false);
+  for (const { productId, foot } of positions) {
+    const crate = duplicate.getObjectByName('copy-end-' + productId);
+    assert.ok(crate);
+    assert.ok(foot ? crate.position.y < 0.2 : crate.position.y > 0.5);
+  }
+  assert.equal(count(duplicate, 'Étui ajouré • Corse 500 g'), 40);
+  assert.equal(count(duplicate, 'Filet rouge à mailles losangées'), 6);
+  assert.equal(count(duplicate, 'Film soudé'), 24);
+  fixture.commit(stand.id, { x: x + 2, z: z - 1, yaw: 0 });
+  assert.equal(nodes[15].position.x, 2);
+  assert.equal(nodes[15].position.z, 4);
+  assert.ok(Math.abs(nodes[0].position.x - (x + 1)) < 1e-7);
+  assert.ok(Math.abs(nodes[12].position.x - (x + 1)) < 1e-7);
+  assert.deepEqual(fixture.location('copy-end'), copy);
+  lowerEditor.load({});
+  fixture.apply({});
+  fixture.dispose();
+});
+
+test('the twelve new views follow the end cap while starting walks in the aisle', () => {
+  for (const tile of [0.58, 0.60, 0.624]) {
+    const plan = roomPlan(tile), views = roomViews(plan);
+    const keys = Object.keys(views).slice(Object.keys(views).indexOf('clementines'));
+    assert.equal(keys.length, 12);
+    for (const id of keys) {
+      assert.ok(decemberVisit.views[id]);
+      assert.equal(views[id].fixture, 'mandarins');
+      assert.equal(views[id].followYaw, true);
+      assert.ok(views[id].start.x > plan.citrusEnd + 0.25);
+    }
+  }
+});
