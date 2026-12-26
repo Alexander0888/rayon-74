@@ -161,6 +161,25 @@ test('pre-split December exports preserve all 24 keys, including an occupied fir
   assert.equal(count(root, 'Prix •'), 19);
 });
 
+test('undoing an orchard reset cannot restore a selection on a hidden BIO half', () => {
+  const legacy = { 'golden-1': { slot: '2:12', yaw: Math.PI }, 'swiss-24': { slot: '1:1', yaw: 0 } };
+  const load = (crates) => editors.forEach((editor) => editor.load(crates));
+  load(legacy);
+  load({}); // Reset exposes both halves. History restores selection by product ID.
+  const ids = ['verger-pommeJauneBio', 'verger-galaBio'];
+  const selected = ids.map((id) => split.itemById(id));
+  assert.deepEqual(selected.map((item) => item.type), ['pommeJauneBio', 'galaBio']);
+
+  load(legacy); // Undo
+  for (const id of ids) assert.equal(split.itemById(id), null);
+  assert.equal(full.itemById('golden-1').type, 'bioPair');
+  assert.deepEqual(full.record(), legacy);
+
+  load({}); // Redo
+  assert.equal(full.itemById('golden-1'), null);
+  assert.deepEqual(ids.map((id) => split.itemById(id)), selected);
+});
+
 test('the cabinet carries slot stock and a fresh copy, leaving a removed crate on the tiles', () => {
   const fixtures = createFixtureEditor(root, [{ ...stand, node: group, proxy, overhangs, height: 1.23,
     follow: (p) => editors.forEach((editor) => editor.setStandPose(p)), copyStock }], room.bounds, {});

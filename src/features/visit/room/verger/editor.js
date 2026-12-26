@@ -72,7 +72,9 @@ export function orchardEditors(root, stand, proxy, bounds, models) {
     'itemById', 'record', 'step', 'rotate', 'floorCrates']) {
     whole[key] = (...args) => active[key](...args);
   }
-  const { pick } = split;
+  // Undo and redo restore selections by ID without picking the object again.
+  const { pick, itemById } = split;
   split.pick = (...args) => small.visible ? pick(...args) : null;
+  split.itemById = (id) => small.visible ? itemById(id) : null;
   return [whole, split];
 }
