@@ -1,6 +1,7 @@
-import { cylinder, plane, rounded, tau, tubes } from '../../model.js';
+import { plane, rounded, tau, tubes } from '../../model.js';
 import { shape, withDetailLevels } from '../champignons/surface.js';
 import { deck } from './layout.js';
+import { lemongrass } from './lemongrass.js';
 import { sizes, surface } from './profiles.js';
 
 const { sin, cos, PI } = Math;
@@ -98,16 +99,5 @@ export function edgePacks(model, m, print) {
     box.put(rounded, m.film, [0, 0, 0], [0.233, 0.172, 0.081]);
   }
 
-  // The pale stalks rest lengthwise inside the oak edging, next to the kumquats.
-  for (let i = 0; i < 5; i++) {
-    const stick = model.child([0.824 + i * 0.039, deck + 0.0135, 0.353 + 0.009 * sin(i * 3)],
-      [-PI / 2, 0.087 * sin(i * 3.5), 0, 'YXZ']);
-    for (const side of [-1, 1]) {
-      stick.put(cylinder, m.plain, [side * 0.007, 0, 0], [0.0064, 0.26, 0.0064], undefined, 0xe1e7ac);
-      stick.put(cylinder, m.sleeves, [side * 0.007, -0.087, 0], [0.008, 0.083, 0.008]);
-    }
-    stick.put(rounded, m.film, [0, 0, 0], [0.033, 0.269, 0.027]);
-    stick.put(cylinder, m.cream, [0, -0.052, 0], [0.0169, 0.033, 0.0124]);
-    print.put(stick, plane, m.ink, 23, [0, -0.052, 0.0126], [0.025, 0.032, 1]);
-  }
+  lemongrass(model, m, print);
 }

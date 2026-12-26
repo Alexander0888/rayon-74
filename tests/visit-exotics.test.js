@@ -15,7 +15,7 @@ import { tropicalMaterials } from '../src/features/visit/room/tropical/surface.j
 
 const near = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) <= tolerance, a + ' ≠ ' + b);
 const m = Object.fromEntries(['oak', 'pine', 'wire', 'steel', 'iron', 'brass', 'dark', 'cream', 'sleeves',
-  'plain', 'net', 'produce', 'mesh', 'film', 'ink', 'contact'].map(name => [name, new THREE.MeshStandardMaterial()]));
+  'plain', 'net', 'produce', 'mesh', 'film', 'sachet', 'ink', 'contact'].map(name => [name, new THREE.MeshStandardMaterial()]));
 const cart = exoticCart(m, {});
 cart.updateMatrixWorld(true);
 const stock = {
@@ -183,6 +183,102 @@ test('exactly three free-standing wicker baskets carry packed avocado, seven pin
       const pitch = [0.0577, 0, 0.0595][i];
       near(low, contents.position.y + Math.floor(j / [4, 7, 5][i]) * pitch, 0.0005);
     }
+  }
+});
+
+test('every variety and the lemongrass have a slate, including the two recovered tickets', () => {
+  const cells = [];
+  cart.traverseVisible(mesh => {
+    if (mesh.material === m.ink && mesh.geometry.type === 'PlaneGeometry') {
+      cells.push(...mesh.geometry.getAttribute('cell').array);
+    }
+  });
+  const prices = cells.filter(i => i < 20 || i === 28 || i === 29);
+  assert.deepEqual(prices.sort((a, b) => a - b), [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 28, 29,
+  ]);
+});
+
+test('the five lemongrass sachets enclose three narrow stems apiece on the deck', () => {
+  const [sticks] = batches(cart, 'Tige de citronnelle');
+  const [film] = batches(cart, 'Film • citronnelle');
+  const [labels] = batches(cart, 'Étiquette • citronnelle');
+  assert.equal(sticks.count, 15);
+  assert.equal(film.count, 5);
+  assert.equal(labels.count, 5);
+  assert.equal(film.material, m.sachet);
+  const p = new THREE.Vector3();
+  for (let i = 0; i < film.count; i++) {
+    const transform = instance(film, i);
+    const inverse = transform.clone().invert();
+    const filmBox = new THREE.Box3();
+    const surface = film.geometry.attributes.position;
+    for (let j = 0; j < surface.count; j++) filmBox.expandByPoint(p.fromBufferAttribute(surface, j).applyMatrix4(transform));
+    near(filmBox.min.y, deck + (i === 4 ? 0.012 : 0), 0.0005);
+    assert.equal(labels.geometry.attributes.cell.getX(i), 23);
+    for (let j = 0; j < 3; j++) {
+      const local = inverse.clone().multiply(instance(sticks, i * 3 + j));
+      const stemBox = new THREE.Box3(), vertices = sticks.geometry.attributes.position;
+      for (let k = 0; k < vertices.count; k++) stemBox.expandByPoint(p.fromBufferAttribute(vertices, k).applyMatrix4(local));
+      const dimensions = stemBox.getSize(new THREE.Vector3());
+      assert.ok(dimensions.z < 0.011 && dimensions.y < 0.216);
+      assert.ok(stemBox.min.y > -0.114 && stemBox.max.y < 0.114);
+      assert.ok(stemBox.min.x > -0.018 && stemBox.max.x < 0.018);
+      assert.ok(stemBox.min.z > -0.0062 && stemBox.max.z < 0.0062);
+    }
+  }
+});
+
+test('each pineapple has one central crown above its shoulders at both detail levels', () => {
+  const basket = floor[1].node;
+  basket.updateWorldMatrix(true, true);
+  const group = basket.getObjectByName('pineapple');
+  const lod = group.children.find(o => o.isLOD);
+  const p = new THREE.Vector3();
+  for (const { object } of lod.levels) {
+    const meshes = name => object.children.filter(o => o.geometry.name === name);
+    const [rinds] = meshes('Ananas'), [cores] = meshes('Cœur de la couronne');
+    assert.equal(rinds.count, 7);
+    assert.equal(cores.count, rinds.count);
+    const bodies = [];
+    for (let i = 0; i < rinds.count; i++) {
+      const transform = instance(rinds, i);
+      const size = transform.getMaxScaleOnAxis();
+      const vertices = rinds.geometry.attributes.position;
+      let radius = 0, height = 0, bottom = Infinity;
+      for (let j = 0; j < vertices.count; j++) {
+        p.fromBufferAttribute(vertices, j);
+        radius = Math.max(radius, Math.hypot(p.x, p.z));
+        height = Math.max(height, p.y);
+        bottom = Math.min(bottom, p.applyMatrix4(transform).y);
+      }
+      assert.ok(2 * radius * size < 0.13 && height * size < 0.167);
+      near(bottom, group.position.y, 0.0002);
+      const inverse = transform.clone().invert();
+      const base = new THREE.Vector3().setFromMatrixPosition(instance(cores, i)).applyMatrix4(inverse);
+      near(base.y, height);
+      near(Math.hypot(base.x, base.z), 0);
+      bodies.push({ inverse, height, leaves: 0 });
+    }
+    for (const mesh of meshes('Feuille d’ananas')) {
+      for (let j = 0; j < mesh.count; j++) {
+        const leaf = instance(mesh, j);
+        const origin = new THREE.Vector3().setFromMatrixPosition(leaf);
+        const body = bodies.find(({ inverse, height }) => {
+          p.copy(origin).applyMatrix4(inverse);
+          return p.y > height && p.y < height + 0.027 && Math.hypot(p.x, p.z) < 0.009;
+        });
+        assert.ok(body, 'leaf missing central stem');
+        const local = body.inverse.clone().multiply(leaf);
+        const vertices = mesh.geometry.attributes.position;
+        for (let k = 0; k < vertices.count; k++) {
+          p.fromBufferAttribute(vertices, k).applyMatrix4(local);
+          assert.ok(p.y > body.height, 'blade enters the rind');
+        }
+        body.leaves++;
+      }
+    }
+    for (const b of bodies) assert.equal(b.leaves, 33);
   }
 });
 

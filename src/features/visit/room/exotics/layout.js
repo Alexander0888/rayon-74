@@ -58,10 +58,10 @@ export function exoticViews({ cart }, view) {
     shot.start = view(walk.x, walk.z, 1.57, ...target).start;
     return { ...shot, frameWidth, followYaw: true };
   }
-  function floor(type, dx, dz, height, fov, frameWidth) {
+  function floor(type, dx, dz, height, fov, frameWidth, lift = type === 'pineapple' ? 0.067 : 0.096) {
     const basket = baskets.find((item) => item.type === type);
     const x = cart.x + basket.dx, z = cart.z + basket.dz;
-    const aim = [x, z, basket.h + (type === 'pineapple' ? 0.067 : 0.096), fov, basket.id];
+    const aim = [x, z, basket.h + lift, fov, basket.id];
     const shot = view(x + dx, z + dz, height, ...aim);
     shot.start = view(x + 0.397, z - 0.769, 1.57, ...aim).start;
     return { ...shot, frameWidth, followYaw: true };
@@ -83,5 +83,8 @@ export function exoticViews({ cart }, view) {
     rouesCharrette: camera([0.972, 0.432, 1.923], [0.06, 0.52, 0.065], 38.5, 2.64),
     litchisEnBarquettes: floor('litchiPack', 0.357, -0.493, 1.518, 37.5, 0.673),
     ananasEnPanier: floor('pineapple', 0.059, -1.161, 1.302, 40.2, 1.367),
+    citronnelle: camera([0.974, 1.557, 0.936], [0.792, 0.953, 0.377], 40.8, 0.736),
+    pitahayaJaune: camera([-0.659, 1.764, 0.22], [-0.378, 1.37, -0.378], 33.8, 0.567),
+    couronneAnanas: floor('pineapple', 0.314, -0.714, 1.163, 34.1, 0.71, 0.089),
   };
 }

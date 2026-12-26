@@ -67,7 +67,7 @@ export async function loadExotics(stock, renderer, signal, cart) {
       #include <opaque_fragment>
     `);
   };
-  const ink = mapped(stock, maps.print, 4, 7, { inset: 0.012, light: 0.58, response: 0.336 });
+  const ink = mapped(stock, maps.print, 4, 8, { inset: 0.012, light: 0.58, response: 0.336 });
   const contact = stock.material({ color: 0x1f1612, transparent: true, depthWrite: false });
   contact.defines = { USE_UV: '' };
   contact.onBeforeCompile = (shader) => {
@@ -77,6 +77,21 @@ export async function loadExotics(stock, renderer, signal, cart) {
     `);
   };
   const film = clearFilm(stock, true);
+  const sachet = clearFilm(stock, true);
+  const finish = sachet.onBeforeCompile;
+  sachet.customProgramCacheKey = () => 'exotics-herb-sleeve';
+  sachet.onBeforeCompile = (shader) => {
+    finish(shader);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      // Faint longitudinal folds and two pressed, ribbed ends.
+      float seal = smoothstep(.914, .972, end.y);
+      float fold = sin(sheet.x*125. + phase + 2.*sin(sheet.y*24.) + crease);
+      float ridge = smoothstep(.91,1.,fold) * (.52 + .47*sin(sheet.y*42.));
+      float seamLight = seal*(.18+.26*pow(abs(sin(145.*sheet.x)),6.));
+      diffuseColor.a = min(.94, diffuseColor.a*1.22 + .051 + seamLight + .29*ridge);
+      #include <opaque_fragment>
+    `);
+  };
   const mesh = stock.material({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
   const net = stock.material({ color: 0xfffbee, roughness: 0.67, side: THREE.DoubleSide });
   const oak = stock.material({}).copy(cart.oak);
@@ -84,5 +99,5 @@ export async function loadExotics(stock, renderer, signal, cart) {
   const iron = stock.material({ color: 0x373538, metalness: 0.38, roughness: 0.43 });
   const shaded = { produce, mesh, net, oak, pine };
   for (const [key, material] of Object.entries(shaded)) shelter(material, light, key);
-  return { ...shaded, ink, film, iron, contact };
+  return { ...shaded, ink, film, sachet, iron, contact };
 }

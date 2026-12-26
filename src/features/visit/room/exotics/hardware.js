@@ -105,11 +105,21 @@ export function wireBaskets(root, m, print) {
     const bowl = root.child([x, y, z]);
     if (raised) root.put(stand, m.wire, [x, base, z]);
     bowl.put(wire, m.wire, [0, 0, 0]);
-    if (type === 'cassava' || type === 'yellow') continue;
+    // Two additional slates. The original atlas slots 10 and 16 are
+    // already used by the lemongrass and the floor basket of litchis.
+    if (type === 'cassava') {
+      card(bowl, m, print, 28, 0.46, 0.129, 0.192, -0.64, 0.017);
+      continue;
+    }
+    if (type === 'yellow') {
+      card(bowl, m, print, 29, -0.18, 0.149, 0.19, -0.49, -0.035);
+      continue;
+    }
     const angle = type === 'xxl' ? 0.72 : type === 'pitaya' ? -0.122 : 0.234 * sin(i * 4.09 + 0.97);
     const level = crate ? (raised ? 0.151 : 0.177) : raised ? 0.128 : 0.089;
     card(bowl, m, print, i, angle, level + 0.012 * sin(i * 1.75),
       crate ? 0.19 : 0.183, -0.48 + 0.129 * sin(i * 3.85), 0.098 * cos(5 * i));
   }
-  card(root.child([0.91, deck - 0.034, 0.352]), m, print, 10, 0, 0.119, 0.177, -0.38, 0);
+  // Clip the price to the oak lip so the packet labels stay visible.
+  card(root.child([0.91, deck + 0.044 - rim, 0.522 - radius]), m, print, 10, 0, 0.15, 0.189, -0.46, 0);
 }
