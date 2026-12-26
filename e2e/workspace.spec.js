@@ -400,6 +400,20 @@ test('December imports stay local and restores are independent across produce st
   expect(await saved()).toEqual(defaultDecemberLayout());
   await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
   expect(await saved()).toEqual(draft);
+
+  // Older December exports have the same revision but a smaller coffee machine.
+  const rotated = { x: 18.416, z: 10.41, yaw: -5 * Math.PI / 12 };
+  await upload(JSON.stringify({ ...draft, fixtures: { ...draft.fixtures, nespresso: rotated } }));
+  const corrected = await saved();
+  expect(corrected.fixtures.nespresso).toMatchObject({ z: rotated.z, yaw: rotated.yaw });
+  expect(corrected.fixtures.nespresso.x).toBeLessThan(rotated.x);
+  expect(corrected.fixtures['berry-basket']).toEqual(pose);
+  await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+  expect(await saved()).toEqual(draft);
+  await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
+  expect(await saved()).toEqual(corrected);
+  await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+
   const crates = {
     'choux-navet-1:1:1': { slot: 'choux:2:1:1', yaw: 0 }, 'choux-rouge-2:1:1': { slot: 'choux:1:1:1', yaw: 0 },
     'choux-poireau-5:2:1': { slot: 'choux:6:2:1', yaw: 0 }, 'choux-fenouil-6:2:1': { slot: 'choux:5:2:1', yaw: 0 },

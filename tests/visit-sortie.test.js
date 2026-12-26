@@ -6,6 +6,7 @@ import { containsFootprint, overlapsFootprint, worldOffset } from '../src/featur
 import { breadStand } from '../src/features/visit/bakery/layout.js';
 import { roomFixtures } from '../src/features/visit/room/kit.js';
 import { inRoom, roomPlan, roomViews } from '../src/features/visit/room/plan.js';
+import { restoreCoffeeLayout } from '../src/features/visit/room/sortie/coffeeLayout.js';
 import { placeExit } from '../src/features/visit/room/sortie/display.js';
 import { defaultDecemberLayout, parseLayout } from '../src/features/visit/layoutStorage.js';
 
@@ -177,5 +178,75 @@ test('the terminal has two loaded channels and all pastry varieties sit on the s
       assert.ok(Math.abs(height - .008) < 1e-6, kind);
     }
   }
+  editor.dispose();
+});
+
+test('older Nespresso rotations clear the new shelves without drifting on another import', () => {
+  for (const tile of [.58, .60, .624]) {
+    const { editor, room } = assemble(tile);
+    const coffee = room.exit.coffee;
+    for (let i = 0; i < 24; i++) {
+      const yaw = coffee.yaw + i * Math.PI / 12;
+      const old = { ...coffee, x: room.woodEdge + 1.02, yaw };
+      const saved = { ...defaultDecemberLayout(), fixtures: { nespresso: old } };
+      editor.apply(saved.fixtures);
+      assert.equal(editor.rotate('nespresso', 0, []), null);
+      const fixed = restoreCoffeeLayout(saved, editor, []);
+      assert.equal(saved.fixtures.nespresso.x, room.woodEdge + 1.02);
+      assert.equal(fixed.fixtures.nespresso.yaw, yaw);
+      assert.equal(fixed.fixtures.nespresso.z, old.z);
+      editor.apply(fixed.fixtures);
+      assert.ok(editor.rotate('nespresso', 0, []));
+      assert.equal(restoreCoffeeLayout(fixed, editor, []), fixed);
+    }
+    editor.dispose();
+  }
+});
+
+test('a legacy Nespresso copy moves beside the original, keeping existing copies and other edits', () => {
+  const { editor, room } = assemble();
+  const { coffee } = room.exit;
+  const copy = { ...coffee, x: 17.811 };
+  const keep = { ...coffee, x: 6, z: 5 };
+  const saved = { ...defaultDecemberLayout(), copies: { 'copy-1': 'nespresso', 'copy-2': 'nespresso' },
+    fixtures: { 'copy-1': copy, 'copy-2': keep, 'gift-cart': { x: 6, z: 12, yaw: 1 } },
+    crates: { 'red-14': { slot: '2:12', yaw: 0 } } };
+  const snapshot = structuredClone(saved);
+  editor.apply(saved.fixtures, saved.copies);
+  const fixed = restoreCoffeeLayout(saved, editor, []);
+  assert.deepEqual(saved, snapshot);
+  assert.deepEqual(fixed.copies, saved.copies);
+  assert.deepEqual(fixed.crates, saved.crates);
+  assert.deepEqual(fixed.fixtures['copy-2'], keep);
+  assert.deepEqual(fixed.fixtures['gift-cart'], saved.fixtures['gift-cart']);
+  assert.ok(!Object.hasOwn(fixed.fixtures, 'nespresso'));
+  assert.equal(fixed.fixtures['copy-1'].yaw, copy.yaw);
+  assert.equal(fixed.fixtures['copy-1'].x, coffee.x);
+  editor.apply(fixed.fixtures, fixed.copies);
+  for (const id of ['nespresso', 'copy-1', 'copy-2']) assert.ok(editor.rotate(id, 0, []));
+  for (const shot of Object.values(roomViews(room)).filter(v => v.fixture === 'nespresso')) {
+    assert.ok(editor.pathOpen(shot.eye[0], shot.eye[2]));
+    assert.ok(editor.pathOpen(shot.start.x, shot.start.z));
+  }
+  assert.equal(restoreCoffeeLayout(fixed, editor, []), fixed);
+  editor.dispose();
+});
+
+test('a valid custom coffee pose stays put and a blocked import never mutates the source', () => {
+  const { editor, room } = assemble();
+  const saved = { ...defaultDecemberLayout(), fixtures: { nespresso: { ...room.exit.coffee, x: 17.68 } } };
+  editor.apply(saved.fixtures);
+  assert.equal(restoreCoffeeLayout(saved, editor, []), saved);
+  const old = { ...saved, fixtures: { nespresso: { ...room.exit.coffee, x: 18.416 } } };
+  editor.apply(old.fixtures);
+  const crate = { ...room.exit.coffee, w: .4, d: .4 };
+  const fixed = restoreCoffeeLayout(old, editor, [crate]);
+  assert.ok(fixed);
+  editor.apply(fixed.fixtures);
+  assert.ok(editor.rotate('nespresso', 0, [crate]));
+  editor.apply(old.fixtures);
+  assert.equal(restoreCoffeeLayout(old, editor, [{ ...crate, w: 20, d: 20 }]), null);
+  assert.equal(editor.location('nespresso').x, 18.416);
+  assert.equal(old.fixtures.nespresso.x, 18.416);
   editor.dispose();
 });

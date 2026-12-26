@@ -14,6 +14,7 @@ import { makeMaterials } from './materials.js';
 import { makeTree } from './tree.js';
 import { buildWorld } from './world.js';
 import { room } from '../room/plan.js';
+import { restoreCoffeeLayout } from '../room/sortie/coffeeLayout.js';
 import { christmasFixtures, treeFixture } from './fixtures.js';
 import { createInventory } from './inventory.js';
 import { itemTop, noelBounds, onSurface, placementOnRay, placementSurfaces, rearrange, supportedHeight, withinAisle } from './arrangement.js';
@@ -121,7 +122,13 @@ export async function openChristmasViewer(canvas, {
     return crateEditor(key)?.itemById(key.id) ?? null;
   }
 
-  function applyLayout(layout, key = selectionKey(), remember = true) {
+  function restoreCoffee(layout) {
+    const next = restoreCoffeeLayout(layout, fixtures, floorCrates());
+    if (next && next !== layout) fixtures.apply(next.fixtures, next.copies);
+    return next;
+  }
+
+  function applyLayout(layout, key = selectionKey(), { remember = true, importing = false } = {}) {
     cancelGesture();
     const before = storage.state;
     if (layout.fixtures !== before.fixtures || layout.copies !== before.copies) {
@@ -130,16 +137,28 @@ export async function openChristmasViewer(canvas, {
     if (layout.crates !== before.crates || layout.copies !== before.copies) {
       loadCrates(layout.crates, layout.copies);
     }
+    if (december && importing) {
+      layout = restoreCoffee(layout);
+      if (!layout) {
+        // A crowded import must not leave a partially applied arrangement.
+        fixtures.apply(before.fixtures, before.copies);
+        loadCrates(before.crates, before.copies);
+        select(resolveSelection(selectionKey()));
+        changed();
+        return false;
+      }
+    }
     if (layout.christmas !== before.christmas) showItems(layout.christmas ?? originalItems());
     persistLayout(layout, remember);
     select(resolveSelection(key));
     changed();
+    return true;
   }
 
   function historyStep(direction) {
     if (!editing) return;
     const layout = history[direction]();
-    if (layout) applyLayout(layout, selectionKey(), false);
+    if (layout) applyLayout(layout, selectionKey(), { remember: false });
   }
 
   function floorCrates(excluded) {
@@ -558,8 +577,7 @@ export async function openChristmasViewer(canvas, {
     if (!editing) return false;
     const layout = parseLayout(text, december);
     if (!layout) return false;
-    applyLayout(layout, null);
-    return true;
+    return applyLayout(layout, null, { importing: true });
   }
   function inspect() {
     if (!selected || selected.kind) return;
@@ -845,6 +863,10 @@ export async function openChristmasViewer(canvas, {
       camera, orbit, bounds, fixtures, showDepartment, fog: scene.fog, canWalk: fixedPath, views: department?.views,
     });
     loadCrates(storage.state.crates, storage.state.copies);
+    if (december) {
+      const restored = restoreCoffee(storage.state);
+      if (restored && restored !== storage.state) persistLayout(restored, false);
+    }
     if (department && hudLayer) {
       hud = createHudScene({
         scene, camera, getSources: () => department.hudSources, layer: hudLayer, orbit, redraw: requestDraw,
@@ -945,7 +967,7 @@ export async function openChristmasViewer(canvas, {
       importArrangement,
       resetLayout(layout) {
         history.clear();
-        applyLayout(layout, null, false);
+        applyLayout(layout, null, { remember: false });
       },
     };
   } catch (error) {

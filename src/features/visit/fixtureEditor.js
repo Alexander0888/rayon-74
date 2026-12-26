@@ -133,11 +133,10 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
     return spec && !spec.fixed ? { id, kind: 'fixture', type: spec.type ?? id, source: spec.source } : null;
   }
 
-  function valid(spec, target, obstacles, excludeSource = true) {
+  function fitsAmong(spec, target, others) {
     const boxes = volumes(spec, target);
     if (spec.fixed || !boxes.every((box) => containsFootprint(bounds, box))) return false;
     if (spec.floorCover) return true;
-    const others = footprints(excludeSource ? spec.id : undefined, true).concat(obstacles);
     return !boxes.some((box) => others.some((other) => {
       if (spec.panel && entries.get(other.id)?.panel) {
         return overlapsFootprint({ ...box, w: box.w - .08, d: .055 }, { ...other, w: other.w - .08, d: .055 });
@@ -149,9 +148,13 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
     }));
   }
 
+  function valid(spec, target, obstacles, excludeSource = true) {
+    return fitsAmong(spec, target, footprints(excludeSource ? spec.id : undefined, true).concat(obstacles));
+  }
+
   apply(saved, copies);
   return {
-    entries, location: (id) => locations.get(id), apply, pick, footprints, itemById,
+    entries, location: (id) => locations.get(id), apply, pick, footprints, itemById, fitsAmong,
     copyDestination(id, obstacles) {
       const spec = entries.get(id);
       return nearbyPose(locations.get(id), spec, (pose) => valid(spec, pose, obstacles, false));
