@@ -556,7 +556,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           }}>
           <canvas
             key={attempt} ref={canvas} className="noel-canvas" tabIndex={ready?0:-1}
-            aria-hidden={!ready} aria-label={focus?.label ?? scene.canvas} aria-describedby="noel-help" data-ready={ready}
+            aria-hidden={!ready} aria-label={focus?.action?.planet ? visitFocus.planet : focus?.label ?? scene.canvas} aria-describedby="noel-help" data-ready={ready}
           />
           {showHud && <ProductHudLayer hud={hud} account={account} />}
           {december && ready && viewer.current?.focus && (
@@ -652,7 +652,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
         </div>
         <figcaption className="noel-caption">
           <span id="noel-help">
-            {ready && (focus ? <span className="noel-desktop-help">{visitFocus.keyboard}</span> : mode==='walk' ? (
+            {ready && (focus ? <span className="noel-desktop-help">{focus.action?.planet ? visitFocus.planetKeyboard : visitFocus.keyboard}</span> : mode==='walk' ? (
               <>{copy.walkHelp} <span className="noel-desktop-help">{copy.keyboardWalkHelp}</span></>
             ) : (
               <><span className="noel-desktop-help">{copy.desktopHelp}{mode === 'free' && ' ' + copy.keyboardFlightHelp}</span><span className="noel-touch-help">{copy.touchHelp}</span></>

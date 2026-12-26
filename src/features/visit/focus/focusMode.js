@@ -33,7 +33,14 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
   });
 
   function launch(index) {
-    if (active?.phase !== 'inspect' || active.action?.active) return;
+    if (active?.phase !== 'inspect' || active.exiting) return;
+    if (active.action.active) {
+      active.action.enterPlanet(index, active.scene, renderer, motion.matches, () => {
+        active.time = null;
+        canvas.focus({ preventScroll: true });
+      });
+      return;
+    }
     active.controls.align(.864);
     const upcoming = active.action.launch(index, size(), motion.matches);
     // New materials can compile in parallel during the anticipation,
@@ -43,7 +50,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
   }
 
   function gather(fast = false) {
-    if (!active?.action?.active || (active.exiting && !fast)) return;
+    if (!active?.action?.active || active.action.visiting || (active.exiting && !fast)) return;
     active.controls.align(fast ? .59 : 1.4);
     active.action.gather(fast);
     active.time = performance.now();
@@ -81,10 +88,16 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const action = target.createAction?.(subject, notify);
     scene.add(backdrop.screen, subject.pivot);
     const controls = inspectionControls(canvas, target.angle, {
-      motion, signal: controller.signal, ready: () => active?.phase === 'inspect' && !active.exiting, close, redraw,
+      motion, signal: controller.signal,
+      ready: () => active?.phase === 'inspect' && !active.exiting && !action?.visiting, close, redraw,
       pick: action?.pick, tap: launch, hover: action?.hover,
     });
     motion.addEventListener('change', notify, { signal: controller.signal });
+    document.addEventListener('visibilitychange', () => {
+      active.time = null;
+      if (document.hidden) action?.silence();
+      else redraw();
+    }, { signal: controller.signal });
     active = {
       target, controller, subject, scene, backdrop, lights, controls, action, exiting: false,
       phase: 'opening', progress: 0, time: null, cycle: 0, replay: false,
@@ -98,6 +111,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
 
   function close(replay = false) {
     if (!active) return;
+    if (active.action?.visiting) return active.action.leavePlanet();
     active.replay = replay;
     if (active.phase === 'closing') return;
     if (active.action?.active) {
@@ -131,9 +145,23 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
 
   // Called from the tour's existing requestAnimationFrame, never a second loop.
   function draw(time) {
+    if (document.hidden) return false;
+    // Include all passes, including depth/blur and the optional flight.
+    const autoReset = renderer.info.autoReset;
+    renderer.info.autoReset = false;
+    renderer.info.reset();
+    try {
+      return paint(time);
+    } finally {
+      renderer.info.autoReset = autoReset;
+    }
+  }
+
+  function paint(time) {
     const s = active;
     const dt = s.time === null ? 0 : clamp((time - s.time) / 1000, 0, .075);
     s.time = time;
+    if (s.action?.visiting) return s.action.drawPlanet(dt, motion.matches);
     const step = motion.matches ? 1 : dt / (s.exiting ? .94 : settings.duration);
     if (s.phase === 'opening') {
       s.progress = Math.min(1, s.progress + step);
@@ -180,25 +208,16 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const onShelf = p < .065;
     const relight = s.lights.update(strength, settings.lighting, onShelf, action?.amount);
 
-    // Report all passes (including the initial depth and blur passes) to
-    // the existing frame meter. Normal on-demand frames retain autoReset.
-    const autoReset = renderer.info.autoReset;
-    renderer.info.autoReset = false;
-    renderer.info.reset();
-    try {
-      if (dirty) {
-        s.backdrop.capture(camera, width, height, s.subject.span);
-        dirty = false;
-      }
-      s.backdrop.update(camera, settings, strength, smoothstep(p, .17, .43), width, height, action ? action.lift * .23 : 0);
-      const { pivot, animated } = s.subject;
-      pivot.updateMatrix();
-      renderer.shadowMap.needsUpdate = !onShelf && (relight || animated || Boolean(action) || !s.shadowPose.equals(pivot.matrix));
-      s.shadowPose.copy(pivot.matrix);
-      renderer.render(s.scene, s.subject.view);
-    } finally {
-      renderer.info.autoReset = autoReset;
+    if (dirty) {
+      s.backdrop.capture(camera, width, height, s.subject.span);
+      dirty = false;
     }
+    s.backdrop.update(camera, settings, strength, smoothstep(p, .17, .43), width, height, action ? action.lift * .23 : 0);
+    const { pivot, animated } = s.subject;
+    pivot.updateMatrix();
+    renderer.shadowMap.needsUpdate = !onShelf && (relight || animated || Boolean(action) || !s.shadowPose.equals(pivot.matrix));
+    s.shadowPose.copy(pivot.matrix);
+    renderer.render(s.scene, s.subject.view);
     return s.phase !== 'inspect' || (action ? action.moving : floating) || inMotion || shifting || customMotion;
   }
 
@@ -208,6 +227,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     resetLens() { lens = null; },
     replay: () => close(true),
     gather: () => gather(),
+    nextView: () => active?.action?.nextView(),
     toggleSound: () => active?.action?.toggleSound(),
     specialPose: () => active?.action?.specialPose(),
     reserve(top, bottom) {

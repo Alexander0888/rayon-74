@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { envelope, layoutFor } from './orbits.js';
+import { envelope, layoutFor, specialIndex } from './orbits.js';
 
 const { clamp, smoothstep } = THREE.MathUtils;
 
@@ -44,7 +44,7 @@ export function galaxyProjection({ hero, pivot, view }) {
     return layout;
   }
 
-  function repel(fruit, dt) {
+  function repel(fruit, dt, orbit = false) {
     let front = -Infinity;
     if (point) {
       // Use the previous *visible* pose and lens, including manual rotation,
@@ -66,7 +66,10 @@ export function galaxyProjection({ hero, pivot, view }) {
     for (const f of fruit) {
       direction.set(0, 0, 0);
       if (point && f.distance < 1 && f.z > front - .235 && Number.isFinite(front)) {
-        const strength = (1 - smoothstep(f.distance, .09, 1)) * smoothstep(f.z - front, -.235, -.018);
+        // Leave room for the tip of the leaf while aiming. Neighbours
+        // keep their usual displacement, including in front of the leaf.
+        const response = orbit && f.index === specialIndex ? smoothstep(f.distance, .63, .86) : 1;
+        const strength = response * (1 - smoothstep(f.distance, .09, 1)) * smoothstep(f.z - front, -.235, -.018);
         direction.set(f.dx + .047 * Math.sin(f.wave), f.dy + .066, .08)
           .setLength(strength * .076).applyQuaternion(unturn);
       }

@@ -88,8 +88,10 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     pointers.delete(event.pointerId);
     const start = candidate;
     candidate = null;
-    if (ready() && start && event.type === 'pointerup' && event.timeStamp - start.time < 480 &&
-      Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 5 && pick?.(point(event)) === start.id) {
+    if (ready() && start && event.type === 'pointerup' && canvas.hasPointerCapture(event.pointerId) &&
+      event.timeStamp - start.time < 480 &&
+      Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 5 &&
+      document.elementFromPoint(event.clientX, event.clientY) === canvas && pick?.(point(event), start.id) === start.id) {
       tap(start.id);
     } else if (p.touch && event.type === 'pointerup' && !pointers.size) {
       hover?.(point(event), true);
@@ -119,7 +121,7 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
   function key(event) {
     if (event.key === 'Escape') {
       event.preventDefault();
-      close();
+      if (!event.repeat) close();
       return;
     }
     if (event.altKey || event.ctrlKey || event.metaKey || !ready() || event.target.closest?.(field)) return;

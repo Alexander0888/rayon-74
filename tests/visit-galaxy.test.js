@@ -268,3 +268,97 @@ test('assembly keeps its original envelope through a change of orientation', () 
   action.dispose();
   subject.dispose();
 });
+
+test('planet entry uses the frontmost skin, stem owner, leaf edge or drop, with no click-through', () => {
+  const { action, subject, step, batches } = setup();
+  const { skin, stems } = batches;
+  const project = (mesh, index, p = new THREE.Vector3()) => p.applyMatrix4(instance(mesh, index))
+    .applyMatrix4(mesh.matrixWorld).project(subject.view);
+  // Seed the raycaster with the packed bounding spheres before the instances move.
+  assert.equal(action.pick(project(skin, specialIndex)), specialIndex);
+  action.launch(specialIndex, size, false);
+  step(3);
+  assert.equal(action.pick(project(skin, specialIndex)), null);
+  step(1.88);
+  action.pause();
+  const [leaf, drop] = action.specialPose().ornaments.children;
+  const edge = new THREE.Vector3().fromBufferAttribute(leaf.geometry.attributes.position, 30 * 17 + 1);
+  assert.equal(action.pick(edge.applyMatrix4(leaf.matrixWorld).project(subject.view)), specialId);
+  assert.equal(action.pick(drop.getWorldPosition(new THREE.Vector3()).project(subject.view)), specialId);
+  const stem = subject.model.userData.stemOwners.indexOf(specialIndex);
+  const stalk = new THREE.Vector3().fromBufferAttribute(stems.geometry.attributes.position, 45);
+  assert.equal(action.pick(project(stems, stem, stalk)), specialId);
+  assert.equal(action.pick(project(skin, specialIndex)), specialId);
+  assert.equal(action.pick(project(skin, 3)), null);
+  // Twenty left and four up key presses. Apple 7 covers the centre of 49,
+  // but a thin strip between it and apple 10 is visible on the right.
+  const angle = new THREE.Quaternion().setFromEuler(new THREE.Euler(.59 - 4 * .12, .89 - 20 * .12, 0));
+  step(0, size, angle);
+  const hidden = project(skin, specialIndex);
+  const exposed = hidden.clone();
+  exposed.x += 5 * 2 / size.width;
+  assert.equal(action.pick(hidden), null);
+  assert.equal(action.pick(exposed), specialId);
+  assert.equal(action.pick(hidden, specialId), null);
+  action.gather(false);
+  assert.equal(action.pick(exposed), null);
+  action.dispose();
+  subject.dispose();
+});
+
+test('short taps can follow the moving edge into empty space, without enlarging the initial target', () => {
+  const { action, subject, step } = setup();
+  action.launch(3, size, false);
+  step(4.88);
+  const point = new THREE.Vector3().setFromMatrixPosition(action.specialPose().matrix).project(subject.view);
+  point.x += 21 * 2 / size.width;
+  const pressed = action.pick(point);
+  assert.equal(pressed, specialId);
+  step(.16);
+  assert.equal(action.pick(point, pressed), specialId);
+  assert.equal(action.pick(point), null);
+  action.dispose();
+  subject.dispose();
+});
+
+test('cancelling planet preparation preserves the orbit clock, displaced fruit, leaf and prior pause', () => {
+  for (const paused of [false, true]) {
+    const actual = setup(), reference = setup();
+    const { action, subject } = actual;
+    const pose = (run) => [
+      snapshot(run.batches.skin), snapshot(run.batches.stems),
+      run.action.specialPose().ornaments.children[0].matrixWorld.toArray(),
+    ];
+    for (const run of [actual, reference]) {
+      run.action.launch(16, size, false);
+      run.step(6.2);
+      const point = new THREE.Vector3().setFromMatrixPosition(instance(run.batches.skin, 1))
+        .applyMatrix4(run.batches.skin.matrixWorld).project(run.subject.view);
+      run.action.hover(point);
+      run.step(.08);
+      if (paused) run.action.pause();
+    }
+    const before = pose(actual);
+    let restored = 0;
+    action.enterPlanet(specialId, {}, {}, false, () => { restored++; });
+    assert.equal(action.state.planet, 'loading');
+    assert.equal(action.paused, false);
+    action.pause();
+    action.gather(true);
+    action.update(17, size, subject.hero, false);
+    assert.deepEqual(pose(actual), before);
+    action.leavePlanet();
+    assert.equal(restored, 1);
+    assert.equal(action.state.phase, 'orbit');
+    assert.equal(action.paused, paused);
+    actual.step(0);
+    assert.deepEqual(pose(actual), before);
+    reference.action.hover(null);
+    for (const run of [actual, reference]) run.step(.04);
+    assert.deepEqual(pose(actual), pose(reference));
+    for (const run of [actual, reference]) {
+      run.action.dispose();
+      run.subject.dispose();
+    }
+  }
+});

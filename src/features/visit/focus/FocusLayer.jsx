@@ -1,6 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { Box, Maximize, Minimize, Minus, Plus, RotateCcw, SlidersHorizontal, X,
-  Orbit, Package, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+  ArrowLeft, ChevronRight, Orbit, Package, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { christmas, visitFocus as copy } from '../../../content/fr.js';
 import './focus.css';
 
@@ -39,9 +39,11 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
   }, [expanded, focus, tuning]);
   if (!state) return null;
   const { action, exiting } = state;
+  const planet = action?.planet;
 
   return <>
-    <div className="focus-tools" ref={tools} role="group" aria-label={copy.inspect(state.label)} data-galaxy={action?.phase}>
+    <div className="focus-tools" ref={tools} role="group" aria-label={copy.inspect(state.label)}
+      data-galaxy={action?.phase} data-planet={planet}>
       <div className="focus-heading">
         <div className="focus-name">{action
           ? <><Orbit size={21} strokeWidth={1.6} aria-hidden="true" />{copy.galaxy}</>
@@ -54,14 +56,26 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
           <Action className="focus-close" icon={X} label={copy.close} onClick={focus.close} aria-keyshortcuts="Escape" />
         </div>
       </div>
-      {action && <div role="group" aria-label={copy.galaxy} className="focus-orbit">
-        <button type="button" className="focus-gather" disabled={exiting || action.phase === 'gather'} onClick={focus.gather}>
+      {action && <div role="group" aria-label={planet ? copy.planet : copy.galaxy} className="focus-orbit">
+        {planet ? <button type="button" className="focus-gather planet-return" onClick={focus.close}
+          title={copy.toGalaxy} aria-label={copy.toGalaxy} aria-keyshortcuts="Escape">
+          <ArrowLeft size={17} aria-hidden="true" /><span>{copy.toGalaxy}</span>
+        </button> : <button type="button" className="focus-gather" disabled={exiting || action.phase === 'gather'} onClick={focus.gather}>
           <Package size={16} aria-hidden="true" />{copy.gather}
-        </button>
-        <Action icon={action.paused ? Play : Pause} disabled={exiting} onClick={focus.pause}
-          label={action.paused ? copy.resume : copy.pause} />
+        </button>}
+        {action.still != null ? <>
+          <button type="button" className="planet-next" onClick={focus.nextView} title={copy.nextView} aria-label={copy.nextView}>
+            <span aria-live="polite">{action.still + 1}/{action.count}</span><ChevronRight size={16} aria-hidden="true" />
+          </button>
+          <button type="button" className="planet-play" onClick={focus.pause}>
+            <Play size={15} aria-hidden="true" />{copy.startFlight}
+          </button>
+        </> : <Action icon={action.paused ? Play : Pause} disabled={exiting} onClick={focus.pause}
+          label={action.paused ? copy.resume : copy.pause} />}
         <Action icon={action.audible ? Volume2 : VolumeX} disabled={exiting} onClick={focus.toggleSound}
           label={action.audible ? copy.soundOff : copy.soundOn} aria-pressed={action.audible} />
+        {planet && <Action icon={fullscreen ? Minimize : Maximize} label={fullscreen ? christmas.exitFullscreen : christmas.fullscreen}
+          onClick={toggleFullscreen} />}
       </div>}
       <div className="focus-zoom">
         <Action icon={Minus} label={copy.zoomOut} onClick={() => focus.magnify(1 / 1.15)} />

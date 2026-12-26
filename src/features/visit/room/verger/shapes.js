@@ -83,7 +83,7 @@ function fruitProfile(type) {
     }, 8));
     return decals.get(tile);
   }
-  return { skin, stalk, sticker, pear: Boolean(height) };
+  return { sample, skin, stalk, sticker, pear: Boolean(height) };
 }
 
 export function fruitShape(type) {

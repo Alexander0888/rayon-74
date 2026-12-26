@@ -148,3 +148,40 @@
   .focus-tools[data-galaxy] :is(.focus-zoom, .focus-orbit) button:not(.focus-gather) { width: 36px; }
   .focus-tools .focus-gather { padding: 0 8px; font-size: 12px; }
 }
+
+/* Preserve the measured galaxy insets and the development panel while
+   the camera is away. Only the compact flight controls remain interactive. */
+.focus-tools[data-planet] :is(.focus-heading, .focus-zoom),
+.noel-stage:has([data-planet]) .focus-tuner { visibility: hidden; }
+.noel-stage:has([data-planet]) .noel-canvas { cursor: default; }
+.focus-tools[data-planet] .focus-orbit {
+  width: max-content;
+  max-width: 100%;
+  justify-content: center;
+}
+.focus-tools[data-planet] .focus-orbit button:is(.planet-next, .planet-play) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  padding: 0 8px;
+  border-radius: 99px;
+  font: 600 13px/1.15 system-ui, sans-serif;
+  gap: 4px;
+}
+.focus-tools[data-planet] .focus-orbit .planet-play { background: #e8ecd9; }
+.focus-tools[data-planet] .focus-orbit .planet-play:hover { background: #dce4c0; }
+.noel-page:not([data-fullscreen]) .noel-stage .focus-tools[data-planet] .focus-orbit {
+  top: 0;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+@media (max-width: 520px) {
+  .focus-tools[data-planet] .focus-orbit:has(.planet-next) .planet-return span { display: none; }
+  .focus-tools[data-planet] .focus-orbit:has(.planet-next) .planet-return { padding: 0 11px; }
+  .focus-tools[data-planet] .focus-orbit:has(.planet-next) .planet-return svg { display: block; }
+}
+@media (max-width: 390px) {
+  .focus-tools[data-planet] .focus-orbit button:is(.planet-play, .planet-next) { padding: 0 5px; font-size: 12px; }
+}
