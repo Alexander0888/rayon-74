@@ -1,5 +1,6 @@
 import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { standColumns } from './tropical/layout.js';
+import { tomatoViews } from './tomates/layout.js';
 import { clementineViews } from './clementines/layout.js';
 import { orchardViews } from './verger/layout.js';
 import { caseWidth } from './fourM/layout.js';
@@ -208,6 +209,7 @@ export function roomViews(plan = room) {
     olivesBio: olives(-0.381, -0.062, 1.706, -0.55, -0.456, 1.18, 23.3, 0.36),
     olivesMaxi: olives(0.089, 0.098, 1.609, 0.251, -0.407, 1.232, 32.2, 0.482),
     veg: view(mx + 5.15, north + 1.79, 1.79, mx + 2.32, veg - 0.42, 0.7, 60, 'vegetables'),
+    ...tomatoViews(plan, view),
     choux: greens(-0.127, 2.79, 2.206, 0, 0.067, 0.805, 43.7, 4.756),
     racines: greens(-1.527, 1.089, 1.789, -1.321, 0.019, 0.764, 54.4, 1.278),
     feuilles: greens(-0.478, 1.069, 1.786, -0.533, 0.03, 0.789, 54.5, 1.282),

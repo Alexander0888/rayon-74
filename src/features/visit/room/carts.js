@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { Model, cylinder, lathe, randomSource, tau } from '../model.js';
 import { createCart } from '../cart.js';
 import { giftCart } from './choux/giftCart.js';
-import { vegetableBaskets } from './choux/neighbours.js';
 import { makeScale, scaleBounds } from '../equipment/balance.js';
 import { islandScales, scaleSize } from '../equipment/layout.js';
 import { quarter, room } from './plan.js';
@@ -40,7 +39,7 @@ function nutBasket(model, m, x, z, r, h, seed) {
 }
 
 export function cartsAndScales(m, place, vegetables, pumpkins) {
-  const { cart, gift, citrus, north, veg, market } = room;
+  const { cart, gift, citrus, north, market } = room;
   const exotic = createCart(m, { includeFloorBaskets: false });
   place('charrette', exotic, cart, 2.22, 1.15, 1.48, { hudHost: true });
   place('gift-cart', giftCart(m, vegetables, gift.size), gift, 2.144 * gift.size[0], 1.126 * gift.size[2], 1.61);
@@ -48,7 +47,6 @@ export function cartsAndScales(m, place, vegetables, pumpkins) {
     place(id, makeScale(m, pose.sample), pose, scaleSize.w, scaleSize.d, scaleSize.y,
       { type: 'scale', ...scaleBounds });
   }
-  place('gift-baskets', vegetableBaskets(m, vegetables), { x: market.x + 5.27, z: veg - 0.801 }, 0.984, 0.97, 0.994);
   const nuts = new Model();
   place('pumpkin-baskets', pumpkins, { x: market.x + 5.521, z: north + 0.687 }, 1.09, 1.101, 1.071);
   nutBasket(nuts, m, 0, -0.221, 0.219, 0.895, 372);

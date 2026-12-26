@@ -280,6 +280,9 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     const greens = department.editors.filter((e) => e.standId === 'greens');
     if (greens.length !== 2 || greens.some((e) => e.floorCrates().length ||
         e.ids.length !== (e.kind === 'choux-crate' ? 13 : 10))) problems.push('choux display');
+    const soleil = department.editors.filter((e) => e.standId === 'vegetables');
+    if (soleil.length !== 2 || soleil.some((e) => e.ids.length !== 12 || e.floorCrates().length ||
+        Object.keys(e.record()).length) || !editor.entries.has('gift-baskets')) problems.push('summer vegetables');
     editor.dispose();
     tree.dispose();
     department.dispose();
@@ -323,6 +326,9 @@ test('December navigation preserves the previous layout', async ({ page }, info)
     await expect(views).toHaveValue('sauces');
     for (const key of ['coupe', 'bio', 'eisberg', 'melanges', 'bioDetail', 'saucesDetail', 'from4M', 'pizzas',
       'olives', 'olivesNoires', 'olivesVertes', 'olivesMarinees', 'olivesDouces', 'olivesBio', 'olivesMaxi',
+      'legumesDuSoleil', 'depuisCourgettes', 'depuisTomates', 'courgettes', 'courgettesBarquette', 'aubergines',
+      'auberginesViolettes', 'poivrons', 'poivronsRouges', 'padron', 'tomates', 'tomatesGrappe', 'tomatesAnciennes',
+      'tomatesDatterini', 'tomatesCerises', 'paniersDeChoux', 'cimeDiRapa',
       'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter', 'gifts',
       'champignons', 'champignonsEtCourges', 'courges',
       'tropical', 'fruitsDepuisCharrette', 'fruitsDepuisBalance', 'paniersExotiques', 'avocats', 'avocatsDuo',
@@ -368,7 +374,7 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   expect(errors).toEqual([]);
 });
 
-test('December imports stay local and restores are independent on the produce stands', async ({ page }) => {
+test('December imports stay local and restores are independent across produce stands', async ({ page }) => {
   test.setTimeout(150_000);
   const { previous, errors } = await prepareDecemberTour(page);
   await page.goto('/#/visit/decembre?vue=tropical');
@@ -412,9 +418,20 @@ test('December imports stay local and restores are independent on the produce st
     'verger-galaBio': { slot: '1:1:1', yaw: 0 }, 'verger-pommeJauneBio': { slot: '1:1:2', yaw: 0 },
     'red-14': { slot: '2:12', yaw: 0 }, 'swiss-24': { slot: '2:2', yaw: Math.PI },
   };
-  const mixed = { ...draft, crates: { ...crates, ...fruitCrates, ...endCrates, ...orchard } };
+  const soleilCrates = {
+    'courgette-soleil:1:1': { slot: 'soleil:9:1', yaw: 0 },
+    'grappe-soleil:9:1': { slot: 'soleil:1:1', yaw: Math.PI },
+    'violetta-soleil:3:2': { slot: 'soleil:6:1', yaw: 0 },
+    'vert-soleil:6:1': { slot: 'soleil:3:2', yaw: 0 },
+  };
+  const mixed = { ...draft, crates: { ...crates, ...fruitCrates, ...endCrates, ...orchard, ...soleilCrates } };
   await upload(JSON.stringify(mixed));
   expect(await saved()).toEqual(mixed);
+  await operations.click();
+  const restoreSoleil = 'Rétablir les caisses de légumes du soleil';
+  await page.getByRole('button', { name: restoreSoleil }).click();
+  await confirm(page, restoreSoleil);
+  expect(await saved()).toEqual({ ...draft, crates: { ...crates, ...fruitCrates, ...endCrates, ...orchard } });
   await operations.click();
   const restoreOrchard = 'Rétablir les caisses de pommes et de poires';
   await page.getByRole('button', { name: restoreOrchard }).click();
