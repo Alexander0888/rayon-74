@@ -12,6 +12,9 @@ import { mushroomCrateSize, mushroomIds, mushroomSlots, mushroomStand, mushroomT
   saladCrateProduct, saladIds, saladSlots, saladStand, saladTypes } from './layout.js';
 
 const urls = import.meta.glob('./assets/*.webp', { eager: true, query: '?url', import: 'default' });
+// These leaf surfaces are specific to the earlier statistics map.
+const legacyLeaves = /^\.\/assets\/(?:trio-living|batavia|salade-pommee|romaine|iceberg)-/;
+const freshUrls = Object.fromEntries(Object.entries(urls).filter(([path]) => !legacyLeaves.test(path)));
 const saladPickHeight = 0.258;
 
 function mistHeads(m, rack) {
@@ -27,10 +30,11 @@ function mistHeads(m, rack) {
   rack.add(model.finish('Buses d’humidification'));
 }
 
-export async function createSaladDisplay(m, renderer, signal, { bounds = departmentBounds, mushrooms } = {}) {
-  const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'salad-');
+export async function createSaladDisplay(m, renderer, signal, { bounds = departmentBounds, mushrooms, primeurs } = {}) {
+  const textures = await loadDisplayTextures(m, primeurs ? freshUrls : urls, renderer.capabilities.getMaxAnisotropy(), signal, 'salad-');
   if (!textures) return null;
   const materials = marketMaterials(m, textures);
+  materials.primeurs = primeurs;
   const root = new THREE.Group();
   root.name = 'Salades et champignons';
   const wood = m.textures['carrot-stand-oak'];

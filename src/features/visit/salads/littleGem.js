@@ -237,3 +237,14 @@ export function fillLittleGemCrate(model, m, random) {
     pack.put(film, wrapping, [0, 0, 0]);
   }
 }
+
+// Preserve the patch boundaries when sharing the close-up buffers with
+// the second level of detail in the December display.
+export function miniRomainePack(seed, reduce) {
+  const pack = makePack(seed);
+  const head = [[16,12], [16,4], ...bladeLayers.flatMap(({ count, columns, rows }) =>
+    Array(count).fill([columns, rows]))];
+  reduce(pack.foliage, [...head, ...head, ...head]);
+  reduce(pack.film, [[filmColumns,filmRows], [filmColumns,10]]);
+  return pack;
+}

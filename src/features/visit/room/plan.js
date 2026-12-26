@@ -10,6 +10,7 @@ import { herbScale, oliveStand } from '../groceries/layout.js';
 import { equipmentViews } from '../equipment/views.js';
 import { basketPose, filets } from './filets/layout.js';
 import { shiftMarket } from '../salads/marketPosition.js';
+import { primeurViews } from './primeurs/views.js';
 import { worldOffset } from '../floorGeometry.js';
 
 export const tilePitch = 0.60; // Metres, provisional until the on-site measurement.
@@ -185,6 +186,7 @@ export function roomViews(plan = room) {
     corner: view(turn + 4.041, face + 2.249, 1.876, turn + 2.242, face - 0.151, 0.21, 86.25),
     noel: view(tree.x + 3.19, tree.z - 2.776, 2.01, tree.x + 0.26, tree.z - 2.125, 0.91, 86.1, 'noel-tree'),
     carrots: view(mx - 1.414, north - 0.21, 1.72, mx + 0.06, north, 0.68, 74, 'carrot-stand'),
+    ...primeurViews(view, inRoom, plan),
     salads: view(mx + 2.93, face + 0.69, 1.81, mx + 2.61, north - 0.57, 0.72, 66, 'salad-stand'),
     champignons: mushrooms(-0.03, 1.78, 2.34, .023, .086, .811, 42.53, 1.839),
     champignonsEtCourges: mushrooms(-1.104, 2.784, 1.61, -0.471, 0.245, 0.678, 48.4, 3.529),

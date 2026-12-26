@@ -126,8 +126,9 @@ function cucumbers(model, m, type, random) {
 }
 
 export function makeSaladCrates(m, materials) {
-  const trio = makeTrioLiving(m, materials);
-  const butterhead = makeButterhead(m);
+  const { primeurs } = materials;
+  const trio = !primeurs?.trio && makeTrioLiving(m, materials);
+  const butterhead = !primeurs?.butter && makeButterhead(m);
   const assets = {
     ...materials,
     plants: plantMeshes(),
@@ -136,8 +137,10 @@ export function makeSaladCrates(m, materials) {
   return saladTypes.map((type, index) => {
     const random = randomFrom(7437 + index * 609);
     const model = new Model();
-    crateShell(model, assets);
-    if (type === 'trio') fillTrioLivingCrate(model, trio, random);
+    const fill = primeurs?.[type];
+    crateShell(model, fill ? { ...assets, bottom: primeurs.bottom } : assets);
+    if (fill) fill(model, random, assets);
+    else if (type === 'trio') fillTrioLivingCrate(model, trio, random);
     else if (type === 'oakleaf') fillRedOakleafCrate(model, m, random);
     else if (type === 'batavia') fillBataviaCrate(model, m, random);
     else if (type === 'iceberg') fillIcebergCrate(model, m, random);
@@ -155,7 +158,11 @@ export function makeSaladCrates(m, materials) {
     else if (type === 'spring-onion') fillSpringOnionCrate(model, m, random);
     else if (type === 'radish') fillRadishCrate(model, assets.radish, random);
     else heads(model, assets, type, random);
-    rackCard(model, assets, type, { y: 0.180, z: -0.263 });
-    return model.finish(saladIds[index]);
+    if (fill) {
+      // Clip the stem to the rear rail, clear of the higher stock.
+      model.box(assets.lip, [-.073, .133, -.278], [.031, .009, .028]);
+      rackCard(model, assets, type, { y: .201, z: -.272 });
+    } else rackCard(model, assets, type, { y: 0.180, z: -0.263 });
+    return fill ? primeurs.finish(model, saladIds[index]) : model.finish(saladIds[index]);
   });
 }

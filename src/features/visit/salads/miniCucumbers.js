@@ -24,8 +24,8 @@ function profile(shape, t) {
   return shoulders * (1.025 - shape.taper * t + 0.045 * Math.sin(Math.PI * t));
 }
 
+const rings = 18, sides = 20;
 function cucumber(shape) {
-  const rings = 18, sides = 20;
   const lengthUV = (v) => (1 - Math.cos(Math.PI * v)) / 2;
   const geometry = surface(rings, sides, (u, v) => {
     const t = lengthUV(v), angle = tau * u, a = angle + shape.phase;
@@ -183,7 +183,7 @@ function dropHeight(spheres, bounds, x, z, pile) {
   return y;
 }
 
-function settlePile(random) {
+function settlePile(random, lengthwise) {
   const pile = [];
   const extent = new THREE.Vector3();
   // Drop each fruit into a low pocket on the floor or the previously placed fruit.
@@ -195,8 +195,10 @@ function settlePile(random) {
     const body = collisionSpheres(shapes[variant], radius, length);
     let best;
     for (let attempt = 0; attempt < 48; attempt++) {
+      const pitch = (random() - 0.5) * (i < 27 ? 0.37 : 1.02);
+      const yaw = lengthwise ? (i % 2) * Math.PI + (random() - .5) * 1.16 : random() * tau;
       const rotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(
-        (random() - 0.5) * (i < 27 ? 0.37 : 1.02), random() * tau, random() * tau, 'YXZ',
+        pitch, yaw, random() * tau, 'YXZ',
       ));
       const bounds = new THREE.Box3();
       const spheres = body.map(({ center, r }) => {
@@ -207,7 +209,7 @@ function settlePile(random) {
       });
       const x = lerp(-halfWidth - bounds.min.x, halfWidth - bounds.max.x, random());
       const z = lerp(-halfDepth - bounds.min.z, halfDepth - bounds.max.z, random());
-      const y = dropHeight(spheres, bounds, x, z, pile);
+      const y = dropHeight(spheres, bounds, x, z, pile) + (lengthwise ? .00062 : 0);
       const top = y + bounds.max.y;
       const mound = Math.max(0, 1 - 0.82 * (x / halfWidth) ** 2 - 0.68 * (z / halfDepth) ** 2);
       const score = top - 0.025 * mound + 0.017 * random();
@@ -263,7 +265,7 @@ function addContactShade(shader) {
   `);
 }
 
-export function fillMiniCucumberCrate(model, m, random) {
+export function fillMiniCucumberCrate(model, m, random, { lengthwise = false, reduce } = {}) {
   const [map, detail] = skinMaps(m.textures['salad-produce-skins'].anisotropy);
   m.textures['mini-cucumber-color'] = map;
   m.textures['mini-cucumber-detail'] = detail;
@@ -273,7 +275,7 @@ export function fillMiniCucumberCrate(model, m, random) {
   const flower = m.material({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.84 });
   const meshes = shapes.map(cucumber), petals = driedFlower();
   const patches = shapes.map(() => [[], []]);
-  const pile = settlePile(random);
+  const pile = settlePile(random, lengthwise);
   const tint = new THREE.Color();
 
   for (const fruit of pile) {
@@ -296,5 +298,6 @@ export function fillMiniCucumberCrate(model, m, random) {
     const [a, b] = patches[index];
     mesh.setAttribute('contactA', new THREE.InstancedBufferAttribute(new Float32Array(a), 4));
     mesh.setAttribute('contactB', new THREE.InstancedBufferAttribute(new Float32Array(b), 4));
+    reduce?.(mesh, [[sides, rings]]);
   });
 }

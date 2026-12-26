@@ -20,6 +20,7 @@ import { loadBagBasket } from './filets/display.js';
 import { basketPose, filets } from './filets/layout.js';
 import { createIslands } from './islands.js';
 import { seasonalStand } from './season.js';
+import { loadPrimeurs } from './primeurs/display.js';
 import { prepareLighting } from './lighting.js';
 import { perimeter } from './perimeter.js';
 
@@ -49,6 +50,8 @@ export async function createDepartment(materials, renderer, signal) {
   }
   try {
     if (signal.aborted) return null;
+    options.primeurs = await loadPrimeurs(materials, renderer, signal);
+    if (!options.primeurs) return null;
     const carrots = await createCarrotDisplay(materials, null, renderer, signal, options);
     if (!carrots) return null;
     sections.push(carrots);
