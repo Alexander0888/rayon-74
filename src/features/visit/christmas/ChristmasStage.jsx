@@ -560,7 +560,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           />
           {showHud && <ProductHudLayer hud={hud} account={account} />}
           {december && ready && viewer.current?.focus && (
-            <FocusLayer focus={viewer.current.focus} state={focus} enabled={!editing && mode !== 'top'}
+            <FocusLayer focus={viewer.current.focus} state={focus}
               fullscreen={fullscreen} toggleFullscreen={toggleFullscreen} />
           )}
           {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared} inspecting={Boolean(focus)} />}

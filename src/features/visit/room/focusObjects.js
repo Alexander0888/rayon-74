@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { departmentVisit } from '../../../content/fr.js';
 import { positions } from './verger/layout.js';
 
@@ -7,10 +6,10 @@ import { positions } from './verger/layout.js';
 export function decemberFocusObjects(root) {
   const golden = positions.find(({ type }) => type === 'goldenLocal');
   const source = golden && root.getObjectByName(golden.productId);
-  if (!source) return [];
+  const trigger = source?.children.find((mesh) => mesh.geometry?.name === 'Prix • ' + golden.type);
+  if (!trigger) return [];
   return [{
-    id: golden.productId, source, label: departmentVisit.pearTypes[golden.type],
-    kind: 'pear-crate', anchor: new THREE.Vector3(-.066, .176, .016),
-    angle: [.59, .89, 0], range: 4.25, radius: .47,
+    id: golden.productId, source, trigger, label: departmentVisit.pearTypes[golden.type],
+    kind: 'pear-crate', angle: [.59, .89, 0],
   }];
 }

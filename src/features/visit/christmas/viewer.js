@@ -166,7 +166,6 @@ export async function openChristmasViewer(canvas, {
     applySize();
     department?.prepareView?.(camera, scene.fog);
     renderer.render(scene, camera);
-    focus?.targets.project(!editing && mode !== 'top');
   }
 
   function requestDraw() {
@@ -664,6 +663,9 @@ export async function openChristmasViewer(canvas, {
   function pointerDown(e) {
     if (e.button !== 0 || disposed || focus?.active) return;
     if (gesture) { gesture.moved = true; return; }
+    // On touch devices the editor toolbar may have just disappeared.
+    // Sync the lens before picking, even if ResizeObserver hasn't run yet.
+    if (focus && !editing && camera.aspect !== canvas.clientWidth / canvas.clientHeight) resize();
     canvas.focus({ preventScroll: true });
     hud?.cancelFocus();
     const ray = pointerRay(e);
@@ -687,7 +689,7 @@ export async function openChristmasViewer(canvas, {
     gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY,
       moved: false, drag, hit, grip, placement: moving, film: grabbingFilm, unitsPerPixel,
       inspect: focus && !editing && mode !== 'top' && e.isPrimary && !e.shiftKey && !e.ctrlKey && !e.metaKey &&
-        focus.targets.nearby(ray) };
+        focus.pick(ray) };
     if (grabbingFilm) film.grab(filmHit.uv);
     if (drag || grabbingFilm) orbit.enabled = false;
     if (drag || grabbingFilm || mode === 'walk') canvas.setPointerCapture(e.pointerId);
@@ -697,7 +699,6 @@ export async function openChristmasViewer(canvas, {
     const current = gesture;
     if (!current || e.pointerId !== current.id) {
       if (moving && e.pointerType !== 'touch' && !current) hover(e);
-      if (!current && !editing && e.pointerType === 'mouse' && !focus?.active) focus?.targets.hover(e);
       return;
     }
     const dx = e.clientX - current.x, dy = e.clientY - current.y;
@@ -727,12 +728,9 @@ export async function openChristmasViewer(canvas, {
     const { drag, hit, grip, moved, placement, film: grabbedFilm, inspect, sx, sy } = gesture;
     gesture = null;
     orbit.enabled = mode !== 'walk';
-    if (inspect && !moved && Math.hypot(e.clientX - sx, e.clientY - sy) <= 6) {
-      const target = focus.targets.select(pointerRay(e), point);
-      if (target) {
-        focus.open(target);
-        return;
-      }
+    if (inspect && !moved && Math.hypot(e.clientX - sx, e.clientY - sy) <= 6 && focus.pick(pointerRay(e)) === inspect) {
+      focus.open(inspect);
+      return;
     }
     if (grabbedFilm) {
       film.release(performance.now());
@@ -900,11 +898,11 @@ export async function openChristmasViewer(canvas, {
       focus = departmentModule.createFocusMode({
         objects: department.focusObjects, renderer, world: scene, camera, canvas, redraw: requestDraw,
         canOpen: () => !editing && mode !== 'top' && !disposed,
-        blocked(target, ray, distance, marker) {
+        blocked(target, ray, distance) {
           if (fixtureBlocks(ray, distance)) return true;
           const own = rackEditors.get(target.kind);
           if (own?.pick(ray, own.ids.indexOf(target.id), distance - .003)) return true;
-          return !marker && (cratesBlock(ray, distance, own) || inventory.pick(ray)?.distance < distance);
+          return cratesBlock(ray, distance, own) || inventory.pick(ray)?.distance < distance;
         },
         onChange(state) {
           held.clear();
@@ -915,7 +913,6 @@ export async function openChristmasViewer(canvas, {
         },
       });
       listen(canvas, 'wheel', () => { if (gesture) gesture.inspect = false; }, { passive: true });
-      listen(canvas, 'pointerleave', () => focus.targets.hover(null));
     }
     orbit.addEventListener('change', () => {
       if (mode === 'free') navigation.keepAboveFloor();

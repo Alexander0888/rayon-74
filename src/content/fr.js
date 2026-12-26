@@ -274,7 +274,6 @@ const pastrySelection = {
 
 export const visitFocus = {
   inspect: (name) => 'Examiner en 3D · ' + name,
-  discover: 'Examiner en 3D',
   close: 'Fermer l’inspection',
   reset: 'Retrouver l’angle de départ',
   zoomIn: 'Agrandir l’objet',

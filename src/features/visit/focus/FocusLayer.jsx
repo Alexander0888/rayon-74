@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Box, Maximize, Minimize, Minus, Plus, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { christmas, visitFocus as copy } from '../../../content/fr.js';
 import './focus.css';
@@ -12,21 +12,9 @@ function Action({ icon: Icon, label, ...props }) {
   </button>;
 }
 
-export function FocusLayer({ focus, state, enabled, fullscreen, toggleFullscreen }) {
+export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
   const [tuning, setTuning] = useState(false);
-  useLayoutEffect(() => {
-    if (!state) focus.targets.project(enabled);
-  }, [focus, state, enabled]);
-
-  if (!state) return <div className="focus-pins">
-    {focus.targets.entries.map((entry) => (
-      <button key={entry.target.id} type="button" className="focus-pin" hidden
-        ref={(button) => { entry.button = button; }} aria-label={copy.inspect(entry.target.label)}
-        onClick={() => focus.open(entry.target)}>
-        <Box size={18} strokeWidth={1.8} aria-hidden="true" /><span>{copy.discover}</span>
-      </button>
-    ))}
-  </div>;
+  if (!state) return null;
 
   return <>
     <div className="focus-tools" role="group" aria-label={copy.inspect(state.label)}>

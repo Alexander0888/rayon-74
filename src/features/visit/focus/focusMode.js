@@ -3,7 +3,7 @@ import { createBackdrop } from './backdrop.js';
 import { inspectionControls } from './controls.js';
 import { studioLights } from './lighting.js';
 import { createSubject } from './subject.js';
-import { createTargets } from './targets.js';
+import { createTargetPicker } from './targets.js';
 
 const { clamp, lerp, smoothstep, damp } = THREE.MathUtils;
 export const defaults = Object.freeze({
@@ -13,7 +13,7 @@ export const defaults = Object.freeze({
 
 export function createFocusMode({ objects, renderer, world, camera, canvas, redraw, blocked, canOpen, onChange }) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const targets = createTargets(objects, camera, canvas, blocked);
+  const pick = createTargetPicker(objects, blocked);
   let settings = defaults, active = null, paused = false;
   let width, height, dirty = false;
   let lens = null;
@@ -57,7 +57,6 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       orientation: new THREE.Quaternion(), shadowPose: new THREE.Matrix4(),
       inset: { left: 0, bottom: 0 }, panel: { left: 0, bottom: 0 },
     };
-    targets.project(false);
     dirty = true;
     canvas.focus({ preventScroll: true });
     notify();
@@ -160,7 +159,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
 
   return {
     get active() { return Boolean(active); },
-    targets, resize, draw, open, close: () => close(), dispose: () => finish(true),
+    pick, resize, draw, open, close: () => close(), dispose: () => finish(true),
     resetLens() { lens = null; },
     replay: () => close(true),
     resetView: () => active?.controls.reset(),

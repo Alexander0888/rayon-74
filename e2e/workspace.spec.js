@@ -307,8 +307,33 @@ async function prepareDecemberTour(page) {
   return { previous, errors };
 }
 
-test('December Golden inspection separates taps, orbit, fullscreen and the layout editor', async ({ page }, info) => {
+test('December Golden inspection opens only from the price sign and preserves orbit, fullscreen and editing', async ({ page }, info) => {
   test.setTimeout(180_000);
+  // Project actual mesh coordinates in the test browser. Nothing is added
+  // to the application DOM to reveal the hidden interaction.
+  await page.addInitScript(() => {
+    const devtools = window.__THREE_DEVTOOLS__ = new EventTarget();
+    devtools.addEventListener('observe', ({ detail: scene }) => {
+      if (!scene.isScene) return;
+      scene.onAfterRender = (renderer, world, camera) => {
+        if (!scene.children.some((child) => child.name === 'Rayon 74 • Décembre')) return;
+        window.orchardPoint = (id, local) => {
+          const crate = scene.getObjectByName(id);
+          const v = crate.position.clone();
+          if (local) crate.localToWorld(v.fromArray(local));
+          else {
+            const sign = crate.children.find((mesh) => mesh.geometry?.name.startsWith('Prix •'));
+            const instance = sign.matrix.clone();
+            sign.getMatrixAt(0, instance);
+            v.setFromMatrixPosition(instance).applyMatrix4(sign.matrixWorld);
+          }
+          v.project(camera);
+          const box = renderer.domElement.getBoundingClientRect();
+          return [box.x + box.width * (1 + v.x) / 2, box.y + box.height * (1 - v.y) / 2];
+        };
+      };
+    });
+  });
   const { previous, errors } = await prepareDecemberTour(page);
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.location().url + ' ' + message.text());
@@ -316,53 +341,50 @@ test('December Golden inspection separates taps, orbit, fullscreen and the layou
   await page.goto('/#/visit/decembre?vue=pommesJaunesEtVertes');
   const canvas = page.locator('canvas.noel-canvas');
   const stage = page.locator('.noel-page');
-  const marker = page.getByRole('button', { name: /Examiner en 3D · Pomme Golden de Martigny/ });
   const edit = page.getByRole('button', { name: 'Mode déplacement', exact: true });
   await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
-  await expect(marker).toBeVisible();
+  await expect(page.locator('.focus-pin, .focus-pins, [aria-label^="Examiner en 3D"]')).toHaveCount(0);
   const layout = () => page.evaluate(() => localStorage.getItem('rayon74.visit-layout.december-2026'));
   const start = await layout();
   const tap = async (x, y) => info.project.use.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
-  const point = async () => {
-    const box = await marker.boundingBox();
-    return [box.x + box.width / 2, box.y + box.height / 2];
-  };
+  const point = (local, id = 'blush-16') => page.evaluate(([id, local]) => window.orchardPoint(id, local), [id, local]);
   const [x, y] = await point();
+  for (const pos of [[0, .15, 0], [-.066, .176, .016], [.18, .128, .07]]) {
+    await tap(...await point(pos));
+    await expect(stage).not.toHaveAttribute('data-focus');
+  }
+  await tap(...await point(null, 'blush-15'));
+  await expect(stage).not.toHaveAttribute('data-focus');
   if (info.project.name === 'desktop') {
+    const normalCursor = await canvas.evaluate((el) => getComputedStyle(el).cursor);
     await page.mouse.move(x, y);
+    await expect(canvas).toHaveCSS('cursor', normalCursor);
+    await expect(canvas).not.toHaveAttribute('data-pin');
     await page.mouse.down();
     await page.mouse.move(x - 26, y - 4, { steps: 3 });
     await page.mouse.move(x, y);
     await page.mouse.up();
     await expect(stage).not.toHaveAttribute('data-focus');
     await page.getByRole('button', { name: 'Recentrer la vue' }).click();
-    await expect(marker).toBeVisible();
     await page.getByRole('button', { name: 'À pied', exact: true }).click();
     await page.keyboard.press('ArrowDown');
-    await expect(marker).toBeVisible();
   }
   await tap(...await point());
   await expect(stage).toHaveAttribute('data-focus', /opening|inspect/, { timeout: 30_000 });
   await page.keyboard.press('Escape');
-  await expect(marker).toBeVisible({ timeout: 30_000 });
+  await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 30_000 });
   if (info.project.name === 'desktop') {
     await expect(page.getByRole('button', { name: 'À pied', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('button', { name: 'Vue libre', exact: true }).click();
     await page.locator('.room-views select').selectOption('pommesJaunesEtVertes');
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const [sx, sy] = await point();
-  const initial = await canvas.boundingBox();
   await edit.click();
-  await expect(marker).toBeHidden();
-  const box = await canvas.boundingBox();
-  await tap(box.x + (sx - initial.x) * box.width / initial.width, box.y + (sy - initial.y) * box.height / initial.height);
+  await tap(...await point([0, .15, 0]));
   await expect(page.locator('.noel-object-name strong')).toHaveText('Pomme Golden de Martigny');
   await expect(stage).not.toHaveAttribute('data-focus');
   await edit.click();
-  await expect(marker).toBeVisible();
-  await marker.focus();
-  await page.keyboard.press('Enter');
+  await tap(...await point());
   await expect(stage).toHaveAttribute('data-focus', 'inspect', { timeout: 30_000 });
   await expect(edit).toBeHidden();
   await expect(page.locator('.noel-views')).toBeHidden();
@@ -384,7 +406,7 @@ test('December Golden inspection separates taps, orbit, fullscreen and the layou
   await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
   await page.locator('.noel-camera-actions button').last().click();
   await expect(stage).not.toHaveAttribute('data-fullscreen');
-  // Restoring the walking lens in free mode moves the marker by many pixels.
+  // Restoring the walking lens in free mode moves the sign by many pixels.
   await expect.poll(async () => {
     const [px, py] = await point();
     return Math.hypot(px - x, py - y);

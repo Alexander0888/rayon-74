@@ -5,6 +5,7 @@ import { rackCratePose } from '../src/features/visit/carrot/layout.js';
 import { snapshotSize } from '../src/features/visit/focus/backdrop.js';
 import { defaults } from '../src/features/visit/focus/focusMode.js';
 import { createSubject } from '../src/features/visit/focus/subject.js';
+import { createTargetPicker } from '../src/features/visit/focus/targets.js';
 import { decemberFocusObjects } from '../src/features/visit/room/focusObjects.js';
 import { room, roomViews } from '../src/features/visit/room/plan.js';
 import { orchardCrate } from '../src/features/visit/room/verger/display.js';
@@ -65,6 +66,41 @@ function projected({ pivot, view }) {
   });
   return bounds;
 }
+
+test('only the visible printed Golden slate opens the assembled crate', () => {
+  const { source, target, camera, subject } = setup();
+  const pick = createTargetPicker([target], () => false);
+  const tag = visible(source, 'Prix • goldenLocal')[0];
+  assert.ok(target.trigger === tag);
+  const matrix = new THREE.Matrix4();
+  const aim = (point) => new THREE.Ray(camera.position.clone(), point.clone().sub(camera.position).normalize());
+  function slatePoint(u, v) {
+    tag.getMatrixAt(0, matrix);
+    return new THREE.Vector3(u, v, 0).applyMatrix4(matrix).applyMatrix4(tag.matrixWorld);
+  }
+  for (const [x, y] of [[0, 0], [.46, .46], [-.46, -.46]]) assert.ok(pick(aim(slatePoint(x, y))) === target, String([x, y]));
+  for (const [x, y] of [[.55, 0], [0, -.55], [-.55, 0], [0, .55]]) assert.ok(!pick(aim(slatePoint(x, y))), String([x, y]));
+  // Apples, old pin location and crate rim.
+  for (const pos of [[0, .15, 0], [-.066, .176, .016], [.188, .13, .18]]) {
+    assert.ok(!pick(aim(source.localToWorld(new THREE.Vector3(...pos)))), String(pos));
+  }
+  // The default view hides the post behind the slate. Look at it from the side.
+  const post = source.localToWorld(new THREE.Vector3(-.115, .19, -.284));
+  const side = new THREE.Vector3(1, 0, 0).transformDirection(source.matrixWorld);
+  assert.ok(!pick(new THREE.Ray(post.addScaledVector(side, -.2), side)));
+  const center = slatePoint(0, 0);
+  const back = new THREE.Vector3(0, 0, 1).transformDirection(matrix).transformDirection(tag.matrixWorld);
+  assert.ok(!pick(new THREE.Ray(center.clone().addScaledVector(back, -.08), back)));
+  assert.ok(!createTargetPicker([target], () => true)(aim(center)));
+  tag.visible = false;
+  assert.ok(!pick(aim(center)));
+  tag.visible = true;
+  source.position.x -= .45;
+  source.updateMatrixWorld(true);
+  assert.ok(!pick(aim(center)));
+  assert.ok(pick(aim(slatePoint(0, 0))) === target);
+  subject.dispose();
+});
 
 test('Golden starts on the exact shelf transform and borrows the real fruit, colour and local contact fields', () => {
   const { source, target, subject, place, camera } = setup();
