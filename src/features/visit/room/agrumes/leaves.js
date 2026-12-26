@@ -40,10 +40,11 @@ export function lemonSprig(model, m, p, items, random) {
   if (!safe(tip) || !safe(tip.clone().lerp(root, 0.59))) return;
   const q = new THREE.Vector3(), rotation = new THREE.Quaternion();
   const start = random() * tau;
+  const leaves = 1 + Math.floor(random() * 3);
   let count = 0;
-  for (let k = 0; k < 10 && count < 3; k++) {
+  for (let k = 0; k < 10 && count < leaves; k++) {
     const blade = blades[k % 2], { position } = blade.attributes;
-    const length = 0.078 + random() * 0.044;
+    const length = 0.067 + random() * 0.044;
     const scale = new THREE.Vector3(length * (0.184 + random() * 0.051), length, length);
     const base = tip.clone().lerp(root, count * 0.226);
     const yaw = start + k * 2.39, roll = (random() - 0.5) * 1.68;
@@ -57,7 +58,7 @@ export function lemonSprig(model, m, p, items, random) {
         }
       }
       if (!clear) continue;
-      const tint = new THREE.Color(0xa4b67a).lerp(new THREE.Color(0xe3eea1), random());
+      const tint = new THREE.Color(0xb0b48a).lerp(new THREE.Color(0xfdf199), random());
       model.put(blade, m.flesh, base.toArray(), scale.toArray(), rotation, tint);
       count++;
       break;

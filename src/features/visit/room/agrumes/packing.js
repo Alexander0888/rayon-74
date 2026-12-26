@@ -11,13 +11,13 @@ const formats = {
   navel: [4, 7, 37.3, 1.044, 0.39],
   orangePremium: [4, 5, 42.8, 1.012, 0.32],
   tarocco: [4, 6, 40.2, 1.03, 0.36],
-  citronFeuilles: [4, 7, 34.2, 1.36, 0.31],
+  citronFeuilles: [4, 7, 34.2, 1.504, 0.31],
   lime: [6, 9, 26.6, 1.125, 0.97],
-  citron: [5, 8, 31.3, 1.279, 0.26],
-  citronBio: [5, 7, 32, 1.33, 0.28],
+  citron: [5, 8, 31.3, 1.397, 0.26],
+  citronBio: [5, 7, 32, 1.408, 0.28],
   bergamote: [4, 7, 37.9, 1.059, 0.32],
   moro: [5, 7, 34.6, 1.037, 0.42],
-  cedrat: [3, 4, 49.5, 1.207, 0.12],
+  cedrat: [3, 4, 49.5, 1.269, 0.12],
 };
 
 export function loosePile(type, seed) {

@@ -11,6 +11,8 @@ import { positions } from '../src/features/visit/room/agrumes/layout.js';
 import { fillCitrus } from '../src/features/visit/room/agrumes/display.js';
 import { fruitPoses } from '../src/features/visit/room/agrumes/fruit.js';
 import { citrusMaterials } from '../src/features/visit/room/agrumes/materials.js';
+import { lemonBody, lemonProfile } from '../src/features/visit/room/agrumes/lemon.js';
+import { covered } from '../src/features/visit/room/champignons/surface.js';
 import { bagPattern, placements } from '../src/features/visit/room/agrumes/nets.js';
 import { offsets } from '../src/features/visit/room/agrumes/seating.js';
 
@@ -19,7 +21,8 @@ const store = {
   material: (params) => new THREE.MeshStandardMaterial(params),
   paint: (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness }),
 };
-const m = citrusMaterials(store, { skins: new THREE.Texture(), print: new THREE.Texture() });
+const zest = new THREE.Texture();
+const m = citrusMaterials(store, { skins: new THREE.Texture(), print: new THREE.Texture(), zest });
 const [x, z, yaw, columns] = room.stands.citrus;
 const stand = { id: 'citrus', x, z, yaw, columns, w: 4.9, d: 1.25, y: 0.68, slope: 0.35, dispensers: islandRolls.citrus };
 const { group, proxy, overhangs } = makeRack(store, null, stand);
@@ -34,6 +37,45 @@ function count(node, name) {
   node.traverseVisible((o) => { if (o.isInstancedMesh && o.geometry.name.startsWith(name)) total += o.count; });
   return total;
 }
+
+test('only lemons and cédrats use the seamless data texture, including under the yellow nets', () => {
+  assert.equal(zest.colorSpace, THREE.NoColorSpace);
+  assert.equal(zest.wrapS, THREE.RepeatWrapping);
+  const bands = { citron: 2, citronFilet: 2, citronFeuilles: 4, citronBio: 6, cedrat: 8 };
+  let total = 0;
+  for (const { type, index } of positions) {
+    nodes[index].traverseVisible((o) => {
+      if (!o.geometry?.name.startsWith('Écorce')) return;
+      const u = o.geometry.attributes.uv.getX(0);
+      if (!bands[type]) return assert.ok(u < 1);
+      assert.equal(u, bands[type]);
+      total += o.count;
+    });
+  }
+  assert.equal(total, 58 + 88 + 78 + 87 + 72 + 24);
+});
+
+test('a projecting tip and narrow collar remain visible on both levels of lemon detail', () => {
+  for (const type of ['citron', 'citronFeuilles', 'citronBio', 'citronFilet', 'cedrat']) {
+    const profiles = [0.031, 0.032, 0.033].map((r) => lemonProfile(type, { r }));
+    assert.equal(new Set(profiles.map((profile) => profile.collar)).size, 3);
+    for (const profile of profiles) {
+      const near = lemonBody(profile, true);
+      for (const geometry of [near, covered(near)]) {
+        const { position, uv } = geometry.attributes;
+        let neck = 0, equator = 0;
+        for (let i = 0; i < position.count; i++) {
+          if (uv.getX(i) < 1) continue;
+          const y = position.getY(i);
+          const radius = Math.hypot(position.getX(i), position.getZ(i));
+          if (y < -0.9) neck = Math.max(neck, radius);
+          if (Math.abs(y) < 0.12) equator = Math.max(equator, radius);
+        }
+        assert.ok(position.getY(0) < -0.99 && neck > 0.1 && neck < 0.29 && equator > 0.94);
+      }
+    }
+  }
+});
 
 test('the two citrus rows follow the photos from the clementine end towards the scale', () => {
   assert.deepEqual(positions.map((p) => p.type), [
