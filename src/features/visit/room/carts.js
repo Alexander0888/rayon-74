@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Model, cylinder, lathe, randomSource, tau } from '../model.js';
-import { createCart } from '../cart.js';
+import { exoticCart } from './exotics/display.js';
+import { cartSize } from './exotics/layout.js';
 import { giftCart } from './choux/giftCart.js';
 import { makeScale, scaleBounds } from '../equipment/balance.js';
 import { islandScales, scaleSize } from '../equipment/layout.js';
@@ -38,10 +39,10 @@ function nutBasket(model, m, x, z, r, h, seed) {
   top.box(m.cream, [0, 0.026, r + 0.009], [0.086, 0.006, 0.004]);
 }
 
-export function cartsAndScales(m, place, vegetables, pumpkins) {
+export function cartsAndScales(m, place, vegetables, pumpkins, fruit) {
   const { cart, gift, citrus, north, market } = room;
-  const exotic = createCart(m, { includeFloorBaskets: false });
-  place('charrette', exotic, cart, 2.22, 1.15, 1.48, { hudHost: true });
+  const exotic = exoticCart(m, fruit);
+  place('charrette', exotic, cart, cartSize.w, cartSize.d, cartSize.height, { hudHost: true });
   place('gift-cart', giftCart(m, vegetables, gift.size), gift, 2.144 * gift.size[0], 1.126 * gift.size[2], 1.61);
   for (const [id, pose] of Object.entries(islandScales(room))) {
     place(id, makeScale(m, pose.sample), pose, scaleSize.w, scaleSize.d, scaleSize.y,

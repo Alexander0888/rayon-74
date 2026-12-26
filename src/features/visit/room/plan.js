@@ -4,6 +4,7 @@ import { tomatoViews } from './tomates/layout.js';
 import { clementineViews } from './clementines/layout.js';
 import { orchardViews } from './verger/layout.js';
 import { dairyViews } from './cremerie/layout.js';
+import { exoticViews } from './exotics/layout.js';
 import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
@@ -61,7 +62,8 @@ export function roomPlan(tile = tilePitch) {
   const christmasX = market.x - carrotStand.d / 2 - grid(2.52) - 0.715;
   const christmasZ = north - 0.10;
   const tree = { x: christmasX + 0.24, z: christmasZ };
-  const cart = { x: fruitEnd + 0.61, z: fruit, yaw: -quarter };
+  // Low baskets face the main aisle. The two pine boxes back onto the pears.
+  const cart = { x: fruitEnd + 0.61, z: fruit, yaw: quarter };
   // Register the short side of the gift cart between the corner of the
   // broccoli bin and the column, keeping the deck clear of the oak cheek.
   const gift = { x: vegEnd + 0.683, z: veg + 0.811, yaw: 1.233, size: [0.81, 1, 0.824] };
@@ -260,6 +262,7 @@ export function roomViews(plan = room) {
     apples: view(citrus + 4.402, appleFace + 1.334, 2.149, citrus + 3.397, appleFace - 1.493, 0.65, 85.4, 'pear-stand'),
     ...orchardViews(plan, view),
     cart: view(cart.x + 2.21, appleFace + 1.431, 2.32, cart.x - 0.14, appleFace - 0.447, 1.37, 55.3, 'charrette'),
+    ...exoticViews(plan, view),
     appleLane: view(citrus - 1.67, appleFace + 0.827, 1.88, citrus + 1.33, appleFace + 0.854, 0.784, 58),
     sushi: view(sushi.x + 4.58, sushi.z - 2.22, 1.96, sushi.x + 1.63, sushi.z - 1.67, 1.47, 84.4),
     ...equipmentViews(plan, {
