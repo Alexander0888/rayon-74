@@ -452,8 +452,10 @@ test('Golden galaxy launches from an apple, pauses without polling and gathers b
   await tap([canvas.x + 19, canvas.y + canvas.height * .6]);
   await expect(tools).not.toHaveAttribute('data-galaxy');
   await tap(await apple());
-  await expect(button('Activer le son')).toBeVisible({ timeout: 10_000 });
+  await expect(button('Couper le son')).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
   await expect(tools).toHaveAttribute('data-galaxy', 'orbit', { timeout: 40_000 });
+  await button('Couper le son').click();
+  await expect(button('Activer le son')).toHaveAttribute('aria-pressed', 'false');
   await button('Mettre en pause').click();
   await expect(button('Reprendre le mouvement')).toBeVisible();
   const frames = () => page.evaluate(() => window.goldenFrames.item);
@@ -473,6 +475,8 @@ test('Golden galaxy launches from an apple, pauses without polling and gathers b
   expect(await page.evaluate(() => window.goldenFrames.world)).toBe(world);
   await tap(await apple());
   await expect(button('Rassembler')).toBeVisible();
+  await button('Activer le son').click();
+  await expect(button('Couper le son')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 25_000 });
   expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);

@@ -12,7 +12,7 @@ export function createGoldenGalaxy(subject, notify) {
   const caster = new THREE.Raycaster(), hits = [];
   const projection = galaxyProjection(subject);
   const sound = createGalaxySound();
-  let rig, motion, phase = null, paused = false, audible = false;
+  let rig, motion, phase = null, paused = false, audible = true;
   let time = 0, assembly = 0, rate = 0, touchTime = 0, reduced = false;
   const frame = { amount: 0, lift: 0, fit: null, moving: false };
 
@@ -31,6 +31,8 @@ export function createGoldenGalaxy(subject, notify) {
 
   function launch(index, size, reducedMotion) {
     if (phase || index == null) return;
+    // Unlock audio on the apple tap, before the delayed impulse in update().
+    if (audible) audible = sound.enable();
     const first = !rig;
     if (!rig) {
       rig = createRig(model, hero, batches);
