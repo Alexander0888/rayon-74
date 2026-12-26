@@ -6,10 +6,11 @@ import {
 import { useBlocker, useNavigate, useSearchParams } from 'react-router';
 import { AppHeader } from '../../../app/AppHeader.jsx';
 import { PlanDialog } from '../../../components/PlanDialog.jsx';
-import { christmas as copy, decemberVisit, departmentVisit, fr, pageTitle, productHud, visit, visitPublication } from '../../../content/fr.js';
+import { christmas as copy, decemberVisit, departmentVisit, fr, pageTitle, productHud, visit, visitFocus, visitPublication } from '../../../content/fr.js';
 import { herbById } from '../../herbs/data/herbs.js';
 import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
 import { PerformancePanel } from '../performance/PerformancePanel.jsx';
+import { FocusLayer } from '../focus/FocusLayer.jsx';
 import { useVisitPublication } from '../useVisitPublication.js';
 import { types } from './layout.js';
 import './christmas.css';
@@ -211,6 +212,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const [confirmation,setConfirmation]=useState(null);
   const [shakes,setShakes]=useState(0);
   const [fullscreen, setFullscreen] = useState(null);
+  const [focus, setFocus] = useState(null);
   const [draftDismissed, setDraftDismissed] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const ready=status==='ready';
@@ -293,6 +295,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     function fail() {
       if (!controller.signal.aborted) {
         viewer.current=null;
+        setFocus(null);
         setSelection(null);
         setEditing(false);
         setHistory({ undo: false, redo: false });
@@ -301,11 +304,15 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
       }
     }
     async function start() {
+      setFocus(null);
       try {
         const [{ openChristmasViewer }, initialLayout] = await Promise.all([import('./viewer.js'), openLayout(controller.signal)]);
         if (controller.signal.aborted) return;
         const active=await openChristmasViewer(canvas.current,{
-          frameMeter: frameMeter.current,
+          frameMeter: frameMeter.current, onFocusChange: (state) => {
+            if (state) operations.current?.removeAttribute('open');
+            setFocus(state);
+          },
           signal:controller.signal, showDepartment, december, startSpot, initialLayout, onLayoutChange:changeLayout,
           onFailure:fail, onView:setMode, onSpot:setActiveSpot, onSelection:setSelection, onCount:setCount,
           onShake:()=>setShakes((n)=>n+1),
@@ -454,11 +461,12 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
       {december && !publication.shared && <span className="room-draft">{decemberVisit.draft}</span>}
     </AppHeader>
     <main ref={page} className="noel-page" id="main-content" tabIndex={-1}
-      data-december={december || undefined} data-fullscreen={fullscreen ?? undefined} data-hud-mode={hud.mode ?? undefined}>
+      data-december={december || undefined} data-fullscreen={fullscreen ?? undefined} data-hud-mode={hud.mode ?? undefined}
+      data-focus={focus?.phase}>
       {back}
       <header className="noel-heading">
         <h1>{scene.title}</h1>
-        <div className="noel-heading-actions">
+        <div className="noel-heading-actions" inert={Boolean(focus)}>
           {dirty && canPublish && (
             <button type="button" className="noel-add noel-publish-layout" aria-label={visitPublication.save}
               title={visitPublication.save} aria-busy={saving} disabled={saving || selection?.moving}
@@ -548,10 +556,14 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           }}>
           <canvas
             key={attempt} ref={canvas} className="noel-canvas" tabIndex={ready?0:-1}
-            aria-hidden={!ready} aria-label={scene.canvas} aria-describedby="noel-help" data-ready={ready}
+            aria-hidden={!ready} aria-label={focus?.label ?? scene.canvas} aria-describedby="noel-help" data-ready={ready}
           />
           {showHud && <ProductHudLayer hud={hud} account={account} />}
-          {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared} />}
+          {december && ready && viewer.current?.focus && (
+            <FocusLayer focus={viewer.current.focus} state={focus} enabled={!editing && mode !== 'top'}
+              fullscreen={fullscreen} toggleFullscreen={toggleFullscreen} />
+          )}
+          {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared} inspecting={Boolean(focus)} />}
           {!ready && (
             <div className="noel-loading" role="status">
               {preview && <img src={preview} alt={status==='error' ? scene.preview : ''} />}
@@ -598,7 +610,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
               </span>
             </>
           )}
-          <div className="noel-stage-bottom">
+          <div className="noel-stage-bottom" inert={Boolean(focus)}>
             {ready && mode === 'walk' && (
               <div className="noel-directions" data-hud-motion role="group" aria-label={visit.walkControls}>
                 {directions.map(([action, Icon, label]) => (
@@ -640,7 +652,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
         </div>
         <figcaption className="noel-caption">
           <span id="noel-help">
-            {ready && (mode==='walk' ? (
+            {ready && (focus ? <span className="noel-desktop-help">{visitFocus.keyboard}</span> : mode==='walk' ? (
               <>{copy.walkHelp} <span className="noel-desktop-help">{copy.keyboardWalkHelp}</span></>
             ) : (
               <><span className="noel-desktop-help">{copy.desktopHelp}{mode === 'free' && ' ' + copy.keyboardFlightHelp}</span><span className="noel-touch-help">{copy.touchHelp}</span></>

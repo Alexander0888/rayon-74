@@ -22,6 +22,8 @@ import { createIslands } from './islands.js';
 import { seasonalStand } from './season.js';
 import { prepareLighting } from './lighting.js';
 import { perimeter } from './perimeter.js';
+import { decemberFocusObjects } from './focusObjects.js';
+export { createFocusMode } from '../focus/focusMode.js';
 
 // Refill empty positions from their own column without modifying the photographed layout.
 function restocked(slots, pieces) {
@@ -105,6 +107,7 @@ export async function createDepartment(materials, renderer, signal) {
     const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets);
     return {
       room, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
+      focusObjects: decemberFocusObjects(corner),
       editors: sections.flatMap((section) => section.editors ?? [section.crates]), fixtures,
       get hudSources() {
         return [exotic, ...islands.hudSources, ...carrots.crates.hudSources, ...salads.editors.flatMap((editor) => editor.hudSources)];

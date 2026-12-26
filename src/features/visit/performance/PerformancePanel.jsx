@@ -22,12 +22,15 @@ function formatFps(frameTime) {
   return fps.toFixed(fps < 10 ? 1 : 0);
 }
 
-export function PerformancePanel({ ref, ready, defaultExpanded = true }) {
-  const [expanded, setExpanded] = useState(() => initiallyExpanded(defaultExpanded));
+export function PerformancePanel({ ref, ready, defaultExpanded = true, inspecting = false }) {
+  const [inTour, setExpanded] = useState(() => initiallyExpanded(defaultExpanded));
+  const [inFocus, setInFocus] = useState(false);
+  const expanded = inspecting ? inFocus : inTour;
   const [{ frameTime, calls, triangles }, setSample] = useState({});
   useImperativeHandle(ref, () => createFrameMeter(setSample), []);
 
   function toggle() {
+    if (inspecting) return setInFocus(!inFocus);
     setExpanded(!expanded);
     try {
       localStorage.setItem(storageKey, expanded ? '1' : '0');

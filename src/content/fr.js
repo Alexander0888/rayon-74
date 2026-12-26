@@ -272,6 +272,18 @@ const pastrySelection = {
   blocked: 'Choisissez un emplacement où le produit tient.',
 };
 
+export const visitFocus = {
+  inspect: (name) => 'Examiner en 3D · ' + name,
+  discover: 'Examiner en 3D',
+  close: 'Fermer l’inspection',
+  reset: 'Retrouver l’angle de départ',
+  zoomIn: 'Agrandir l’objet',
+  zoomOut: 'Réduire l’objet',
+  mouse: 'Glissez pour tourner, utilisez la molette pour zoomer.',
+  touch: 'Glissez pour tourner, pincez pour zoomer.',
+  keyboard: 'Flèches pour tourner, + et − pour zoomer, Échap pour fermer.',
+};
+
 export const decemberVisit = {
   title: 'Rayon • Décembre',
   draft: 'Brouillon local',

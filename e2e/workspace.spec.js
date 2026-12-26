@@ -307,6 +307,80 @@ async function prepareDecemberTour(page) {
   return { previous, errors };
 }
 
+test('December Golden inspection separates taps, orbit, fullscreen and the layout editor', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const { previous, errors } = await prepareDecemberTour(page);
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.location().url + ' ' + message.text());
+  });
+  await page.goto('/#/visit/decembre?vue=pommesJaunesEtVertes');
+  const canvas = page.locator('canvas.noel-canvas');
+  const stage = page.locator('.noel-page');
+  const marker = page.getByRole('button', { name: /Examiner en 3D · Pomme Golden de Martigny/ });
+  const edit = page.getByRole('button', { name: 'Mode déplacement', exact: true });
+  await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  await expect(marker).toBeVisible();
+  const layout = () => page.evaluate(() => localStorage.getItem('rayon74.visit-layout.december-2026'));
+  const start = await layout();
+  const tap = async (x, y) => info.project.use.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  const point = async () => {
+    const box = await marker.boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  const [x, y] = await point();
+  if (info.project.name === 'desktop') {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 26, y - 4, { steps: 3 });
+    await page.mouse.move(x, y);
+    await page.mouse.up();
+    await expect(stage).not.toHaveAttribute('data-focus');
+    await page.getByRole('button', { name: 'Recentrer la vue' }).click();
+    await expect(marker).toBeVisible();
+  }
+  await tap(...await point());
+  await expect(stage).toHaveAttribute('data-focus', /opening|inspect/, { timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await expect(marker).toBeVisible({ timeout: 30_000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const [sx, sy] = await point();
+  const initial = await canvas.boundingBox();
+  await edit.click();
+  await expect(marker).toBeHidden();
+  const box = await canvas.boundingBox();
+  await tap(box.x + (sx - initial.x) * box.width / initial.width, box.y + (sy - initial.y) * box.height / initial.height);
+  await expect(page.locator('.noel-object-name strong')).toHaveText('Pomme Golden de Martigny');
+  await expect(stage).not.toHaveAttribute('data-focus');
+  await edit.click();
+  await expect(marker).toBeVisible();
+  await marker.focus();
+  await page.keyboard.press('Enter');
+  await expect(stage).toHaveAttribute('data-focus', 'inspect', { timeout: 30_000 });
+  await expect(edit).toBeHidden();
+  await expect(page.locator('.noel-views')).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('+');
+  await page.getByRole('button', { name: 'Réglages de l’effet' }).click();
+  const settings = page.getByRole('complementary', { name: 'Réglages de l’effet' });
+  await expect(settings.getByRole('slider')).toHaveCount(8);
+  await settings.getByRole('slider', { name: 'Désaturation' }).press('Home');
+  await expect(settings.getByRole('slider', { name: 'Désaturation' })).toHaveValue('0');
+  await settings.getByRole('button', { name: 'Réinitialiser' }).click();
+  await expect(settings.getByRole('slider', { name: 'Désaturation' })).toHaveValue('0.85');
+  await page.getByRole('button', { name: 'Réglages de l’effet' }).click();
+  await page.locator('.focus-actions button').nth(1).click();
+  await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
+  await noOverflow(page);
+  await page.getByRole('button', { name: 'Fermer l’inspection' }).click();
+  await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 30_000 });
+  await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
+  await page.locator('.noel-camera-actions button').last().click();
+  await expect(stage).not.toHaveAttribute('data-fullscreen');
+  expect(await layout()).toBe(start);
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
+
 test('December navigation preserves the previous layout', async ({ page }, info) => {
   test.setTimeout(150_000);
   const { previous, errors } = await prepareDecemberTour(page);
