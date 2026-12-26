@@ -87,6 +87,11 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
       .flatMap((spec) => includeOverhangs ? volumes(spec, locations.get(spec.id)) : footprint(spec, locations.get(spec.id)));
   }
 
+  // Include guards and plinths, but leave the floor under wall controls and dispensers free.
+  function floorObstacles() {
+    return footprints(undefined, true).filter(({ base = 0 }) => base === 0);
+  }
+
   // A roll can project above the foot of a sign, but must clear its posts.
   // Compare elevated parts against the actual heights on the other fixture.
   function obstruction(part, other) {
@@ -154,7 +159,7 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
 
   apply(saved, copies);
   return {
-    entries, location: (id) => locations.get(id), apply, pick, footprints, volumes, itemById, fitsAmong,
+    entries, location: (id) => locations.get(id), apply, pick, footprints, floorObstacles, volumes, itemById, fitsAmong,
     copyDestination(id, obstacles) {
       const spec = entries.get(id);
       return nearbyPose(locations.get(id), spec, (pose) => valid(spec, pose, obstacles, false));

@@ -227,6 +227,7 @@ export async function openChristmasViewer(canvas, {
   }
 
   function fixedPath(x, z, moving = true) {
+    if (!moving && department?.reserve && !department.reserve.canStart(x, z)) return false;
     if (moving) department?.reserve?.bump(camera.position, x, z, performance.now());
     const treePose = fixtures.location('noel-tree');
     const { radius } = fixtures.entries.get('noel-tree');
@@ -619,7 +620,7 @@ export async function openChristmasViewer(canvas, {
   }
   function placementObstacles(item) {
     const editor = crateEditor(item);
-    const solid = editor ? fixtures.footprints() : [];
+    const solid = editor ? fixtures.floorObstacles() : [];
     solid.push(...floorCrates(editor));
     solid.push(...items.filter(({ y }) => y < .12).map(itemFootprint));
     if (mode === 'walk') solid.push({ x: camera.position.x, z: camera.position.z, w: .28, d: .28 });

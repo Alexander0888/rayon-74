@@ -176,15 +176,16 @@ export function roomViews(plan = room) {
     pose.start.pitch = Math.atan2(ty - 1.57, Math.hypot(x - tx, 1.04 - tz));
     return pose;
   }
+  const { fromDoor, ...entrance } = entranceViews(view, plan.doorway, face);
   return {
     aisle: view(lane + 0.013, appleFace + 2.325, 2.09, lane - 0.424, appleFace - 1.956, 0.521, 85.1),
     cross: { ...view(mx - 3.26, north + 2.748, 2.15, mx + 1.59, north + 1.536, 0.48, 47.4),
       start: { x: mx - 1.97, z: north + 2.22, yaw: -1.51, pitch: -0.26 } },
     reverse: view(citrusEnd + 1.46, north + 2.233, 1.78, citrusEnd - 1.55, north + 2.131, 0.318, 65.35),
-    ...entranceViews(view, plan.doorway),
+    ...entrance,
     cream: view(pivot + 0.048, face + 1.62, 1.887, pivot - 1.136, face - 1.136, 0.549, 87.35),
     ...dairyViews(view),
-    fromDoor: view(-0.766, 0.641, 1.884, -1.27, face + 0.24, 0.889, 74),
+    fromDoor,
     coldLane: view(pivot - 1.488, face + 1.816, 1.866, pivot + 1.45, face + 1.20, 0.543, 86.8),
     chilled: view(pivot + 3.35, face + 1.87, 1.81, pivot + 2.625, face - 1.04, 0.235, 85.4),
     sauces: closeUp(0.613, 0.208, 1.756, 0.666, 1.028, 53.1),

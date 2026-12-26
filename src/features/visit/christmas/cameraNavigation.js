@@ -83,11 +83,24 @@ export function createCameraNavigation({ camera, orbit, bounds, fixtures, showDe
   function walkEntry(spot) {
     const start = walkStart(spot);
     if (canWalk(start.x, start.z, false)) return start;
+    let origin = start;
+    for (const alternative of landmarks[spot].walkFallback ?? []) {
+      origin = walkStart(alternative);
+      const { x, z } = origin;
+      if (canWalk(x, z, false)) return { ...start, x, z };
+    }
     for (const step of [0.35, 0.65, 1, 1.4, 1.85]) {
       for (const [dx, dz] of [[step, 0], [-step, 0], [0, step], [0, -step]]) {
-        const x = start.x + dx, z = start.z + dz;
+        const x = origin.x + dx, z = origin.z + dz;
         if (canWalk(x, z, false)) return { ...start, x, z };
       }
+    }
+    // A moved stand can cover the whole local search area.
+    if (views) {
+      const candidates = Object.values(views).map(view => view.start);
+      const distance = p => Math.hypot(p.x - origin.x, p.z - origin.z);
+      const free = candidates.sort((a, b) => distance(a) - distance(b)).find(p => canWalk(p.x, p.z, false));
+      if (free) return { ...start, x: free.x, z: free.z };
     }
     return start;
   }

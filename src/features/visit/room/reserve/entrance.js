@@ -114,8 +114,8 @@ function passage(group, m, place, stock, w) {
 export function createEntrance(group, m, place, stock, room) {
   const { doorway: w, ceiling: top, pivot } = room;
   // Keep the extended Crèmerie wall 1 mm inside the floor despite rounding.
-  const left = room.bounds.left + 0.001;
-  for (const [id, a, b] of [['cream-wall', left, -w], ['door-wall', 0, pivot + 1.09]]) {
+  const left = room.bounds.left + 0.001, right = pivot + 1.09;
+  for (const [id, a, b] of [['cream-wall', left, -w], ['door-wall', 0, right]]) {
     const wall = new Model();
     const center = (b + a) / 2;
     wall.box(m.charcoal, [0, top / 2, 0], [b - a, top, 0.18]);
@@ -146,5 +146,11 @@ export function createEntrance(group, m, place, stock, room) {
   const motion = gateMotion(lift, (press) => { cap.position.z = button.z - 0.041 - 0.009 * press; });
   place('reserve', rail, { x: -w / 2, z: gate.z }, w, 0.048, gate.height,
     { fixed: true, proxy: curtain, isOpen: motion.isOpen });
-  return motion;
+  return {
+    ...motion,
+    // An empty spot behind the wall is not necessarily reachable from the shop.
+    canStart(x, z) {
+      return z >= 0 || x > right || (motion.isOpen() && x > -w && x < 0 && z > gate.end);
+    },
+  };
 }

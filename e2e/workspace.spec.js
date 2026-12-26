@@ -254,6 +254,15 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     const gate = editor.entries.get('reserve');
     const curtain = gate.proxy;
     const { reserve } = department;
+    const { moveCrate } = await import('/src/features/visit/carrot/arrangement.js');
+    const floor = editor.floorObstacles();
+    const drop = (x, z, yaw = Math.PI) => moveCrate([{ slot: 0 }], 0, { x, z, yaw }, floor, room.bounds);
+    for (const x of [-room.doorway - 0.048, 0.048]) {
+      if (drop(x, 0.35) || !drop(x, 0.392) || drop(x, 0.392, Math.PI / 12)) problems.push('gate guard');
+    }
+    if (drop(0.975, 0.318) || !drop(0.975, 0.446)) problems.push('juice plinth');
+    if (reserve.canStart(-0.75, -0.36) || reserve.canStart(-2, -0.6) ||
+        !reserve.canStart(views.croissants.start.x, views.croissants.start.z)) problems.push('closed gate start');
     const through = () => editor.pathOpen(-0.68, gate.initial.z);
     if (through() || !editor.pathOpen(-0.68, 0.3) || editor.itemById('reserve')) problems.push('closed gate');
     const cap = corner.getObjectByName('Bouton de la réserve');
@@ -262,9 +271,10 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     reserve.update(280);
     if (cap.position.z >= rest) problems.push('push button');
     reserve.update(1100);
-    if (through() || Math.abs(curtain.scale.y - gate.height / 2) > 0.001 ||
+    if (through() || reserve.canStart(-0.75, -0.36) || Math.abs(curtain.scale.y - gate.height / 2) > 0.001 ||
         Math.abs(curtain.material.map.repeat.y - 0.5) > 0.001) problems.push('lifting gate');
-    if (reserve.update(2100) || curtain.visible || !through() || cap.position.z !== rest) problems.push('open gate');
+    if (reserve.update(2100) || curtain.visible || !through() || !reserve.canStart(-0.75, -0.36) ||
+        cap.position.z !== rest) problems.push('open gate');
     editor.apply({ reserve: { x: 2, z: 2, yaw: 1 } });
     if (editor.location('reserve').z !== gate.initial.z || !through()) problems.push('gate after import');
     for (let z = 0.5; z > -3.4; z -= 0.08) {

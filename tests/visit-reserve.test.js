@@ -53,3 +53,37 @@ test('the button viewpoint leads into the control at different frame rates and f
     assert.equal(motion.update(100), true);
   }
 });
+
+test('a display across the threshold leaves the walking camera in the shop aisle', () => {
+  const plan = roomPlan(0.60);
+  const views = roomViews(plan);
+  const camera = new THREE.PerspectiveCamera();
+  const orbit = new OrbitControls(camera);
+  const nav = createCameraNavigation({
+    camera, orbit, bounds: plan.bounds, views, showDepartment: true,
+    fixtures: { location: () => null },
+    // The olive stand covers the threshold. The recess on its right is a dead end.
+    canWalk: (x, z) => Math.abs(x + 0.75326) >= 1.16 + 0.135 || Math.abs(z - 0.9261) >= 0.645 + 0.135,
+  });
+  for (const spot of ['fromDoor', 'boutonReserve', 'reserveEtJus']) {
+    nav.setPose('walk', spot, 1440);
+    assert.equal(camera.position.z, views.door.start.z);
+    assert.equal(camera.position.x, views.door.start.x);
+  }
+  nav.setPose('walk', 'fromDoor', 390);
+  for (let i = 0; i < 60; i++) nav.walk(1, 0, 0, 1 / 60);
+  assert.ok(camera.position.z > 3);
+});
+
+test('a second obstruction at the entrance moves the walk start farther into the aisle', () => {
+  const plan = roomPlan(0.60);
+  const views = roomViews(plan);
+  const camera = new THREE.PerspectiveCamera();
+  const nav = createCameraNavigation({
+    camera, orbit: new OrbitControls(camera), bounds: plan.bounds, views, showDepartment: true,
+    fixtures: { location: () => null },
+    canWalk: (x, z) => z >= 3,
+  });
+  nav.setPose('walk', 'fromDoor', 1440);
+  assert.equal(camera.position.z, views.cremerieReserve.start.z);
+});
