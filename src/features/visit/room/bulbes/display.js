@@ -7,8 +7,10 @@ import { looseSkins } from './recipe.js';
 import { looseCrate } from './loose.js';
 import { fillPacks, paperTypes } from './packs.js';
 import { fillNets } from './nets.js';
+import { isLooseOnion } from './onions.js';
 
 export function makeBulbCrate(spec, m) {
+  if (isLooseOnion(spec.type)) m = { ...m, ...m.onions };
   const model = new Model(), random = randomSource(12407 + 897 * positions.indexOf(spec));
   crate(model, m, spec, random);
   if (spec.type in looseSkins) looseCrate(model, m, spec, random);

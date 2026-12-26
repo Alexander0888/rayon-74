@@ -7,6 +7,8 @@ import { randomSource } from '../src/features/visit/model.js';
 import { positions } from '../src/features/visit/room/bulbes/layout.js';
 import { specimen } from '../src/features/visit/room/bulbes/produce.js';
 import { decode, looseSkins, packets } from '../src/features/visit/room/bulbes/recipe.js';
+import { sheetHeight, tray } from '../src/features/visit/room/bulbes/tray.js';
+import { isLooseOnion, onion } from '../src/features/visit/room/bulbes/onions.js';
 
 const file = new URL('../src/features/visit/room/bulbes/harvest.json', import.meta.url);
 const rests = new URL('../src/features/visit/room/bulbes/rests.json', import.meta.url);
@@ -141,22 +143,31 @@ function sizeAndAngles(tile, radius, length, random) {
 
 function settle(spec, saved) {
   const packet = packets[spec.id];
+  const punnet = spec.id.startsWith('tray');
   const [tile, w, d, depth, radius, length, chain] = packet ?? [
     looseSkins[spec.type], 0.175, spec.half ? 0.136 : 0.272,
     varieties[spec.type][2], ...varieties[spec.type].slice(0, 2),
   ];
   const height = packet ? base + depth : depth;
-  const shape = specimen(tile), faces = shape.index.array, pos = shape.attributes.position;
   const random = randomSource(72201 + 983 * (packet ? spec.seed : positions.indexOf(spec)));
   const pile = [], surface = supports(), grid = new Float64Array(stride * 192).fill(base);
   let misses = 0;
-  while (saved ? pile.length < saved.length : chain ? pile.length < chain : misses < (packet ? 32 : 14)) {
+  const attempts = punnet ? 72 : packet ? 32 : 14;
+  const gapBonus = punnet ? 0.046 : 0;
+  while (saved ? pile.length < saved.length : chain ? pile.length < chain : misses < attempts) {
+    const shape = isLooseOnion(spec.type) ? onion(spec.type, pile.length) : specimen(tile);
+    const faces = shape.index.array, pos = shape.attributes.position;
     const pose = saved ? saved[pile.length] : sizeAndAngles(tile, radius, length, random);
     const { scale, rotation } = decode(pose);
     const verts = Array.from({ length: pos.count }, (_, i) =>
       new THREE.Vector3().fromBufferAttribute(pos, i).multiply(scale).applyQuaternion(rotation));
     const bounds = new THREE.Box3().setFromPoints(verts);
     const lo = bounds.min, hi = bounds.max;
+    function underFilm(i, j, y) {
+      if (!punnet || y + hi.y < base + tray.rim - 0.001) return true;
+      return verts.every((p) => y + p.y + 0.001 <= base +
+        sheetHeight(0.5 + (p.x + i * step) / tray.width, 0.5 + (p.z + j * step) / tray.depth));
+    }
     let [, , , , , , x, z] = pose, pixels;
     if (chain && !saved) {
       // Thread a single sleeve along its axis. It lies flat in the crate.
@@ -171,18 +182,28 @@ function settle(spec, saved) {
       function attempt(i, j) {
         if (i < x0 || i > x1 || j < z0 || j > z1) return;
         const key = offset(i, j);
-        const bank = packet ? 0.002 * random()
-          : 0.016 * ((i * step / w) ** 2 + (j * step / d) ** 2) - 0.012 * j * step / d;
-        let y = base - lo.y;
+        const edge = (i * step / w) ** 2 + (j * step / d) ** 2;
+        // Seat the outside row first in the small cardboard trays.
+        const bank = punnet ? -0.014 * edge : packet ? 0.002 * random()
+          : 0.016 * edge - 0.012 * j * step / d;
+        let y = base - lo.y, free = 0;
         for (const p of pixels) {
-          y = max(y, grid[key + p.k] - p.bottom);
-          if (y + bank >= best) return;
+          const support = grid[key + p.k];
+          y = max(y, support - p.bottom);
+          if (punnet && support === base) free++;
+          if (y + bank >= best + gapBonus) return;
         }
-        best = y + bank;
+        // Prefer a pocket covering exposed cardboard over a taller stack.
+        const score = y + bank - gapBonus * free / pixels.length;
+        if (score >= best || !underFilm(i, j, y)) return;
+        best = score;
         x = i;
         z = j;
       }
-      for (let n = 0; n < 108; n++) attempt(round(x0 + random() * (x1 - x0)), round(z0 + random() * (z1 - z0)));
+      for (let n = 0; n < (punnet ? 182 : 108); n++) {
+        attempt(round(x0 + random() * (x1 - x0)), round(z0 + random() * (z1 - z0)));
+      }
+      if (!Number.isFinite(best)) { misses++; continue; }
       for (const n of [4, 2, 1]) for (let i = 0; i < 12; i++) {
         attempt(x + round(n * Math.cos(i * 2.4)), z + round(n * Math.sin(i * 2.4)));
       }
@@ -192,6 +213,11 @@ function settle(spec, saved) {
     }
     const mesh = triangles(verts, faces, x * step, z * step);
     const y = surface.drop(mesh);
+    if (!underFilm(x, z, y)) {
+      if (saved) throw new Error('Potato against the film: ' + spec.id);
+      misses++;
+      continue;
+    }
     if (saved) {
       if (abs(pose[8] * 1e-6 - y) > 0.0000011) throw new Error('Contact lost: ' + spec.id + ' / ' + pile.length);
     } else {
@@ -210,7 +236,9 @@ function settle(spec, saved) {
 
 export function checkPiles(saved) {
   const crates = positions.filter((spec) => varieties[spec.type]);
-  for (const [i, id] of Object.keys(packets).entries()) crates.push({ id, seed: 121 + 13 * i });
+  // Chosen for even coverage under the film and different arrangements at the corners.
+  const trays = { trayA: 243, trayB: 106, trayC: 311 };
+  for (const [i, id] of Object.keys(packets).entries()) crates.push({ id, seed: trays[id] ?? 121 + 13 * i });
   const harvest = {};
   for (const spec of crates) {
     if (saved && !saved[spec.id]?.length) throw new Error('Missing pile: ' + spec.id);
@@ -231,7 +259,7 @@ export async function checkStacks(check = true) {
     paint: (color) => new THREE.MeshStandardMaterial({ color }),
   };
   const map = new THREE.Texture();
-  const m = bulbMaterials(stock, { skins: map, slates: map, packs: map });
+  const m = bulbMaterials(stock, { skins: map, slates: map, packs: map, onions: new THREE.Texture() });
   const result = {};
   for (const spec of positions) {
     const { type } = spec;

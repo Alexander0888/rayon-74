@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tray } from './tray.js';
 
 export const looseSkins = {
   racletteVrac: 0, chairFerme: 1, farineuse: 2, patateDouce: 3,
@@ -9,9 +10,9 @@ export const looseSkins = {
 // Skin, inner half-width, inner half-depth, height, mean radius, elongation
 // (metres). The last value specifies the bulb count for a single sleeve.
 export const packets = {
-  trayA: [0, 0.053, 0.083, 0.044, 0.0149, 1.17],
-  trayB: [0, 0.053, 0.083, 0.044, 0.01485, 1.25],
-  trayC: [0, 0.053, 0.083, 0.044, 0.0148, 1.29],
+  trayA: [0, 0.05325, 0.08385, tray.rim + tray.rise, 0.0162, 1.21],
+  trayB: [0, 0.05325, 0.08385, tray.rim + tray.rise, 0.0161, 1.25],
+  trayC: [0, 0.05325, 0.08385, tray.rim + tray.rise, 0.016, 1.27],
   sack: [0, 0.061, 0.067, 0.071, 0.0235, 1.18],
   sackBlue: [2, 0.061, 0.067, 0.071, 0.0231, 1.16],
   pdtBio: [0, 0.079, 0.105, 0.096, 0.026, 1.12],

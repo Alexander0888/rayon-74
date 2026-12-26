@@ -11,9 +11,12 @@ const names = [
 
 // The polar axis is the long axis of a tuber, or the root-to-neck axis of
 // a bulb. Retain the curve, the root plate and the stalk in silhouette.
-function tuber(add, far, tile) {
+function tuber(add, far, tile, inTray = false) {
   const sweet = tile === 3;
-  add(tile, far ? 9 : 22, far ? 7 : 16, (u, v) => {
+  // In a tight punnet sample every second vertex of the detailed skin.
+  // A different sampling phase can put a distant bump outside the carton.
+  const columns = inTray ? 11 : 9, rows = inTray ? 8 : 7;
+  add(tile, far ? columns : 22, far ? rows : 16, (u, v) => {
     const a = tau * u, b = (v - 0.5) * PI, t = sin(b), r = cos(b);
     const bumps = 0.041 * sin(3 * a + 2.4 * b) + 0.025 * sin(5 * a - 5 * b + tile)
       + 0.013 * cos(7 * a + 8 * b) + 0.025 * sin(6 * b + tile);
@@ -98,6 +101,7 @@ function bulb(add, far, tile) {
 }
 
 const geometry = new Map();
+export const babyPotato = shape(names[0], (add, far) => tuber(add, far, 0, true), 3);
 export function specimen(tile) {
   if (!geometry.has(tile)) {
     geometry.set(tile, shape(names[tile], (add, far) =>

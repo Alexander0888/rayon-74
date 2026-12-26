@@ -1,7 +1,12 @@
+import * as THREE from 'three';
 import { tau } from '../../model.js';
-import { shape } from '../champignons/surface.js';
+import { covered, shape } from '../champignons/surface.js';
 import rests from './rests.json' with { type: 'json' };
+import harvest from './harvest.json' with { type: 'json' };
 import { fillPile } from './loose.js';
+import { babyPotato } from './produce.js';
+import { decode } from './recipe.js';
+import { stretchFilm, tray, meshWidth, meshDepth } from './tray.js';
 
 const { cos, sin, abs, PI, max } = Math;
 const floor = 0.0265;
@@ -40,33 +45,60 @@ const punnet = print('Barquette en carton', (add) => {
     add(4, 1, 1, (u, v) => [u - 0.5, 1, s * (0.5 - 0.013 * v), u, v, 1.04]);
   }
 });
-const filmY = (u, v) => 1 + 0.062 * sin(PI * u) * sin(PI * v);
-const film = shape('Film tendu', (add, far) => {
-  add(null, far ? 4 : 12, far ? 4 : 12, (u, v) => [u - 0.5, filmY(u, v), v - 0.5], true);
-});
-const badge = print('Pastille Miss Mignonne', (add, far) => {
-  add(5, far ? 14 : 32, 3, (u, v) => {
-    const a = sin(tau * u) * v, b = cos(tau * u) * v;
-    const x = 0.26 * a, z = 0.161 * b;
-    return [x, filmY(x + 0.5, z + 0.5) + 0.004, z, 0.5 + 0.5 * a, 0.5 + 0.5 * b];
-  }, true, true);
-});
+
+const wraps = new Map();
+function wrapping(contents) {
+  if (wraps.has(contents)) return wraps.get(contents);
+  const p = new THREE.Vector3();
+  const height = stretchFilm((sample) => {
+    for (const pose of harvest[contents]) {
+      const { center, scale, rotation } = decode(pose);
+      center.y -= floor;
+      for (const { attributes: { position } } of [babyPotato, covered(babyPotato)]) {
+        for (let i = 0; i < position.count; i++) {
+          sample(p.fromBufferAttribute(position, i).multiply(scale).applyQuaternion(rotation).add(center));
+        }
+      }
+    }
+  });
+  const film = shape('Film tendu', (add) => {
+    add(null, meshWidth, meshDepth, (u, v) => [(u - 0.5) * tray.width, height(u, v), (v - 0.5) * tray.depth], true);
+  });
+  // The label borrows the central 14 × 14 cells and diagonals of the
+  // film itself. Only the artwork turns when the punnet faces the aisle.
+  const seals = [1, -1].map((side) => shape('Pastille Miss Mignonne', (add) => {
+    const angle = { trayA: -0.072, trayB: 0.097, trayC: -0.012 }[contents] * side;
+    add(null, 14, 14, (u, v) => {
+      const s = 0.5 + (u - 0.5) * 14 / meshWidth, t = 0.5 + (v - 0.5) * 14 / meshDepth;
+      const x = (s - 0.5) * tray.width, z = (t - 0.5) * tray.depth;
+      return [x, height(s, t) + 0.00015, z,
+        0.5 + side * (x * cos(angle) + z * sin(angle)) / 0.056,
+        0.5 + side * (z * cos(angle) - x * sin(angle)) / 0.056];
+    }, true);
+  }));
+  const result = { film, seals };
+  wraps.set(contents, result);
+  return result;
+}
 
 function barquettes(model, m, random) {
-  const size = [0.112, 0.045, 0.176];
+  const size = [tray.width, tray.rim, tray.depth];
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
     const yaw = 0.024 * (random() - 0.5);
     for (let k = 0; k < 3; k++) {
       const top = k === 2;
-      const pack = model.child([i * 0.117, floor + k * 0.045, j * 0.182], [0, yaw, 0]);
+      const pack = model.child([i * 0.117, floor + k * tray.rim, j * 0.182], [0, yaw, 0]);
       pack.put(punnet, m.paper, [0, 0, 0], size, undefined, top ? 0xfff1df : 0xb99a78);
       if (!top) continue;
       // Only the upper tray is open to view. The two lower sleeves have
       // opaque bottoms and are completely covered by the tray above.
-      pack.put(film, m.wrap, [0, 0, 0], size);
-      pack.put(badge, m.paper, [0, 0, 0], size);
       const contents = ['trayA', 'trayB', 'trayC'][(i + j * 2 + 3) % 3];
-      fillPile(pack.child([0, -floor, 0], [0, random() < 0.5 ? PI : 0, 0]), m, contents, random);
+      const { film, seals } = wrapping(contents);
+      const flip = Number(random() < 0.5);
+      const wrapped = pack.child([0, 0, 0], [0, flip * PI, 0]);
+      wrapped.put(film, m.wrap, [0, 0, 0]);
+      wrapped.put(seals[flip], m.seal, [0, 0, 0]);
+      fillPile(wrapped.child([0, -floor, 0]), m, contents, random);
     }
   }
 }

@@ -12,6 +12,7 @@ import { bulbMaterials } from '../src/features/visit/room/bulbes/materials.js';
 import { fillBulbs } from '../src/features/visit/room/bulbes/display.js';
 import { netStock } from '../src/features/visit/room/bulbes/nets.js';
 import { packets } from '../src/features/visit/room/bulbes/recipe.js';
+import { meshWidth, meshDepth, tray } from '../src/features/visit/room/bulbes/tray.js';
 import harvest from '../src/features/visit/room/bulbes/harvest.json' with { type: 'json' };
 import { checkPiles, checkStacks } from '../scripts/settle-bulbs.js';
 
@@ -21,7 +22,7 @@ const stock = {
   textures: {},
 };
 const map = new THREE.Texture();
-const m = bulbMaterials(stock, { skins: map, packs: map, slates: map });
+const m = bulbMaterials(stock, { skins: map, packs: map, slates: map, onions: new THREE.Texture() });
 const [x, z, yaw, columns] = room.stands.potatoes;
 const stand = { id: 'potatoes', x, z, yaw, columns, w: 2.5, d: 1.25, y: 0.68, slope: 0.35,
   openBase: true, lowerShelf: bottom, cheek: [0.611, 1.063], dispensers: islandRolls.potatoes };
@@ -60,6 +61,63 @@ test('the actual surfaces touch the bed or the previous layer in every saved pil
   for (const p of positions) if (harvest[p.id]) assert.ok(harvest[p.id].length >= 25);
 });
 
+test('the dry onion skins and their contact lighting stay local to the three loose bins', () => {
+  assert.notEqual(m.onions.flesh.map, m.flesh.map);
+  assert.ok(m.onions.flesh.roughness > m.flesh.roughness);
+  const onions = [];
+  for (const p of positions) {
+    const skins = [];
+    node(p).traverseVisible((mesh) => {
+      if (mesh.material === m.onions.flesh) skins.push(mesh);
+    });
+    if (!skins.length) continue;
+    onions.push(p.type);
+    assert.equal(skins.length, 4);
+    assert.equal(skins.reduce((sum, mesh) => sum + mesh.count, 0), harvest[p.id].length);
+    for (const { geometry, count } of skins) assert.equal(geometry.attributes.binOrigin.count, count);
+  }
+  assert.deepEqual(onions, ['oignonRouge', 'oignonRouge', 'oignonJaune']);
+});
+
+test('all nine Miss Mignonne trays have a dense second layer with film tensioned over it', () => {
+  const display = node(positions.find((p) => p.type === 'mignonne'));
+  const wraps = [], pieces = [], matrix = new THREE.Matrix4();
+  display.traverseVisible((mesh) => {
+    if (mesh.material !== m.wrap && mesh.material !== m.flesh) return;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      const item = { position: mesh.geometry.attributes.position, pose: matrix.clone() };
+      (mesh.material === m.wrap ? wraps : pieces).push(item);
+    }
+  });
+  assert.equal(wraps.length, 9);
+  const vertex = new THREE.Vector3(), stride = meshWidth + 1;
+  for (const wrap of wraps) {
+    const inverse = wrap.pose.clone().invert();
+    let count = 0, gap = Infinity;
+    for (const { position, pose } of pieces) {
+      matrix.multiplyMatrices(inverse, pose);
+      const { x, z } = vertex.setFromMatrixPosition(matrix);
+      if (Math.abs(x) > tray.width / 2 || Math.abs(z) > tray.depth / 2) continue;
+      count++;
+      for (let i = 0; i < position.count; i++) {
+        vertex.fromBufferAttribute(position, i).applyMatrix4(matrix);
+        if (vertex.y < tray.rim) continue;
+        const u = (vertex.x / tray.width + 0.5) * meshWidth;
+        const v = (vertex.z / tray.depth + 0.5) * meshDepth;
+        const a = Math.floor(u) + stride * Math.floor(v);
+        const s = u % 1, t = v % 1, p = wrap.position;
+        const height = s + t <= 1
+          ? p.getY(a) * (1 - s - t) + s * p.getY(a + 1) + t * p.getY(a + stride)
+          : p.getY(a + stride + 1) * (s + t - 1) + p.getY(a + 1) * (1 - t) + p.getY(a + stride) * (1 - s);
+        gap = Math.min(gap, height - vertex.y);
+      }
+    }
+    assert.ok(count >= 23 && count <= 26, 'potatoes per tray: ' + count);
+    assert.ok(gap > 0 && gap < 0.001, 'clearance below the film: ' + gap);
+  }
+});
+
 test('the moulded feet rest inside the steel guides, even on the half-depth crates', () => {
   for (const item of positions) {
     const shell = node(item).children.find((mesh) => mesh.material === m.bin);
@@ -84,7 +142,7 @@ function visibleStock(p) {
   const point = new THREE.Vector3(), mat = new THREE.Matrix4();
   const counts = {};
   node(p).traverseVisible((mesh) => {
-    if (![m.flesh, m.net, m.wrap, m.window, m.paper].includes(mesh.material)) return;
+    if (![m.flesh, m.onions.flesh, m.net, m.wrap, m.seal, m.window, m.paper].includes(mesh.material)) return;
     const { name, attributes: { position } } = mesh.geometry;
     if (name === 'Plaquette IFCO') return;
     counts[name] = (counts[name] ?? 0) + mesh.count;

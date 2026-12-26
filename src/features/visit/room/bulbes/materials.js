@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { loadDisplayTextures } from '../../texture.js';
-import { clearFilm } from '../champignons/surface.js';
 import { crateShadows } from '../choux/shelter.js';
+import { onionMaterials } from './onions.js';
 
 function skins(stock, map) {
   const skin = stock.material({
@@ -75,11 +75,18 @@ function weave(stock, square) {
   return net;
 }
 
-function ink(stock, map, chalk) {
+function ink(stock, map, chalk, seal = false) {
   const mat = stock.material({ map, roughness: 0.84, toneMapped: false,
     vertexColors: true, side: THREE.DoubleSide });
-  mat.customProgramCacheKey = () => chalk ? 'bulbes-slates' : 'bulbes-paper';
+  mat.customProgramCacheKey = () => chalk ? 'bulbes-slates' : seal ? 'mignonne-seal' : 'bulbes-paper';
   mat.onBeforeCompile = (shader) => {
+    if (seal) {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+        if (length(vMapUv - .5) > .5) discard;
+        vec2 artwork = vec2(1.,3.) + .024 + .952 * vec2(vMapUv.x,1.-vMapUv.y);
+        diffuseColor *= texture2D(map, artwork / vec2(4.,5.));
+      `);
+    }
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       outgoingLight = ${chalk ? '.79*diffuseColor.rgb + .137*outgoingLight'
         : '.346*diffuseColor.rgb + .51*outgoingLight'};
@@ -89,11 +96,45 @@ function ink(stock, map, chalk) {
   return mat;
 }
 
+// Reflections in the taut film move with the viewer. Creases remain
+// concentrated at the corners where the sheet is pulled over the rim.
+function trayFilm(stock) {
+  const mat = stock.material({ transparent: true, depthWrite: false, roughness: 0.17, toneMapped: false });
+  mat.customProgramCacheKey = () => 'mignonne-wrap';
+  mat.onBeforeCompile = (shader) => {
+    const vary = 'varying vec2 sheet; varying float phase;\n';
+    shader.vertexShader = vary + shader.vertexShader.replace('#include <uv_vertex>', `
+      #include <uv_vertex>
+      sheet = uv;
+      phase = dot(instanceMatrix[3].xz,vec2(41.,-63.));
+    `);
+    shader.fragmentShader = vary + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec2 edge = abs(2. * sheet - 1.);
+      float gather = smoothstep(.31, 1., edge.x * edge.y);
+      vec2 pleat = sin(sheet.xy * vec2(92.,87.) + sheet.yx * vec2(-39.,102.) + phase);
+      vec3 eye = normalize(vViewPosition);
+      vec3 n = normalize(normal + vec3(pleat,0.) * (.009 + .15*gather));
+      vec3 ray = reflect(-eye,n) * mat3(viewMatrix);
+      float rim = pow(1. - clamp(dot(eye,n),0.,1.), 3.);
+      float strip = 1. - smoothstep(.003,.027,abs(ray.x+.25*ray.z-.27));
+      float spot = max(dot(ray,normalize(vec3(-.43,.91,-.32))),dot(ray,normalize(vec3(.48,.86,.33))));
+      float crease = smoothstep(.85,.992,abs(pleat.x * pleat.y));
+      float glint = .4 * smoothstep(.997,.99995,spot) + .19 * strip * smoothstep(.25,.87,ray.y);
+      outgoingLight = vec3(1.,.996,.93);
+      diffuseColor.a = min(.74,.012 + .235*rim + glint + gather*(.054+.27*crease));
+      #include <opaque_fragment>
+    `);
+  };
+  return mat;
+}
+
 export function bulbMaterials(stock, textures) {
   const flesh = skins(stock, textures.skins);
   return {
+    onions: onionMaterials(stock, textures.onions),
     flesh, paper: ink(stock, textures.packs, false), chalk: ink(stock, textures.slates, true),
-    wrap: clearFilm(stock, true), net: weave(stock, false), window: weave(stock, true),
+    wrap: trayFilm(stock), seal: ink(stock, textures.packs, false, true),
+    net: weave(stock, false), window: weave(stock, true),
     shade: crateShadows(stock, flesh, {
       textureName: 'bulbes-contact', columns: 6, rows: 5, width: 112, depth: 160, density: 235, height: 0.32,
     }),
