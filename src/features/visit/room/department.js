@@ -11,6 +11,7 @@ import { roomFixtures, roomMaterials } from './kit.js';
 import { buildArchitecture, roomFloor } from './architecture.js';
 import { bakeryReturn } from './backdrop.js';
 import { buildExit } from './sortie/display.js';
+import { createEntrance } from './reserve/entrance.js';
 import { refrigeratorLine } from './coldCases.js';
 import { placeDairy } from './cremerie/cabinet.js';
 import { dairyMaterials } from './cremerie/materials.js';
@@ -106,6 +107,7 @@ export async function createDepartment(materials, renderer, signal) {
         fixtures.push(spec);
       }
     }
+    const reserve = createEntrance(corner, m, place, materials, room);
     const overhead = buildArchitecture(corner, m, place);
     refrigeratorLine(place, cold);
     placeDairy(dairy, place, overhead, room.ceiling);
@@ -116,7 +118,7 @@ export async function createDepartment(materials, renderer, signal) {
     place(filets.id, bags, basketPose(room), 2 * filets.radius, 2 * filets.radius, filets.height, { radius: filets.radius });
     const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets, fruit);
     return {
-      room, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
+      room, reserve, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
       editors: sections.flatMap((section) => section.editors ?? [section.crates]), fixtures,
       get hudSources() {
         return [exotic, ...islands.hudSources, ...carrots.crates.hudSources, ...salads.editors.flatMap((editor) => editor.hudSources)];

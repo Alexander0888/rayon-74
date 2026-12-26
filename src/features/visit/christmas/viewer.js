@@ -213,10 +213,11 @@ export async function openChristmasViewer(canvas, {
     if (mode === 'walk') navigation.faceWalkingDirection();
     const shaking = tree.update(time);
     const settling = film?.update(time);
+    const opening = department?.reserve?.update(time);
     const animatingHud = hud?.draw(time);
     renderScene();
     last=time;
-    if (held.size || shaking || settling || animatingHud) requestDraw();
+    if (held.size || shaking || settling || opening || animatingHud) requestDraw();
     frameMeter?.record(renderer.info.render, Boolean(frame));
   }
 
@@ -225,11 +226,12 @@ export async function openChristmasViewer(canvas, {
     return { x, z, w, d, yaw: rotation };
   }
 
-  function fixedPath(x, z, bumpTree = true) {
+  function fixedPath(x, z, moving = true) {
+    if (moving) department?.reserve?.bump(camera.position, x, z, performance.now());
     const treePose = fixtures.location('noel-tree');
     const { radius } = fixtures.entries.get('noel-tree');
     const atTree = Math.hypot(x - treePose.x, z - treePose.z) < radius + .135;
-    if (bumpTree && atTree && performance.now() - bumpTime > 3200) {
+    if (moving && atTree && performance.now() - bumpTime > 3200) {
       bumpTime = performance.now();
       shake();
     }

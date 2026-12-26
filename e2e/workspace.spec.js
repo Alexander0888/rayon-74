@@ -251,7 +251,27 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
       if (!editor.pathOpen(start.x, start.z) || marks[cell(start)] !== 2) problems.push(name);
     }
     for (const x of [-room.doorway, 0]) if (editor.pathOpen(x, -0.52)) problems.push('reserve jamb');
-    if (editor.pathOpen(-0.68, -0.91) || !editor.pathOpen(-0.68, -0.53)) problems.push('reserve');
+    const gate = editor.entries.get('reserve');
+    const curtain = gate.proxy;
+    const { reserve } = department;
+    const through = () => editor.pathOpen(-0.68, gate.initial.z);
+    if (through() || !editor.pathOpen(-0.68, 0.3) || editor.itemById('reserve')) problems.push('closed gate');
+    const cap = corner.getObjectByName('Bouton de la réserve');
+    const rest = cap.position.z;
+    reserve.bump({ z: 0.26 }, cap.position.x, 0.22, 100);
+    reserve.update(280);
+    if (cap.position.z >= rest) problems.push('push button');
+    reserve.update(1100);
+    if (through() || Math.abs(curtain.scale.y - gate.height / 2) > 0.001 ||
+        Math.abs(curtain.material.map.repeat.y - 0.5) > 0.001) problems.push('lifting gate');
+    if (reserve.update(2100) || curtain.visible || !through() || cap.position.z !== rest) problems.push('open gate');
+    editor.apply({ reserve: { x: 2, z: 2, yaw: 1 } });
+    if (editor.location('reserve').z !== gate.initial.z || !through()) problems.push('gate after import');
+    for (let z = 0.5; z > -3.4; z -= 0.08) {
+      if (!editor.pathOpen(-0.75, z)) problems.push('blocked passage');
+      if (editor.pathOpen(0, z) && z < 0) problems.push('open right jamb');
+    }
+    if (editor.pathOpen(-0.75, -3.6)) problems.push('missing back limit');
     const orchard = department.editors.filter((e) => e.standId === 'pear-stand');
     if (orchard.length !== 2 || orchard.some((e) => e.floorCrates().length || Object.keys(e.record()).length ||
         e.ids.length !== (e.kind === 'pear-crate' ? 23 : 2))) problems.push('apple and pear crates');

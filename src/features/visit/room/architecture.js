@@ -72,52 +72,6 @@ export function roomFloor(m) {
   return createVisitFloor(m.stone, { ...center, tile, width: bounds.right - bounds.left + 9, depth: bounds.front - bounds.back + 9 });
 }
 
-function serviceDoor(group, m, place) {
-  const w = room.doorway, h = 2.16, frame = 0.062, depth = 0.91, top = room.ceiling;
-  // Leave 1 mm inside the boundary so rounding both half-spans of the
-  // extended wall cannot put its footprint outside the floor.
-  const left = room.bounds.left + 0.001;
-  for (const [id, a, b] of [['cream-wall', left, -w], ['door-wall', 0, room.pivot + 1.09]]) {
-    const wall = new Model();
-    wall.box(m.charcoal, [0, top / 2, 0], [b - a, top, 0.18]);
-    wall.box(m.frame, [0, 0.063, 0.093], [b - a, 0.126, 0.016]);
-    place(id, wall, { x: (b + a) / 2, z: -0.09 }, b - a, 0.18, top, { fixed: true });
-  }
-  const side = new Model();
-  side.box(m.charcoal, [0, top / 2, 0], [1.06, top, 1.33]);
-  side.box(m.frame, [-0.54, 0.062, 0], [0.023, 0.124, 1.33]);
-  place('juice-wall', side, { x: room.pivot + 0.53, z: 0.666 }, 1.06, 1.33, top, { fixed: true });
-  const portal = new Model();
-  portal.box(m.charcoal, [-w / 2, (top + h) / 2, -0.09], [w, top - h, 0.18]);
-  for (const edge of [-w, 0]) {
-    const s = edge === 0 ? 1 : -1;
-    portal.box(m.satin, [edge + s * frame / 2, h / 2, 0.008], [frame, h, 0.034]);
-    portal.box(m.steel, [edge + s * frame / 2, 0.164, 0.029], [frame + 0.015, 0.328, 0.023]);
-    const jamb = new Model();
-    const length = depth - 0.19;
-    jamb.box(m.satin, [0, h / 2, 0], [0.025, h, length]);
-    jamb.box(m.plain, [0, h / 2, 0.276], [0.03, h, 0.22], undefined, 0x686b5f);
-    place(s < 0 ? 'reserve-left' : 'reserve-right', jamb,
-      { x: edge + s * 0.016, z: -depth + length / 2 }, 0.03, length, h, { fixed: true });
-  }
-  portal.box(m.satin, [-w / 2, h, 0.011], [w + 2 * frame, frame, 0.034]);
-  portal.box(m.frame, [-w / 2, h, -depth / 2], [w, 0.032, depth]);
-  portal.box(m.steel, [-w / 2, 0.003, 0], [w, 0.008, 0.044]);
-  portal.box(m.plain, [-w / 2, 0, -depth / 2], [w, 0.008, depth], undefined, 0x716e63);
-  portal.box(m.tile, [-w - 0.2, 1.39, 0.02], [0.076, 0.077, 0.023]);
-  portal.box(m.frame, [0.018, 1.086, 0.045], [0.055, 0.123, 0.056]);
-  exitPanel(portal, m, -w * 0.88, 2.59, 0.083);
-  const door = new Model();
-  for (const side of [-1, 1]) {
-    const x = side * w / 4;
-    door.box(m.frame, [x, h / 2, 0], [w / 2 - 0.009, h, 0.066]);
-    door.box(m.plain, [x, h / 2, 0.036], [w / 2 - 0.03, h - 0.08, 0.013], undefined, 0x17191c);
-    door.box(m.dark, [x, 0.086, 0.046], [w / 2 - 0.044, 0.151, 0.012]);
-  }
-  place('reserve', door, { x: -w / 2, z: -depth }, w, 0.1, h, { fixed: true });
-  group.add(portal.finish('Seuil et issue de secours', false));
-}
-
 function ceiling(m) {
   const { bounds, center, ceiling: h } = room;
   const rig = new Model();
@@ -258,7 +212,6 @@ function kitchen(m, place) {
 }
 
 export function buildArchitecture(group, m, place) {
-  serviceDoor(group, m, place);
   const overhead = new THREE.Group();
   overhead.name = 'Éléments en hauteur';
   overhead.add(ceiling(m), kitchen(m, place));

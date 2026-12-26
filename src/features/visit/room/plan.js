@@ -10,6 +10,7 @@ import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
 import { mushroomStand } from '../salads/layout.js';
 import { herbScale, oliveStand } from '../groceries/layout.js';
+import { entranceViews } from './reserve/layout.js';
 import { equipmentViews } from '../equipment/views.js';
 import { basketPose, filets } from './filets/layout.js';
 import { exitPlan, exitViews } from './sortie/layout.js';
@@ -180,7 +181,7 @@ export function roomViews(plan = room) {
     cross: { ...view(mx - 3.26, north + 2.748, 2.15, mx + 1.59, north + 1.536, 0.48, 47.4),
       start: { x: mx - 1.97, z: north + 2.22, yaw: -1.51, pitch: -0.26 } },
     reverse: view(citrusEnd + 1.46, north + 2.233, 1.78, citrusEnd - 1.55, north + 2.131, 0.318, 65.35),
-    door: view(pivot - 1.616, face + 1.59, 1.864, pivot + 0.118, face - 0.856, 0.501, 86.35),
+    ...entranceViews(view, plan.doorway),
     cream: view(pivot + 0.048, face + 1.62, 1.887, pivot - 1.136, face - 1.136, 0.549, 87.35),
     ...dairyViews(view),
     fromDoor: view(-0.766, 0.641, 1.884, -1.27, face + 0.24, 0.889, 74),

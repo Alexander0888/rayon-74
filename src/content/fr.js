@@ -298,6 +298,8 @@ export const decemberVisit = {
     cross: 'Vers Fnac',
     reverse: 'Vers Noël',
     door: 'Porte de la réserve',
+    boutonReserve: 'Bouton de la réserve',
+    reserveEtJus: 'Réserve et vitrine de jus',
     cream: 'Crèmerie',
     cremerieReserve: 'Crèmerie • Côté réserve',
     cremerieAllee: 'Crèmerie • Enfilade des vitrines',
