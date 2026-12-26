@@ -5,6 +5,9 @@ import { baskets } from './layout.js';
 import { trayPack } from './packs.js';
 import { pineapples } from './pineapple.js';
 
+// The stand #2 comparison also renders a single fruit in its turntable.
+export { pineapple } from './pineapple.js';
+
 const { PI } = Math;
 
 // Alternate crosswise layers. Each clamshell sits on two lids below,

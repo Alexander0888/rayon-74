@@ -9,7 +9,8 @@ import { exoticCart } from '../src/features/visit/room/exotics/display.js';
 import { bowls, boxes, cartSize, deck, floorY, foot, lift, profile, radius, rim, stem } from '../src/features/visit/room/exotics/layout.js';
 import { piles } from '../src/features/visit/room/exotics/piles.js';
 import { floorDetails } from '../src/features/visit/room/exotics/wicker.js';
-import { cartBaskets } from '../src/features/visit/room/tropical/baskets.js';
+import { Model, randomSource } from '../src/features/visit/model.js';
+import { cartBaskets, pineapple } from '../src/features/visit/room/tropical/baskets.js';
 import { baskets } from '../src/features/visit/room/tropical/layout.js';
 import { tropicalMaterials } from '../src/features/visit/room/tropical/surface.js';
 
@@ -226,6 +227,18 @@ test('the five lemongrass sachets enclose three narrow stems apiece on the deck'
       assert.ok(stemBox.min.x > -0.018 && stemBox.max.x < 0.018);
       assert.ok(stemBox.min.z > -0.0062 && stemBox.max.z < 0.0062);
     }
+  }
+});
+
+test('the tropical viewer can still request a single pineapple with or without its tag', () => {
+  for (const label of [true, false]) {
+    const model = new Model();
+    pineapple(model, tropical, randomSource(17618), label);
+    const single = model.finish('Ananas');
+    assert.equal(count(single, 'Ananas'), 1);
+    assert.equal(count(single, 'Cœur de la couronne'), 1);
+    assert.equal(count(single, 'Feuille d’ananas'), 33);
+    assert.equal(single.children.some(mesh => mesh.material === tropical.pineappleTag), label);
   }
 });
 

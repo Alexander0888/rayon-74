@@ -150,6 +150,15 @@ const mat = peel('Fond en fibres', (add, far) => {
   }
 });
 
+export function pineapple(fruit, m, rng, label = true, tint = 0xfff6e4) {
+  fruit.put(rind, m.produce, [0, 0, 0], undefined, [0, tau * rng(), 0], tint);
+  crown(fruit, m, rng);
+  if (label) {
+    fruit.rod(m.reed, [0, height + 0.002, 0.009], [0.006, 0.119, 0.054], 0.00058);
+    fruit.put(plane, m.pineappleTag, [0.006, 0.106, 0.055], [0.043, 0.025, 1], [-0.166, 0.084, 0.142]);
+  }
+}
+
 export function pineapples(root, m, rng) {
   root.put(mat, m.paper, [0, 0, 0]);
   for (let i = 0; i < 7; i++) {
@@ -159,12 +168,7 @@ export function pineapples(root, m, rng) {
     const tilt = center ? 0.021 : 0.077 + 0.061 * rng();
     const fruit = root.child([x, size * heel * sin(tilt), z],
       [tilt, a, 0, 'YXZ'], [size, size, size]);
-    fruit.put(rind, m.produce, [0, 0, 0], undefined, [0, tau * rng(), 0],
+    pineapple(fruit, m, rng, !center && i % 2 === 0,
       [0xfff6e4, 0xffddbb, 0xc8e399, 0xfcebbe, 0xffe5b5, 0xdcec9d, 0xfff4e4][i]);
-    crown(fruit, m, rng);
-    if (!center && i % 2 === 0) {
-      fruit.rod(m.reed, [0, height + 0.002, 0.009], [0.006, 0.119, 0.054], 0.00058);
-      fruit.put(plane, m.pineappleTag, [0.006, 0.106, 0.055], [0.043, 0.025, 1], [-0.166, 0.084, 0.142]);
-    }
   }
 }
