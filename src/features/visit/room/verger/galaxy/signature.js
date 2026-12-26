@@ -1,20 +1,26 @@
 import * as THREE from 'three';
+import { fruitShape } from '../shapes.js';
+import { dew } from './landmarks.js';
 
 const { sin, cos, PI } = Math;
 
-// A cupped blade with an off-centre fold, fine teeth and a tapered tip.
-function blade() {
+// The same curved blade at both resolutions. The margin undulates
+// independently on either side of the midrib. No alternating saw teeth.
+export function bladeGeometry(n = 62, across = 16) {
   const positions = [], uv = [], faces = [];
-  const n = 62, across = 16;
   for (let i = 0; i <= n; i++) {
-    const u = i / n, lobe = sin(PI * u) ** .78;
+    const u = i / n, lobe = sin(PI * u) ** .79;
     for (let j = 0; j <= across; j++) {
       const v = 2 * j / across - 1;
-      const edge = .014 * v * lobe * (1.09 - .2 * u + .055 * v + .027 * cos(PI * i));
+      const curl = .022 * sin(27 * u + 2.1 * v) + .008 * sin(54 * u - v);
+      const margin = .004 * sin(122 * u + 1.7 * sin(28 * u + v) - 3 * v);
+      const edge = .014 * v * lobe * (1.09 - .2 * u + .055 * v + v * v * (curl + margin));
+      const rib = .00033 * lobe * Math.exp(-850 * v * v);
+      const bow = .00044 * lobe * sin(3 * PI * u + 2 * v) * v;
       positions.push(
         .053 * u + .0023 * lobe * v,
-        .018 * u + .008 * sin(PI * u) + edge * (.73 + .19 * u) - .005 * v * v * lobe,
-        .004 * sin(PI * u) - edge * .72 + .006 * u * u,
+        .018 * u + .008 * sin(PI * u) + edge * (.73 + .19 * u) - .00468 * v * v * lobe + rib + bow,
+        .004 * sin(PI * u) - edge * .72 + .006 * u * u + .72 * (rib + bow),
       );
       uv.push(u, v);
       if (i && j) {
@@ -28,6 +34,11 @@ function blade() {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(faces);
   g.computeVertexNormals();
+  return g;
+}
+
+function blade() {
+  const g = bladeGeometry();
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .5, toneMapped: false });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = 'varying vec2 vein;\n' + shader.vertexShader.replace('#include <uv_vertex>', 'vein = uv;');
@@ -52,11 +63,17 @@ function blade() {
 // A water cap, partially embedded in the real apple surface. Sample the
 // same peel atlas through the curved lens, without another scene pass.
 function waterDrop(skin, size) {
-  const direction = new THREE.Vector3(-.32, .39, 1).normalize();
-  const ray = new THREE.Raycaster(direction.clone().multiplyScalar(2), direction.clone().negate());
-  const [hit] = ray.intersectObject(new THREE.Mesh(skin.geometry, skin.material), false);
+  // Locate the drop on the continuous spline, not on one triangle of
+  // the coarse orbit LOD. A small bead must not sink into the close-up.
+  const { sample } = fruitShape('goldenLocal');
+  const u = 1 + dew.angle / (2 * PI), v = dew.row / 15;
+  const at = (a, b) => new THREE.Vector3(...sample(a, b)).multiply(size);
+  const center = at(u, v);
+  const normal = at(u + 1e-5, v).sub(at(u - 1e-5, v))
+    .cross(at(u, v + 1e-5).sub(at(u, v - 1e-5))).normalize();
+  const uv = new THREE.Vector2((3.024 + .952 * u) / 4, (3.024 + .952 * v) / 6);
   const material = new THREE.ShaderMaterial({
-    uniforms: { peel: { value: skin.material.map }, center: { value: hit.uv } },
+    uniforms: { peel: { value: skin.material.map }, center: { value: uv } },
     transparent: true, depthWrite: false, toneMapped: false,
     vertexShader: `
       varying vec3 n, eye, sphere;
@@ -75,7 +92,7 @@ function waterDrop(skin, size) {
         vec3 normal = normalize(n);
         float facing = clamp(dot(normal, normalize(eye)), 0., 1.);
         float fresnel = .021 + .979 * pow(1. - facing, 4.);
-        vec2 uv = center + vec2(.009, -.014) * (sphere.xy - .48 * normal.xy);
+        vec2 uv = center + vec2(.00155, -.0021) * (sphere.xy - .48 * normal.xy);
         vec3 peelColor = texture2D(peel, uv).rgb;
         float rim = 1. - smoothstep(.12, .42, sphere.z);
         float pool = pow(max(dot(normal, normalize(vec3(.29,-.79,.61))), 0.), 18.);
@@ -92,9 +109,7 @@ function waterDrop(skin, size) {
   });
   const drop = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), material);
   drop.name = 'Goutte de rosée';
-  drop.position.copy(hit.point).multiply(size);
-  const normal = hit.normal.clone().divide(size).normalize();
-  drop.position.addScaledVector(normal, -.0022);
+  drop.position.copy(center).addScaledVector(normal, -dew.inset / 1000);
   drop.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
   return drop;
 }
@@ -112,7 +127,7 @@ export function signature(apple, skin) {
       if (!root.visible) return;
       leaf.scale.set(amount, Math.pow(amount, 1.4), amount);
       leaf.rotation.set(.08 * sin(time * 1.5), .15 * sin(time * .87), .72 * (1 - amount) + .075 * sin(time));
-      drop.scale.set(.0094, .0105, .0085).multiplyScalar(amount);
+      drop.scale.set(dew.radius, dew.length, dew.depth).multiplyScalar(amount / 1000);
     },
     dispose() {
       root.removeFromParent();

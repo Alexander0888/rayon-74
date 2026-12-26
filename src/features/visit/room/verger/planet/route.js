@@ -1,84 +1,148 @@
 import * as THREE from 'three';
 import { fruitShape } from '../shapes.js';
+import { dew, flightDuration } from '../galaxy/landmarks.js';
 
 const { degToRad, smootherstep, lerp } = THREE.MathUtils;
 const { sample } = fruitShape('goldenLocal');
+const neutral = new THREE.Quaternion();
+export const lensOnly = .046;
 
-// Work in millimetres in the unscaled frame of the picked fruit. The
-// meridian is the actual spline of the crate, including its folds and well.
-export function surface(angle, row, size) {
-  const [x, y, z] = sample(angle / (2 * Math.PI), row / 15);
+// Millimetres in the picked apple's unscaled frame. The local chart is
+// centred on the bead; one unit is about 1 mm near its footprint.
+export function surface(u, v, size) {
+  // UVs read back from the Float32 mesh can round just past a pole.
+  const row = THREE.MathUtils.clamp((dew.row + v / 13.45) / 15, 0, 1);
+  const [x, y, z] = sample((dew.angle + u / 40) / (2 * Math.PI), row);
   return new THREE.Vector3(x * size.x, y * size.y, z * size.z);
 }
 
-// The valley follows camera X through the two turns. It also makes the
-// same three russet marks readable from far above the entry point.
-export function channel(y) {
-  return -5 + 6.25 * smootherstep(y, -15, -4.5) - 1.95 * smootherstep(y, -4.5, 1.7)
-    + 3.85 * smootherstep(y, 1.7, 10);
+export function waypoint(size, u, v, altitude) {
+  const p = surface(u, v, size);
+  const east = surface(u + .0001, v, size).sub(p);
+  const north = surface(u, v + .0001, size).sub(p);
+  return p.addScaledVector(east.cross(north).normalize(), altitude);
 }
 
-function track(rows) {
-  const n = rows[0].length - 1;
-  const spline = new THREE.CubicInterpolant(rows.map(p => p[0]), rows.flatMap(p => p.slice(1)), n);
-  return t => spline.evaluate(t);
+// Cubic spline with continuous velocity AND acceleration. Solve once
+// at entry. Short, closely spaced low-altitude keys do not change the
+// tangents disproportionately like a uniform Catmull-Rom parameter would.
+function rail(keys) {
+  const count = keys.length, n = keys[0].length - 1;
+  const intervals = keys.slice(1).map(([t], i) => t - keys[i][0]);
+  const second = keys.map(() => new Float64Array(n));
+  const upper = new Float64Array(count);
+  for (let i = 1; i < count - 1; i++) {
+    const h = intervals[i - 1], k = intervals[i];
+    const diagonal = 2 * (h + k) - h * upper[i - 1];
+    upper[i] = k / diagonal;
+    for (let j = 0; j < n; j++) {
+      const x = keys[i][j + 1];
+      const d = (keys[i + 1][j + 1] - x) / k - (x - keys[i - 1][j + 1]) / h;
+      second[i][j] = (6 * d - h * second[i - 1][j]) / diagonal;
+    }
+  }
+  for (let i = count - 2; i > 0; i--) {
+    for (let j = 0; j < n; j++) second[i][j] -= upper[i] * second[i + 1][j];
+  }
+  const result = new Float64Array(n);
+  return time => {
+    let i = 0;
+    while (i < count - 2 && keys[i + 1][0] < time) i++;
+    const h = intervals[i];
+    const b = THREE.MathUtils.clamp((time - keys[i][0]) / h, 0, 1), a = 1 - b;
+    for (let j = 0; j < n; j++) {
+      result[j] = a * keys[i][j + 1] + b * keys[i + 1][j + 1] +
+        ((a * a * a - a) * second[i][j] + (b * b * b - b) * second[i + 1][j]) * h * h / 6;
+    }
+    return result;
+  };
 }
 
-// Pitch around the fruit, yaw along the shore, bank and vertical field.
-// Roll is independent from the steepness of the dimple under the stem.
-const angles = track([
-  [1.85, -6, 8, 0, 48], [2.25, -3, 7, 0, 45],
-  [2.7, 7, 4, -2, 51], [3.08, 22, 2, -4, 57], [3.48, 53, 4, -4, 63],
-  [3.84, 88, 3, 0, 67], [4.14, 100, 8, -2, 67],
-  [4.68, 94, 39, -9, 66], [5.1, 90, 40, -5, 66],
-  [5.67, 87, 0, 14, 67], [6.12, 86, -27, 9, 67], [6.5, 82, -18, 1, 66],
-  [7.03, 80, 25, -13, 66], [7.46, 77, 35, -7, 66],
-  [7.98, 73, 9, 5, 64], [8.5, 70, -43, 5, 57], [9.15, 69, -78, 1, 52],
-  [9.69, 60, -88, 1, 53], [10.19, 48, -69, -4, 61],
-  [10.82, 17, -12, -9, 67], [11.29, -7, 12, -5, 67],
-  [11.75, -14, 31, -2, 69], [12.28, 1, 55, -7, 69],
-  [12.78, 7, 81, -5, 70], [13.28, 3, 86, 3, 72],
-  [13.76, 0, 92, 3, 64], [14.13, 0, 96, 0, 59],
-  [14.72, 0, 90, 0, 53], [15.12, 0, 86, 0, 53],
-  [15.49, 0, 53, -5, 60], [15.9, -15, 8, -2, 50], [16.16, -6, 8, 0, 48],
+// Surface-relative bearings. Pitch and cant of the local horizon are
+// independent of the bearing, tilt and small bank of the observer.
+const aim = rail([
+  // time, arc, cant, yaw, tilt, bank, vertical FOV (degrees)
+  [0, -7, 1, 9, 0, 0, 41],
+  [1.7, -3, 5, 15, 0, 0, 41],
+  [2.6, 16, 10, 16, 0, -1, 41],
+  [3.5, 38, 15, 15, 0, -2, 45],
+  [4.45, 61, 17, 11, 0, -2, 51],
+  [5.35, 73, 18, 8, -1, -1, 56],
+  [6.4, 82, 19, 5, -4, 0, 61],
+  [7.6, 84, 20, 6, -8, 0, 64],
+  [8.8, 82, 20, 11, -9, -2, 66],
+  [10.2, 81, 20, 16, -6, -2, 67],
+  [11.3, 81, 20, 7, -4, 3, 67],
+  [12.6, 80, 20, -10, -5, 5, 67],
+  [13.7, 80, 20, -2, -4, -2, 66],
+  [14.8, 79, 20, 11, -5, -5, 65],
+  [15.8, 78, 20, 4, -4, -1, 64],
+  [16.9, 77, 20, -18, -1, 3, 62],
+  [17.9, 75, 20, -44, 4, 4, 62],
+  [18.7, 74, 20, -55, 5, 2, 62],
+  [19.35, 72, 21, -48, 1, -2, 63],
+  [20.25, 69, 21, -21, -6, -5, 64],
+  [21.2, 62, 20, 6, -9, -3, 64],
+  [22.15, 44, 16, 14, -11, -1, 65],
+  [23, 13, 6, 13, -8, 1, 66],
+  [23.8, -6, -3, 19, 1, 0, 67],
+  [24.5, -11, -6, 37, 8, -4, 69],
+  [25.2, -4, -4, 61, 18, -6, 70],
+  [25.95, 2, -2, 77, 25, -3, 69],
+  [26.58, 3, 0, 87, 24, 0, 67],
+  [27.26, 1, 0, 96, 8, 3, 65],
+  [27.95, 0, 0, 98, -19, 1, 61],
+  [28.8, 0, 0, 95, -44, -2, 54],
+  [29.7, 0, 0, 93, -52, -3, 49],
+  [30.25, 0, 0, 88, -53, -2, 49],
+  [31.06, -4, 0, 57, -45, 0, 54],
+  [31.86, -15, 0, 14, -11, 1, 49],
+  [32.6, -8, 0, 6, 0, 0, 45],
+  [flightDuration, 0, 0, 5, 0, 0, 43],
 ]);
-const tilt = track([
-  [7.8, 0], [8.57, -9], [9.4, -15], [10.04, -23], [10.67, -9],
-  [11.34, 0], [12.39, 3], [13.12, 21], [13.54, 13], [13.97, -19],
-  [14.36, -43], [14.83, -51], [15.12, -53], [15.49, -51], [15.9, -4], [16.16, 0],
-]);
+
+// Long approach along the tangent. The lowest section covers less than
+// two millimetres in six seconds. No reference to a canyon centreline.
+const survey = [
+  [6.45, 1.8, -14.2, 1.19],
+  [6.76, 1.793, -11.48, .637], [7.06, 1.78, -9.7, .371],
+  [7.4, 1.781, -8.25, .222],
+  [7.74, 1.795, -7.38, .146], [8.44, 1.83, -6.26, .079],
+  [9.16, 1.876, -5.82, .053], [10.12, 1.966, -5.513, .041],
+  [11.18, 2.044, -5.219, .036], [12.03, 2.007, -4.992, .0375],
+  [13.05, 1.947, -4.705, .0375], [13.9, 1.919, -4.463, .041],
+  [14.95, 1.973, -4.016, .057], [16, 2.046, -3.23, .085],
+  [17.06, 2.075, -2.11, .118], [18, 2.01, -.92, .163],
+  [18.85, 1.94, .38, .219], [19.55, 1.45, 1.72, .33],
+  [20.23, .46, 3.72, .53], [20.9, -.18, 7.34, .72],
+  [21.52, -.2, 12.75, 1.02], [22.25, -.28, 21.3, 1.29],
+  [23, -.85, 33.4, 1.48],
+];
 
 export function flightPath(size) {
-  // Between the two ridges follow the native meridian with a deliberate
-  // clearance. Beyond the water the camera crosses the shoulder and well.
-  const points = [[1.85, -16, 27, 148], [2.25, -14, 14, 117],
-    [2.7, -8, -7, 82], [3.08, -5.6, -19, 54], [3.47, -5.2, -21, 40.2]];
-  for (let i = 0; i <= 24; i++) {
-    const row = 5.75 + i * .075;
-    const p = surface(0, row, size);
-    const x = channel(p.y);
-    const q = surface(Math.asin((x - p.x) / p.z), row, size);
-    const altitude = .69 + 2.15 * (1 - smootherstep(i, -1, 6)) + .64 * smootherstep(i, 18, 25);
-    points.push([3.8 + i * .164, x, q.y, q.z + altitude]);
-  }
-  points.push([8.06, 3.18, 10.7, 41.15], [8.55, 2.97, 14.9, 40.72],
-    [9.15, .82, 19.15, 40.55], [9.72, -2.05, 24.31, 38.82],
-    [10.26, -5.24, 29.98, 34.57], [10.85, -7.25, 36.67, 27.43],
-    [11.37, -7.56, 40.61, 19], [11.88, -6.34, 40.12, 10.55],
-    [12.31, -2.42, 38.58, 5.66], [12.71, 4.42, 39.81, 5.02],
-    [13.18, 10.71, 40.61, 6.11], [13.62, 13.91, 40.28, 10.73],
-    [14, 15.53, 40.42, 15.01], [14.42, 18.31, 41.55, 19.99],
-    [14.94, 22.7, 45.65, 24.65], [15.2, 24.4, 48.3, 27.15],
-    [15.49, 16.6, 64.3, 53.5], [15.9, -10.4, 58.2, 117.9], [16.16, -16, 27, 148]);
-  const position = track(points);
+  const position = rail([
+    [0, -73, 29, 306], [1.64, -57.1, -2.86, 206.8],
+    [2.6, -51, -49.68, 154.7], [3.49, -39.2, -69.21, 107.2],
+    [4.41, -26, -56.08, 68.96], [5.22, -16.35, -27.57, 48.94],
+    [5.82, -12.656, -10.417, 41.076], [6.12, -11.648, -4.172, 39.315],
+    ...survey.map(([t, u, v, h]) => [t, ...waypoint(size, u, v, h).toArray()]),
+    [23.74, -4.82, 39.46, 12.86], [24.36, -4.1, 37.08, 7.59], [25.08, .414, 34.66, 3.98],
+    [25.78, 6.295, 35.77, 4.04], [26.48, 10.77, 39.24, 6.75],
+    [27.24, 14.1, 40.14, 11.55], [28.02, 16.85, 40.76, 16.56],
+    [28.86, 20.52, 42.07, 21.34], [29.68, 23.24, 45.65, 24.61],
+    [30.24, 24.14, 49.45, 29.72], [31.05, 17.8, 62.3, 51.9],
+    [31.86, -7.95, 56.18, 111.8], [32.6, -17.8, 35.31, 175],
+    [flightDuration, -22, 12, 263],
+  ]);
   return (camera, seconds, aspect) => {
     camera.position.fromArray(position(seconds));
-    const [arc, yaw, roll, fov] = angles(seconds);
-    camera.rotation.set(degToRad(arc), -degToRad(yaw), 0);
-    camera.rotateX(degToRad(tilt(Math.max(7.8, seconds))[0]));
+    const [arc, cant, yaw, tilt, roll, fov] = aim(seconds);
+    camera.rotation.set(degToRad(arc), 0, degToRad(cant));
+    camera.rotateY(-degToRad(yaw));
+    camera.rotateX(degToRad(tilt));
     camera.rotateZ(degToRad(roll));
-    const fit = lerp(1, Math.max(.62, Math.min(aspect, 1)),
-      1 - smootherstep(seconds, 1.85, 3.5) + smootherstep(seconds, 15.28, 16.16));
+    const wide = 1 - smootherstep(seconds, 2.9, 5.9) + smootherstep(seconds, 30.45, 32.2);
+    const fit = lerp(1, Math.max(.54, Math.min(aspect, 1)), wide);
     camera.fov = 2 * Math.atan(Math.tan(degToRad(fov / 2)) / fit) * 180 / Math.PI;
   };
 }
@@ -93,16 +157,36 @@ export function approach(view, frame, camera, aspect, blend) {
   from.applyQuaternion(q.clone().invert());
   const to = camera.position.clone().applyQuaternion(camera.quaternion.clone().invert());
   const z = Math.exp(lerp(Math.log(from.z), Math.log(to.z), blend));
-  camera.quaternion.slerp(q, 1 - blend);
+  // Blend both rotations via the same fixed frame. A moving target in
+  // a single slerp can switch arcs at 180° when tapped from behind.
+  const turn = blend * THREE.MathUtils.smoothstep(blend, lensOnly, .24);
+  camera.quaternion.slerp(neutral, 1 - turn).premultiply(q.slerp(neutral, turn));
   camera.position.set(lerp(from.x / from.z, to.x / to.z, blend) * z,
     lerp(from.y / from.z, to.y / to.z, blend) * z, z).applyQuaternion(camera.quaternion);
   camera.fov = lerp(view.getEffectiveFOV(), camera.fov, blend);
-  camera.near = lerp(1000 * view.near, .035, blend);
-  camera.far = lerp(1000 * view.far, 1800, blend);
+  camera.near = lerp(1000 * view.near, camera.near, blend);
+  camera.far = lerp(1000 * view.far, camera.far, blend);
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
   const m = camera.projectionMatrix.elements;
   m[8] = view.projectionMatrix.elements[8] * (1 - blend);
   m[9] = view.projectionMatrix.elements[9] * (1 - blend);
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
+
+// Same clock and lens for rendering, static views and the clearance test.
+export function cameraTrack(size, view, frame) {
+  const path = flightPath(size);
+  return (camera, seconds, aspect) => {
+    const blend = smootherstep(seconds, .06, 3.02) * (1 - smootherstep(seconds, 31.13, flightDuration));
+    const micro = smootherstep(seconds, 5.75, 8.6) * (1 - smootherstep(seconds, 19.6, 21.9));
+    path(camera, seconds, aspect);
+    camera.aspect = aspect;
+    camera.near = lerp(.056, .00135, micro);
+    camera.far = 1800;
+    if (blend < 1) approach(view, frame, camera, aspect, blend);
+    else camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    return blend;
+  };
 }

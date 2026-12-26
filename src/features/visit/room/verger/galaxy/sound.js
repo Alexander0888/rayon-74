@@ -24,8 +24,8 @@ function wind(context) {
       pan.pan.setTargetAtTime(side, now, .036);
     };
   }
-  const body = band(2.4), air = band(.86), edge = band(1.15), shore = band(24);
-  source.buffer = noise(context, 2.37, 2);
+  const body = band(2.4), air = band(.86), edge = band(1.15), shore = band(21), low = band(3.4);
+  source.buffer = noise(context, 5.73, 2);
   source.loop = true;
   bus.connect(context.destination);
   source.onended = () => {
@@ -38,18 +38,25 @@ function wind(context) {
     // let a future gust get ahead of the corresponding bend in the path.
     sample(t) {
       const swell = (peak, width) => Math.exp(-(((t - peak) / width) ** 2));
-      const approach = swell(1.8, 1.12) * Math.min(1, t * 3);
-      const dive = swell(3.8, 1.12), valley = swell(6.13, 1.62);
-      const left = swell(5.65, .35), right = swell(6.98, .43);
-      const water = swell(9.5, 1.32), climb = swell(12.52, 1.19);
-      const leaf = swell(13.37, .47);
-      const speed = dive + .84 * valley + .85 * climb;
-      const flutter = .68 + .18 * Math.sin(47 * t) + .14 * Math.sin(75 * t);
-      body(96 + 62 * approach + 27 * speed, .76 * approach + .34 * speed + .11 * water);
-      air(290 + 520 * speed, .17 * speed + .058 * water, .32 * (right - left));
-      edge(1350 + 520 * (left + right) + 2400 * leaf * flutter,
-        .13 * (left + right) + .11 * leaf * flutter, .82 * (right - left) + (13.37 - t) * leaf);
-      shore(350 + 34 * water, .54 * water, -.54 * water);
+      const approach = swell(3.84, 2.15) * Math.min(1, t * 1.3);
+      const entry = swell(6.75, 1.87), skim = swell(11.41, 3.95);
+      const left = swell(11.87, .77), right = swell(13.7, .86);
+      const water = swell(17.81, 2.27), climb = swell(22.91, 2.47);
+      const turn = swell(24.91, 1.16), leaf = swell(26.75, .77);
+      const depart = swell(32.02, .73);
+      const speed = entry + .71 * skim + .82 * climb + .42 * turn;
+      const drift = .88 + .063 * Math.sin(6.7 * t) + .055 * Math.cos(4.11 * t);
+      const flutter = .63 + .15 * Math.sin(47 * t) + .14 * Math.sin(75 * t) + .08 * Math.sin(28 * t);
+      // Quiet at the limb: the wind dies away under the leaf. A smaller,
+      // falling rush follows only when the viewer leaves the atmosphere.
+      low(57 + 22 * entry - 13 * depart, .91 * approach + .43 * turn + .34 * depart);
+      body(93 + 57 * approach + 27 * speed, .59 * approach + .34 * speed + .11 * water + .4 * depart);
+      air(230 + 586 * speed * drift, (.175 * speed + .051 * water + .071 * depart) * drift,
+        .29 * (right - left) - .36 * turn);
+      edge(1310 + 394 * (left + right) + 2550 * leaf * flutter,
+        .115 * (left + right) + .133 * leaf * flutter + .083 * turn,
+        .73 * (right - left) + (26.75 - t) * leaf - .42 * turn);
+      shore(330 + 81 * water + 27 * Math.sin(.94 * t), .49 * water, -.51 * water);
     },
     stop() {
       const now = context.currentTime;

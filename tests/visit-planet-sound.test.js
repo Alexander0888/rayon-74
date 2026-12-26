@@ -62,18 +62,22 @@ test('the two bends pan in opposite directions and the wind falls away at sunris
   const { levels, pans } = audio(t);
   const sound = createGalaxySound();
   sound.enable();
-  sound.flight(5.65);
+  sound.flight(11.87);
   const direction = () => pans.reduce((sum, p) => sum + p.value, 0);
   assert.ok(direction() < -.5);
-  sound.flight(6.98);
+  sound.flight(13.7);
   assert.ok(direction() > .5);
   // Ignore the master bus, which stays open until stop().
   const loudest = () => Math.max(...levels.slice(1).map((g) => g.value));
-  sound.flight(9.5);
+  sound.flight(17.81);
   assert.ok(direction() < -.4);
   assert.ok(loudest() > .1);
-  sound.flight(15);
+  sound.flight(29.55);
   assert.ok(loudest() < .005);
+  sound.flight(32.02);
+  assert.ok(loudest() > .25);
+  sound.flight(34);
+  assert.ok(loudest() < .001);
   sound.dispose();
 });
 

@@ -345,7 +345,7 @@ test('cancelling planet preparation preserves the orbit clock, displaced fruit, 
     assert.equal(action.paused, false);
     action.pause();
     action.gather(true);
-    action.update(17, size, subject.hero, false);
+    action.update(34, size, subject.hero, false);
     assert.deepEqual(pose(actual), before);
     action.leavePlanet();
     assert.equal(restored, 1);

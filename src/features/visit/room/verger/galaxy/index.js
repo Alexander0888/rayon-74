@@ -4,10 +4,9 @@ import { choreography, gatheringSeconds, impulseAt, settledAt } from './motion.j
 import { specialId, specialIndex } from './orbits.js';
 import { galaxyProjection } from './projection.js';
 import { createGalaxySound } from './sound.js';
+import { flightDuration as duration, stills } from './landmarks.js';
 
 const { smoothstep } = THREE.MathUtils;
-const stills = [1.9, 5.8, 9.4, 11.98, 15.05];
-const duration = 17;
 
 export function createGoldenGalaxy(subject, notify) {
   const { model, view, hero } = subject;
