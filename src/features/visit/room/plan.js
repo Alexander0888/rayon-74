@@ -6,7 +6,8 @@ import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
 import { mushroomStand } from '../salads/layout.js';
-import { herbScale, oliveStand } from '../groceries/layout.js';
+import { herbScale, herbStand, oliveStand } from '../groceries/layout.js';
+import { herbViews } from './herbs.js';
 import { equipmentViews } from '../equipment/views.js';
 import { basketPose, filets } from './filets/layout.js';
 import { shiftMarket } from '../salads/marketPosition.js';
@@ -207,6 +208,7 @@ export function roomViews(plan = room) {
     olivesDouces: olives(0.695, 0.93, 1.164, 0.857, 0.537, 0.653, 23.4, 0.369),
     olivesBio: olives(-0.381, -0.062, 1.706, -0.55, -0.456, 1.18, 23.3, 0.36),
     olivesMaxi: olives(0.089, 0.098, 1.609, 0.251, -0.407, 1.232, 32.2, 0.482),
+    ...herbViews(inRoom(herbStand, false, plan), view),
     veg: view(mx + 5.15, north + 1.79, 1.79, mx + 2.32, veg - 0.42, 0.7, 60, 'vegetables'),
     choux: greens(-0.127, 2.79, 2.206, 0, 0.067, 0.805, 43.7, 4.756),
     racines: greens(-1.527, 1.089, 1.789, -1.321, 0.019, 0.764, 54.4, 1.278),

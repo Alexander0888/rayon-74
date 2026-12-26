@@ -37,7 +37,7 @@ export async function createGroceriesDisplay(m, cartMaterials, renderer, signal,
     register({ stand: oliveStand, rack: olives, slots: oliveSlots, pieces: olivesStock, sizesByType: oliveSizes,
       templates: makeOliveTemplates(m, textures['olive-lids']), kind: 'olive-pack', stacking: true, height: 1.42 }),
     register({ stand: herbStand, rack: herbs, slots: herbSlots, pieces: herbsStock, sizesByType: herbSizes,
-      templates: makeHerbTemplates(m), kind: 'herb-bunch', height: 1.39 }),
+      templates: makeHerbTemplates(m, textures['herb-leaves'], herbsStock), kind: 'herb-bunch', height: 1.39 }),
   ];
 
   const pillar = makeColumn(cartMaterials, column).finish(herbColumn.id);

@@ -7,6 +7,7 @@ import { herbColumn, herbPieces, herbSlots, olivePieces, oliveSlots } from '../g
 import { Model } from '../model.js';
 import { createBakeryDisplay } from '../bakery/display.js';
 import { inRoom, room, roomViews } from './plan.js';
+import { noelHerbs } from './herbs.js';
 import { roomFixtures, roomMaterials } from './kit.js';
 import { buildArchitecture, roomFloor } from './architecture.js';
 import { backdrop } from './backdrop.js';
@@ -40,7 +41,9 @@ export async function createDepartment(materials, renderer, signal) {
   const sections = [];
   const options = {
     bounds: room.bounds, partitionsVisible: false, full: true, bakeryExtension: room.bakeryExtension,
-    olivesStock: restocked(oliveSlots, olivePieces), herbsStock: restocked(herbSlots, herbPieces),
+    olivesStock: restocked(oliveSlots, olivePieces),
+    // Keep the original product IDs so saved moves and rotations still resolve.
+    herbsStock: restocked(herbSlots, herbPieces).map((piece) => ({ ...piece, type: noelHerbs[piece.slot] })),
     column: { ...herbColumn, height: room.ceiling, banded: true },
   };
   function dispose() {
