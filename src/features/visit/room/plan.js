@@ -1,6 +1,7 @@
 import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { standColumns } from './tropical/layout.js';
 import { clementineViews } from './clementines/layout.js';
+import { dairyViews } from './cremerie/layout.js';
 import { caseWidth } from './fourM/layout.js';
 import { refrigeratedStand } from '../bakery/layout.js';
 import { carrotStand } from '../carrot/layout.js';
@@ -77,10 +78,13 @@ export function roomPlan(tile = tilePitch) {
     ['sushi-column', citrus + 4.515, sushi.z + 2.244],
   ];
   const woodEdge = citrusEnd + grid(3.8);
-  const bounds = { left: grid(-14), right: woodEdge + 3.64, back: grid(-8), front: sushi.z + 2.62 };
+  // Keep the fish wall at its existing datum. Extend by twelve whole tiles
+  // for the dairy aisle, preserving the 8 cm walk grid in the rest of the shop.
+  const fishWall = grid(-14);
+  const bounds = { left: grid(-26), right: woodEdge + 3.64, back: grid(-8), front: sushi.z + 2.62 };
   const center = { x: (bounds.left + bounds.right) / 2, z: (bounds.front + bounds.back) / 2 };
   return { tile, gridOrigin, doorway, face, north, veg, citrus, citrusEnd, fruit, appleFace, fruitEnd, lane,
-    pivot, chilledWidth, pizzaWidth, tallStart, turn, bakeryExtension, bounds, center, market, pastry, stands, tree,
+    pivot, chilledWidth, pizzaWidth, tallStart, turn, bakeryExtension, bounds, fishWall, center, market, pastry, stands, tree,
     cart, gift, takeAway, scale, christmasX, christmasZ, ceiling, pillarRadius, pillars, woodEdge, sushi, wine, drinksWidth, juice };
 }
 
@@ -163,6 +167,7 @@ export function roomViews(plan = room) {
     reverse: view(citrusEnd + 1.46, north + 2.233, 1.78, citrusEnd - 1.55, north + 2.131, 0.318, 65.35),
     door: view(pivot - 1.616, face + 1.59, 1.864, pivot + 0.118, face - 0.856, 0.501, 86.35),
     cream: view(pivot + 0.048, face + 1.62, 1.887, pivot - 1.136, face - 1.136, 0.549, 87.35),
+    ...dairyViews(view),
     fromDoor: view(-0.766, 0.641, 1.884, -1.27, face + 0.24, 0.889, 74),
     coldLane: view(pivot - 1.488, face + 1.816, 1.866, pivot + 1.45, face + 1.20, 0.543, 86.8),
     chilled: view(pivot + 3.35, face + 1.87, 1.81, pivot + 2.625, face - 1.04, 0.235, 85.4),

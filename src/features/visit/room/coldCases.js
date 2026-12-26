@@ -165,8 +165,8 @@ export function coldWall(m, width, height, panels, label) {
   return model;
 }
 
-export function refrigeratorLine(m, place, cold) {
-  const { pivot, face, bounds, chilledWidth, pizzaWidth } = room;
+export function refrigeratorLine(place, cold) {
+  const { pivot, face, chilledWidth, pizzaWidth } = room;
   const fixed = { fixed: true };
   place('herbes-4m', fourM(cold), { x: pivot + chilledWidth / 2, z: face - 0.53 },
     chilledWidth - 0.001, 1.06, 1.59, fixed);
@@ -175,7 +175,4 @@ export function refrigeratorLine(m, place, cold) {
   const depth = face - 1.06 - 1.35;
   place('jus', juiceCase(cold, depth, juice), { x: pivot + 0.53, z: face - 1.07 - depth / 2, yaw: -quarter },
     depth, 1.06, 1.59, fixed);
-  const width = -2.22 - bounds.left;
-  place('cremerie', coldWall(m, width, 2.19, 9, 'CRÈMERIE'), { x: bounds.left + width / 2, z: 0.54 },
-    width, 0.92, 2.2, fixed);
 }

@@ -11,6 +11,8 @@ import { roomFixtures, roomMaterials } from './kit.js';
 import { buildArchitecture, roomFloor } from './architecture.js';
 import { backdrop } from './backdrop.js';
 import { refrigeratorLine } from './coldCases.js';
+import { placeDairy } from './cremerie/cabinet.js';
+import { dairyMaterials } from './cremerie/materials.js';
 import { capFront, capHeight, shelves } from './fourM/layout.js';
 import { chilledMaterials } from './fourM/materials.js';
 import { mushroomDisplay } from './champignons/display.js';
@@ -74,6 +76,8 @@ export async function createDepartment(materials, renderer, signal) {
     bakery.fixtures.find(({ id }) => id === 'pastry').node.add(rail.finish('Sandwichs', false));
     const cold = await chilledMaterials(materials, m, renderer, signal);
     if (!cold) return null;
+    const dairy = await dairyMaterials(materials, cold, renderer, signal);
+    if (!dairy) return null;
     const vegetables = await vegetableMaterials(materials, cold, renderer, signal);
     if (!vegetables) return null;
     const islands = await createIslands(materials, m, renderer, signal, vegetables);
@@ -97,7 +101,8 @@ export async function createDepartment(materials, renderer, signal) {
       }
     }
     const overhead = buildArchitecture(corner, m, place);
-    refrigeratorLine(m, place, cold);
+    refrigeratorLine(place, cold);
+    placeDairy(dairy, place, overhead, room.ceiling);
     backdrop(m, place, overhead);
     seasonalStand(m, place, overhead);
     perimeter(corner, m, place, overhead, vegetables);

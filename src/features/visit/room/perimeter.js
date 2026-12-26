@@ -177,7 +177,7 @@ function fishAndDeli(m, place, vegetables) {
     fish.box(m.satin, [x + 1.356, 1.278, 0.25], [0.022, 0.464, 0.034]);
   }
   m.letters(fish, 'POISSONNERIE', [0, 2.691, -0.469], 3.25, 0.49);
-  place('poissonnerie', fish, { x: room.bounds.left + 0.74, z: room.north + 0.22, yaw: quarter }, 8.5, 1.27, 1.55, { fixed: true });
+  place('poissonnerie', fish, { x: room.fishWall + 0.74, z: room.north + 0.22, yaw: quarter }, 8.5, 1.27, 1.55, { fixed: true });
 }
 
 function fnac(group, m, place) {
