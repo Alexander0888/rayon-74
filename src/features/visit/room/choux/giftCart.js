@@ -51,6 +51,7 @@ function gift(root, m, goods, paint, tile, w, h, withBow) {
 
 export function giftCart(m, goods, size) {
   const base = new Model(), paint = batch(goods), rand = randomSource(7451);
+  const filling = randomSource(152834);
   chassis(base.child([0, 0, 0], undefined, size), m, size.map((factor) => 1 / factor));
   const deck = base.child([0, level, 0]);
   // The three slatted risers face the choux. The paper gift boxes remain
@@ -67,7 +68,12 @@ export function giftCart(m, goods, size) {
         const yaw = i === 0 && s === -1 ? -1.96 : j === 0 ? Math.PI : 0;
         const angle = (rand() - 0.5) * 0.68 + (rand() < 0.16 ? Math.PI : 0);
         const y = h + layer * jarHeight;
-        cardonJar(block.child([x, y, z], [0, yaw + angle, 0]), goods, rand, 3 * angle);
+        // The filling uses the second sample of each (jar, stalks) angle pair.
+        filling();
+        cardonJar(block.child([x, y, z], [0, yaw + angle, 0]), goods, tau * filling());
+        // Keep the original jar orientations, wood and gifts after replacing
+        // three rows of ten individually varied pieces with one shared mesh.
+        for (let draw = 0; draw < 3 * 10 * 8; draw++) rand();
         if (!layer) goods.contact(block, x, y, z, 0.131, 0.133);
       }
     }

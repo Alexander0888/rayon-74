@@ -34,8 +34,6 @@ test('cardoon jars fit the slatted risers and each upper foot rests on four lids
   const jars = matrices(glass).map((matrix) => new THREE.Vector3().setFromMatrixPosition(matrix));
   assert.equal(jars.length, 49);
   for (const part of [lid, paper]) assert.deepEqual(part.instanceMatrix.array, glass.instanceMatrix.array);
-  const filling = cart.children.find((child) => child.material === goods.cardon && child.geometry.type === 'LatheGeometry');
-  assert.deepEqual(matrices(filling).map((matrix) => new THREE.Vector3().setFromMatrixPosition(matrix)), jars);
 
   const bottom = Math.min(...vertices(glass).map((p) => p.y));
   const top = Math.max(...vertices(lid).map((p) => p.y));
@@ -70,6 +68,38 @@ test('cardoon jars fit the slatted risers and each upper foot rests on four lids
       assert.equal(below.length, 4);
       assert.equal(new Set(below.map((p) => Math.sign(p.x - jar.x) + ':' + Math.sign(p.z - jar.z))).size, 4);
     }
+  }
+});
+
+test('the cut stems and rear stalk stay inside the pressed glass in every jar', () => {
+  const glass = mesh(goods.brine);
+  const jars = matrices(glass);
+  const parts = cart.children.filter((child) => child.material === goods.cardon);
+  assert.equal(parts.length, 2);
+  // Use the narrowest radius at each height, including the chord between
+  // adjacent vertices. This bound holds for any rotation of the stems.
+  const rings = new Map();
+  for (const p of vertices(glass)) {
+    const r = Math.hypot(p.x, p.z);
+    if (r > 0.04) rings.set(p.y, Math.min(rings.get(p.y) ?? Infinity, r));
+  }
+  const profile = [...rings].sort(([a], [b]) => a - b);
+  const chord = Math.cos(Math.PI / glass.geometry.parameters.segments);
+  for (const part of parts) {
+    assert.equal(part.count, jars.length);
+    const points = vertices(part);
+    matrices(part).forEach((matrix, i) => {
+      const local = jars[i].clone().invert().multiply(matrix);
+      assert.ok(new THREE.Vector3().setFromMatrixPosition(local).length() < 1e-6);
+      for (const point of points) {
+        const { x, y, z } = point.clone().applyMatrix4(local);
+        assert.ok(y > 0.002 && y < 0.125);
+        const k = profile.findIndex(([height]) => height >= y);
+        const [lo, r0] = profile[k - 1], [hi, r1] = profile[k];
+        const radius = r0 + (r1 - r0) * (y - lo) / (hi - lo);
+        assert.ok(Math.hypot(x, z) < radius * chord);
+      }
+    });
   }
 });
 

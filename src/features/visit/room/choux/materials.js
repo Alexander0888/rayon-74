@@ -101,7 +101,10 @@ export async function vegetableMaterials(stock, cold, renderer, signal) {
     lid: jarSurface(stock, true),
     cardonPaper: stock.material({ map: textures['cardon-label'], color: 0xadb5ca, roughness: 0.47,
       emissiveMap: textures['cardon-label'], emissive: 0xaaaaaa, toneMapped: false }),
-    cardon: stock.material({ map: textures['cardon-stems'], roughness: 0.48, vertexColors: true }),
+    cardon: stock.material({
+      map: textures['cardon-stems'], color: 0xd7dce5, vertexColors: true, roughness: 0.49, toneMapped: false,
+      emissive: 0xffffff, emissiveMap: textures['cardon-stems'], emissiveIntensity: 0.19,
+    }),
     brass: stock.paint(0xc68f35, 0.42, 0.53),
     label: stock.paint(0xeee5cb, 0.84),
     brine: jarSurface(stock, false),
