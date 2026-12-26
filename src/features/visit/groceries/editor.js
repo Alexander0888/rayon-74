@@ -243,7 +243,8 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
       const next = locations.map((entry, candidate) => candidate === index ? rotated : entry);
       return checkedMove(next, obstacles)?.locations ?? null;
     },
-    floorCrates: () => locations.flatMap((location, index) => location.slot === undefined ? [footprint(index, location)] : []),
+    floorCrates: () => locations.flatMap((location, index) => location.slot === undefined
+      ? [{ id: ids[index], ...footprint(index, location) }] : []),
     dispose: () => outlineMaterial.dispose(),
   };
 }

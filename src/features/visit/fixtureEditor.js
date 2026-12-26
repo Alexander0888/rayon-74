@@ -154,7 +154,7 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
 
   apply(saved, copies);
   return {
-    entries, location: (id) => locations.get(id), apply, pick, footprints, itemById, fitsAmong,
+    entries, location: (id) => locations.get(id), apply, pick, footprints, volumes, itemById, fitsAmong,
     copyDestination(id, obstacles) {
       const spec = entries.get(id);
       return nearbyPose(locations.get(id), spec, (pose) => valid(spec, pose, obstacles, false));

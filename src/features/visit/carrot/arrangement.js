@@ -28,11 +28,15 @@ export function fitsOnFloor(box, padding = 0, obstacles = []) {
     !roundObstacles.some((solid) => overlapsCircle(box, solid));
 }
 
+export function crateClearance(box) {
+  return { ...box, w: box.w + 0.008, d: box.d + 0.008 };
+}
+
 function floorOpen(position, locations, excluded, obstacles, bounds, { width, depth } = crateSize) {
   const box = { ...position, w: width, d: depth };
   if (bounds ? (!containsFootprint(bounds, box) || obstacles.some((other) => overlapsFootprint(box, other))) :
     !fitsOnFloor(box, 0.016, obstacles)) return false;
-  const clearance = { ...box, w: width + 0.008, d: depth + 0.008 };
+  const clearance = crateClearance(box);
   return locations.every((location, index) => !location || index === excluded || location.slot !== undefined ||
     !overlapsBox(clearance, { ...location, w: width, d: depth }));
 }

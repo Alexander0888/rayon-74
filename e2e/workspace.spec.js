@@ -403,8 +403,17 @@ test('December imports stay local and restores are independent across produce st
 
   // Older December exports have the same revision but a smaller coffee machine.
   const rotated = { x: 18.416, z: 10.41, yaw: -5 * Math.PI / 12 };
-  await upload(JSON.stringify({ ...draft, fixtures: { ...draft.fixtures, nespresso: rotated } }));
+  const wine = { x: -2.497, z: 1.372, yaw: Math.PI / 2 };
+  const carrot = { x: -4.5, z: 1.298, yaw: Math.PI };
+  const legacy = {
+    ...draft, fixtures: { ...draft.fixtures, nespresso: rotated, 'noel-wine': wine },
+    crates: { 'copy-carrot': carrot }, copies: { 'copy-carrot': 'carrot-loose-a' },
+  };
+  await upload(JSON.stringify(legacy));
   const corrected = await saved();
+  expect(corrected.fixtures['noel-wine']).toEqual({ ...wine, z: expect.closeTo(1.452, 6) });
+  expect(corrected.crates['copy-carrot']).toEqual({ ...carrot, z: expect.closeTo(1.378, 6) });
+  expect(corrected.copies).toEqual(legacy.copies);
   expect(corrected.fixtures.nespresso).toMatchObject({ z: rotated.z, yaw: rotated.yaw });
   expect(corrected.fixtures.nespresso.x).toBeLessThan(rotated.x);
   expect(corrected.fixtures['berry-basket']).toEqual(pose);
@@ -412,7 +421,13 @@ test('December imports stay local and restores are independent across produce st
   expect(await saved()).toEqual(draft);
   await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
   expect(await saved()).toEqual(corrected);
+  // A failed second repair must roll back the first one and preserve history.
+  const invalid = { ...legacy, fixtures: { nespresso: { x: 100, z: 100, yaw: 0 } } };
+  await upload(JSON.stringify(invalid));
+  await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
+  expect(await saved()).toEqual(corrected);
   await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+  expect(await saved()).toEqual(draft);
 
   const crates = {
     'choux-navet-1:1:1': { slot: 'choux:2:1:1', yaw: 0 }, 'choux-rouge-2:1:1': { slot: 'choux:1:1:1', yaw: 0 },

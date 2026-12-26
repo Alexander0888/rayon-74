@@ -175,8 +175,8 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
         Math.cos(location.yaw ?? 0) < 0 ? 0 : Math.PI;
       return moveCrate(locations, index, { ...location, yaw }, obstacles, bounds, dimensions);
     },
-    floorCrates: () => locations.filter((location) => location.slot === undefined)
-      .map(({ x, z, yaw = Math.PI }) => ({ x, z, yaw, w: width, d: depth })),
+    floorCrates: () => locations.flatMap(({ slot, x, z, yaw = Math.PI }, index) => slot === undefined
+      ? [{ id: ids[index], x, z, yaw, w: width, d: depth }] : []),
     dispose: () => outlineMaterial.dispose(),
   };
 }

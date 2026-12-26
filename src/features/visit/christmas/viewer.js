@@ -14,6 +14,7 @@ import { makeMaterials } from './materials.js';
 import { makeTree } from './tree.js';
 import { buildWorld } from './world.js';
 import { room } from '../room/plan.js';
+import { restoreDairyLayout } from '../room/cremerie/restore.js';
 import { restoreCoffeeLayout } from '../room/sortie/coffeeLayout.js';
 import { christmasFixtures, treeFixture } from './fixtures.js';
 import { createInventory } from './inventory.js';
@@ -122,28 +123,42 @@ export async function openChristmasViewer(canvas, {
     return crateEditor(key)?.itemById(key.id) ?? null;
   }
 
-  function restoreCoffee(layout) {
-    const next = restoreCoffeeLayout(layout, fixtures, floorCrates());
-    if (next && next !== layout) fixtures.apply(next.fixtures, next.copies);
-    return next;
+  function loadPositions(layout, previous) {
+    if (layout.fixtures !== previous?.fixtures || layout.copies !== previous?.copies) {
+      fixtures.apply(layout.fixtures, layout.copies);
+    }
+    if (layout.crates !== previous?.crates || layout.copies !== previous?.copies) {
+      loadCrates(layout.crates, layout.copies);
+    }
+  }
+
+  function restoreDecember(layout, rollback) {
+    // Repair the aisle first, even if the machine itself was moved there.
+    // Nespresso must then see the new locations of all floor obstacles.
+    const crates = floorCrates();
+    const dairy = restoreDairyLayout(layout, fixtures, crates);
+    if (dairy) {
+      if (dairy !== layout) loadPositions(dairy, layout);
+      const next = restoreCoffeeLayout(dairy, fixtures, dairy.crates === layout.crates ? crates : floorCrates());
+      if (next) {
+        if (next !== dairy) loadPositions(next, dairy);
+        return next;
+      }
+    }
+    // Neither an import nor a draft may retain a partial repair.
+    loadPositions(rollback);
+    return null;
   }
 
   function applyLayout(layout, key = selectionKey(), { remember = true, importing = false } = {}) {
     cancelGesture();
     const before = storage.state;
-    if (layout.fixtures !== before.fixtures || layout.copies !== before.copies) {
-      fixtures.apply(layout.fixtures, layout.copies);
-    }
-    if (layout.crates !== before.crates || layout.copies !== before.copies) {
-      loadCrates(layout.crates, layout.copies);
-    }
+    const previousKey = importing ? selectionKey() : null;
+    loadPositions(layout, before);
     if (december && importing) {
-      layout = restoreCoffee(layout);
+      layout = restoreDecember(layout, before);
       if (!layout) {
-        // A crowded import must not leave a partially applied arrangement.
-        fixtures.apply(before.fixtures, before.copies);
-        loadCrates(before.crates, before.copies);
-        select(resolveSelection(selectionKey()));
+        select(resolveSelection(previousKey));
         changed();
         return false;
       }
@@ -864,7 +879,7 @@ export async function openChristmasViewer(canvas, {
     });
     loadCrates(storage.state.crates, storage.state.copies);
     if (december) {
-      const restored = restoreCoffee(storage.state);
+      const restored = restoreDecember(storage.state, storage.state);
       if (restored && restored !== storage.state) persistLayout(restored, false);
     }
     if (department && hudLayer) {
