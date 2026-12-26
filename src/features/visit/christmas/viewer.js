@@ -244,14 +244,14 @@ export async function openChristmasViewer(canvas, {
 
   function stop(input) { held.delete(input); }
 
-  function cameraPose(view, focus) {
+  function cameraPose(view, framing) {
     mode = view;
     held.clear();
     gesture = null;
     orbit.enabled = view !== 'walk';
     focus?.resetLens();
     hud?.cancelFocus();
-    navigation.setPose(view, location, canvas.clientWidth, focus);
+    navigation.setPose(view, location, canvas.clientWidth, framing);
     onView(view);
     if (december) onSpot?.(location);
     requestDraw();

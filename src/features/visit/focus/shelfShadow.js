@@ -40,7 +40,11 @@ export function renderWithoutShadow(renderer, scene, camera, source) {
     map.scissor.set(x, y, w, h);
     map.scissorTest = true;
     scene.traverse((node) => {
-      if (node.isMesh && node.castShadow && node.frustumCulled && !node.intersectsFrustum(volume)) {
+      if (!node.isMesh || !node.castShadow) return;
+      // The tree's moving ornaments normally bypass frustum culling.
+      // Use their current bounds for this one frozen instant only.
+      if (node.isInstancedMesh && !node.frustumCulled) node.computeBoundingSphere();
+      if (!node.intersectsFrustum(volume)) {
         skipped.push(node);
         node.castShadow = false;
       }

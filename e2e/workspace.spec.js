@@ -337,11 +337,19 @@ test('December Golden inspection separates taps, orbit, fullscreen and the layou
     await expect(stage).not.toHaveAttribute('data-focus');
     await page.getByRole('button', { name: 'Recentrer la vue' }).click();
     await expect(marker).toBeVisible();
+    await page.getByRole('button', { name: 'À pied', exact: true }).click();
+    await page.keyboard.press('ArrowDown');
+    await expect(marker).toBeVisible();
   }
   await tap(...await point());
   await expect(stage).toHaveAttribute('data-focus', /opening|inspect/, { timeout: 30_000 });
   await page.keyboard.press('Escape');
   await expect(marker).toBeVisible({ timeout: 30_000 });
+  if (info.project.name === 'desktop') {
+    await expect(page.getByRole('button', { name: 'À pied', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Vue libre', exact: true }).click();
+    await page.locator('.room-views select').selectOption('pommesJaunesEtVertes');
+  }
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const [sx, sy] = await point();
   const initial = await canvas.boundingBox();
@@ -376,6 +384,11 @@ test('December Golden inspection separates taps, orbit, fullscreen and the layou
   await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
   await page.locator('.noel-camera-actions button').last().click();
   await expect(stage).not.toHaveAttribute('data-fullscreen');
+  // Restoring the walking lens in free mode moves the marker by many pixels.
+  await expect.poll(async () => {
+    const [px, py] = await point();
+    return Math.hypot(px - x, py - y);
+  }, { timeout: 15_000 }).toBeLessThan(1);
   expect(await layout()).toBe(start);
   expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
   expect(errors).toEqual([]);
