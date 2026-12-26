@@ -88,10 +88,14 @@ export function floorDetails(fixtures, hardware, fruit) {
       const pack = type === 'litchiPack';
       const clip = root.child([0, h, 0], [0, pack ? -0.356 : -0.224, 0]);
       const z = r * (pack ? -0.93 : 0.92);
-      const y = pack ? 0.145 : 0.054;
+      const y = pack ? 0.145 : 0.057;
       clip.box(hardware.iron, [0, 0, z], [0.044, 0.027, 0.024]);
-      clip.box(hardware.iron, [0, y / 2, z], [0.009, y, 0.009]);
-      const slate = clip.child([0, y, z], [pack ? -0.61 : -0.42, 0, 0.028]);
+      // Keep the clamp on the rim and lean the stem inward so the tilted
+      // sign's outer corners clear the wall at every basket rotation.
+      const dz = pack ? 0.022 : -0.020;
+      clip.box(hardware.iron, [0, y / 2, z + dz / 2], [0.009, Math.hypot(y, dz), 0.009],
+        [Math.atan2(dz, y), 0, 0]);
+      const slate = clip.child([0, y, z + dz], [pack ? -0.61 : -0.42, 0, 0.028]);
       const size = pack ? 0.102 : 0.094;
       slate.box(hardware.dark, [0, 0, 0.005], [0.141, size, 0.005]);
       const print = atlasBatch();

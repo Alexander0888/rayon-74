@@ -295,6 +295,30 @@ test('each pineapple has one central crown above its shoulders at both detail le
   }
 });
 
+test('both floor price signs and their clips stay inside the basket radius at every angle', () => {
+  for (const fixture of floor.slice(1)) {
+    const { id, node, radius } = fixture;
+    const details = node.getObjectByName('Pied et pince de la corbeille');
+    node.updateWorldMatrix(true, true);
+    const inverse = node.matrixWorld.clone().invert();
+    const point = new THREE.Vector3();
+    const checked = new Set();
+    details.traverse((mesh) => {
+      if (!mesh.isInstancedMesh || mesh.material === m.contact) return;
+      checked.add(mesh.material);
+      const vertices = mesh.geometry.attributes.position;
+      for (let i = 0; i < mesh.count; i++) {
+        const local = instance(mesh, i).premultiply(inverse);
+        for (let k = 0; k < vertices.count; k++) {
+          point.fromBufferAttribute(vertices, k).applyMatrix4(local);
+          assert.ok(Math.hypot(point.x, point.z) <= radius - 0.001, id + ' price sign exceeds the safe radius');
+        }
+      }
+    });
+    assert.deepEqual(checked, new Set([m.iron, m.dark, m.ink]));
+  }
+});
+
 test('the cart moves and copies as a unit, leaving the three basket fixtures and November HUD intact', () => {
   const root = new THREE.Group();
   const node = cart.clone();
