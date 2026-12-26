@@ -47,11 +47,17 @@ export function orchardCrate(spec, m) {
   const index = positions.findIndex((p) => p.productId === spec.productId);
   const model = new Model(), rand = randomSource(184818 + 1847 * index);
   shell(model, m, spec.half);
+  let stemOwners;
   if (spec.type === 'poiresPanier') pearBaskets(model, m, rand);
   else if (spec.type === 'galaPack') galaCrate(model, m, rand);
-  else looseCrate(model, m, spec, rand);
+  else stemOwners = looseCrate(model, m, spec, rand);
+  // The clip shares batches with the rails. Record the boundary before
+  // building it so the normal tour keeps exactly the same draw calls.
+  const clipStarts = stemOwners && [...model.batches.values()].map(({ entries }) => entries.length);
   if (spec.sign) priceClip(model, m, spec, rand);
-  return finishCrate(model, spec.productId, index, m);
+  const crate = finishCrate(model, spec.productId, index, m, clipStarts);
+  if (stemOwners) crate.userData.stemOwners = stemOwners;
+  return crate;
 }
 
 export function fillOrchard(root, group, stand, proxy, bounds, m) {

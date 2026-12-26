@@ -3,14 +3,31 @@ import * as THREE from 'three';
 const { clamp, damp } = THREE.MathUtils;
 const field = 'input, select, textarea, [contenteditable]';
 
-export function inspectionControls(canvas, angle, { signal, ready, close, redraw, motion }) {
+export function inspectionControls(canvas, angle, { signal, ready, close, redraw, motion, pick, tap, hover }) {
   const pointers = new Map();
   const euler = new THREE.Euler(...angle);
   const orientation = new THREE.Quaternion().setFromEuler(euler);
   const home = orientation.clone();
   let zoom = 1, goal = 1, vx = 0, vy = 0, resetting = false;
+  let candidate = null, alignment = null;
+
+  function point(event) {
+    const rect = canvas.getBoundingClientRect();
+    return new THREE.Vector2(2 * (event.clientX - rect.left) / rect.width - 1,
+      1 - 2 * (event.clientY - rect.top) / rect.height);
+  }
+
+  function align(seconds) {
+    cancel();
+    if (motion.matches) return reset(true);
+    resetting = false;
+    alignment = { start: orientation.clone(), zoom, seconds, time: 0 };
+    goal = 1;
+  }
 
   function rotate(dx, dy) {
+    alignment = null;
+    candidate = null;
     resetting = false;
     euler.y += dx;
     euler.x = clamp(euler.x + dy, -Math.PI / 2, Math.PI / 2);
@@ -18,6 +35,7 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
   }
   function magnify(factor) {
     if (!ready()) return;
+    alignment = candidate = null;
     goal = clamp(goal * factor, .62, 1.46);
     redraw();
   }
@@ -26,16 +44,32 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     return Math.max(5, Math.hypot(a.x - b.x, a.y - b.y));
   }
   function down(event) {
+    candidate = null;
     if (!ready() || event.button !== 0) return;
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, time: event.timeStamp });
+    for (const prev of pointers.values()) prev.touch = false;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, time: event.timeStamp,
+      touch: event.pointerType === 'touch' && !pointers.size && event.isPrimary });
+    if (pointers.size === 1 && event.isPrimary && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      const p = point(event);
+      const id = pick?.(p);
+      if (id != null) candidate = { id, x: event.clientX, y: event.clientY, time: event.timeStamp };
+      if (event.pointerType === 'touch') hover?.(p);
+    } else hover?.(null);
     vx = vy = 0;
   }
   function move(event) {
     const prev = pointers.get(event.pointerId);
+    if (!pointers.size && !event.buttons && event.pointerType === 'mouse' && ready()) {
+      hover?.(point(event));
+    }
     if (!prev || !ready()) return;
     const { clientX: x, clientY: y, timeStamp: time } = event;
+    if (candidate && Math.hypot(x - candidate.x, y - candidate.y) <= 5) return;
+    if (prev.touch && Math.hypot(x - prev.x, y - prev.y) <= 5) return;
+    candidate = null;
+    hover?.(null);
     const distance = pointers.size === 2 ? pinch() : 0;
     pointers.set(event.pointerId, { x, y, time });
     if (distance) return magnify(pinch() / distance);
@@ -52,13 +86,30 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     const p = pointers.get(event.pointerId);
     if (!p) return;
     pointers.delete(event.pointerId);
+    const start = candidate;
+    candidate = null;
+    if (ready() && start && event.type === 'pointerup' && event.timeStamp - start.time < 480 &&
+      Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 5 && pick?.(point(event)) === start.id) {
+      tap(start.id);
+    } else if (p.touch && event.type === 'pointerup' && !pointers.size) {
+      hover?.(point(event), true);
+    } else hover?.(null);
     if (event.type !== 'pointerup' || event.timeStamp - p.time > 72) vx = vy = 0;
     redraw();
   }
   function cancel() {
+    candidate = null;
+    hover?.(null);
     for (const id of pointers.keys()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     pointers.clear();
     vx = vy = 0;
+  }
+  function anotherPointer(event) {
+    // A second finger can land on a toolbar instead of the canvas.
+    if (!pointers.size || event.target === canvas) return;
+    candidate = null;
+    for (const pointer of pointers.values()) pointer.touch = false;
+    hover?.(null);
   }
   function wheel(event) {
     event.preventDefault();
@@ -72,7 +123,8 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
       return;
     }
     if (event.altKey || event.ctrlKey || event.metaKey || !ready() || event.target.closest?.(field)) return;
-    if (event.target !== canvas && !event.target.closest?.('.focus-tools')) return;
+    // Mobile WebKit may focus <main> when a toolbar button is tapped.
+    if (event.target !== canvas && event.target !== canvas.closest('main') && !event.target.closest?.('.focus-tools')) return;
     switch (event.key) {
       case 'ArrowLeft': rotate(-.12, 0); break;
       case 'ArrowRight': rotate(.12, 0); break;
@@ -88,6 +140,7 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
   }
   function reset(immediate = false) {
     cancel();
+    alignment = null;
     resetting = !immediate && !motion.matches;
     if (!resetting) {
       euler.set(...angle);
@@ -97,7 +150,17 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     goal = 1;
     redraw();
   }
-  function update(dt) {
+  function update(dt, paused) {
+    if (alignment) {
+      if (paused) return false;
+      alignment.time += dt;
+      const t = motion.matches ? 1 : THREE.MathUtils.smootherstep(alignment.time, 0, alignment.seconds);
+      orientation.slerpQuaternions(alignment.start, home, t);
+      zoom = THREE.MathUtils.lerp(alignment.zoom, 1, t);
+      if (t === 1) { alignment = null; euler.set(...angle); }
+      else euler.setFromQuaternion(orientation);
+      return true;
+    }
     if (resetting) {
       orientation.slerp(home, 1 - Math.exp(-13 * dt));
       if (motion.matches || orientation.angleTo(home) < .002) {
@@ -120,10 +183,12 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
   }
   canvas.addEventListener('pointerdown', down, { signal });
   canvas.addEventListener('pointermove', move, { signal });
+  canvas.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hover?.(null); }, { signal });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, up, { signal });
   canvas.addEventListener('wheel', wheel, { signal, passive: false });
+  document.addEventListener('pointerdown', anotherPointer, { signal, capture: true });
   document.addEventListener('keydown', key, { signal, capture: true });
   window.addEventListener('blur', cancel, { signal });
   signal.addEventListener('abort', cancel, { once: true });
-  return { update, orientation, get zoom() { return zoom; }, magnify, reset, cancel };
+  return { update, orientation, get zoom() { return zoom; }, magnify, reset, align, cancel };
 }

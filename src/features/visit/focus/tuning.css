@@ -73,6 +73,18 @@
     border-top: 1px solid var(--noel-line);
     padding: 10px;
   }
+  .noel-page:not([data-fullscreen]) .noel-stage:has(.focus-tuner) .focus-orbit {
+    top: auto;
+    bottom: var(--tune-height);
+    left: 4px;
+    transform: none;
+  }
+  .noel-page:not([data-fullscreen]) .noel-stage:has(.focus-tuner) [data-galaxy] .focus-zoom {
+    right: 4px;
+    transform: none;
+  }
+}
+@media (max-width: 700px) and (min-height: 480px) {
   .noel-page[data-fullscreen] .focus-tuner {
     --dock: bottom;
     grid-area: auto;
@@ -88,4 +100,10 @@
   .focus-presets { margin-top: 6px; grid-template-columns: repeat(4, 1fr); }
   .focus-presets button { font-size: 10px; flex-direction: column; gap: 1px; }
   .noel-page[data-fullscreen] .noel-stage:has(.focus-tuner) .focus-zoom { display: none; }
+  .noel-page[data-fullscreen] .noel-stage:has(.focus-tuner) .focus-orbit {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: auto;
+    top: calc(var(--noel-ui-top) + 55px);
+  }
 }

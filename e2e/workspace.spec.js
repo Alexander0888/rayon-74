@@ -307,33 +307,50 @@ async function prepareDecemberTour(page) {
   return { previous, errors };
 }
 
-test('December Golden inspection opens only from the price sign and preserves orbit, fullscreen and editing', async ({ page }, info) => {
-  test.setTimeout(180_000);
+async function observeGolden(page) {
   // Project actual mesh coordinates in the test browser. Nothing is added
   // to the application DOM to reveal the hidden interaction.
   await page.addInitScript(() => {
     const devtools = window.__THREE_DEVTOOLS__ = new EventTarget();
+    window.goldenFrames = { world: 0, item: 0 };
     devtools.addEventListener('observe', ({ detail: scene }) => {
       if (!scene.isScene) return;
       scene.onAfterRender = (renderer, world, camera) => {
-        if (!scene.children.some((child) => child.name === 'Rayon 74 • Décembre')) return;
-        window.orchardPoint = (id, local) => {
-          const crate = scene.getObjectByName(id);
-          const v = crate.position.clone();
-          if (local) crate.localToWorld(v.fromArray(local));
-          else {
-            const sign = crate.children.find((mesh) => mesh.geometry?.name.startsWith('Prix •'));
-            const instance = sign.matrix.clone();
-            sign.getMatrixAt(0, instance);
-            v.setFromMatrixPosition(instance).applyMatrix4(sign.matrixWorld);
-          }
+        function project(v) {
           v.project(camera);
           const box = renderer.domElement.getBoundingClientRect();
           return [box.x + box.width * (1 + v.x) / 2, box.y + box.height * (1 - v.y) / 2];
+        }
+        function instancePoint(mesh, index) {
+          const instance = mesh.matrix.clone();
+          mesh.getMatrixAt(index, instance);
+          return project(mesh.position.clone().setFromMatrixPosition(instance).applyMatrix4(mesh.matrixWorld));
+        }
+        if (!scene.children.some((child) => child.name === 'Rayon 74 • Décembre')) {
+          const crate = scene.getObjectByName('blush-16');
+          if (!crate) return;
+          window.goldenFrames.item++;
+          window.goldenPoint = (index) => {
+            let skin;
+            crate.traverseVisible((mesh) => { if (mesh.geometry?.name === 'Fruit • goldenLocal') skin = mesh; });
+            return instancePoint(skin, index);
+          };
+          return;
+        }
+        window.goldenFrames.world++;
+        window.orchardPoint = (id, local) => {
+          const crate = scene.getObjectByName(id);
+          if (local) return project(crate.localToWorld(crate.position.clone().fromArray(local)));
+          return instancePoint(crate.children.find((mesh) => mesh.geometry?.name.startsWith('Prix •')), 0);
         };
       };
     });
   });
+}
+
+test('December Golden inspection opens only from the price sign and preserves orbit, fullscreen and editing', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await observeGolden(page);
   const { previous, errors } = await prepareDecemberTour(page);
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.location().url + ' ' + message.text());
@@ -412,6 +429,52 @@ test('December Golden inspection opens only from the price sign and preserves or
     return Math.hypot(px - x, py - y);
   }, { timeout: 15_000 }).toBeLessThan(1);
   expect(await layout()).toBe(start);
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
+
+test('Golden galaxy launches from an apple, pauses without polling and gathers before exit', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  await observeGolden(page);
+  const { previous, errors } = await prepareDecemberTour(page);
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/#/visit/decembre?vue=pommesJaunesEtVertes');
+  const stage = page.locator('.noel-page'), tools = page.locator('.focus-tools');
+  const tap = async ([x, y]) => info.project.use.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  const apple = () => page.evaluate(() => window.goldenPoint(49));
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await page.waitForSelector('.noel-canvas[data-ready=true]', { timeout: 90_000 });
+  await tap(await page.evaluate(() => window.orchardPoint('blush-16')));
+  await expect(stage).toHaveAttribute('data-focus', 'inspect', { timeout: 30_000 });
+  await expect(button('Rassembler')).toHaveCount(0);
+  const world = await page.evaluate(() => window.goldenFrames.world);
+  const canvas = await page.locator('.noel-canvas').boundingBox();
+  await tap([canvas.x + 19, canvas.y + canvas.height * .6]);
+  await expect(tools).not.toHaveAttribute('data-galaxy');
+  await tap(await apple());
+  await expect(button('Activer le son')).toBeVisible({ timeout: 10_000 });
+  await expect(tools).toHaveAttribute('data-galaxy', 'orbit', { timeout: 40_000 });
+  await button('Mettre en pause').click();
+  await expect(button('Reprendre le mouvement')).toBeVisible();
+  const frames = () => page.evaluate(() => window.goldenFrames.item);
+  await page.waitForTimeout(170);
+  const paused = await frames();
+  await page.waitForTimeout(300);
+  expect(await frames()).toBe(paused);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(frames).toBeGreaterThan(paused);
+  await button('Agrandir l’objet').click();
+  await button('Reprendre le mouvement').click();
+  await expect.poll(frames).toBeGreaterThan(paused + 3);
+  await button('Rassembler').click();
+  await expect(tools).toHaveAttribute('data-galaxy', 'gather');
+  await expect(button('Rassembler')).toHaveCount(0, { timeout: 25_000 });
+  await expect(stage).toHaveAttribute('data-focus', 'inspect');
+  expect(await page.evaluate(() => window.goldenFrames.world)).toBe(world);
+  await tap(await apple());
+  await expect(button('Rassembler')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 25_000 });
   expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
   expect(errors).toEqual([]);
 });

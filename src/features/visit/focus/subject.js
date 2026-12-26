@@ -97,7 +97,7 @@ export function createSubject(target, camera, signal, redraw) {
   const initial = frame(hero);
   let last = hero.clone(), box = initial;
 
-  function place({ width, height, inset, progress, orientation, zoom, bob, settings, reduced, phase, dt }) {
+  function place({ width, height, inset, progress, orientation, zoom, bob, settings, reduced, phase, dt, action }) {
     const t = smootherstep(progress, .085, 1);
     const lift = reduced ? 0 : Math.min(.16, span * .25) * smootherstep(progress, .04, .47);
     const origin = pt.copy(home).addScaledVector(up, lift);
@@ -112,8 +112,19 @@ export function createSubject(target, camera, signal, redraw) {
     }
     const fit = Math.min(availableW / initial.w, availableH / initial.h) * settings.size;
     const limit = Math.min(.92 * availableW / box.w, .91 * availableH / (box.h + 2 * settings.amplitude));
-    const endRatio = Math.min(limit, fit * zoom);
-    const depth = lerp(startDepth, distance, t);
+    let endRatio = Math.min(limit, fit * zoom), depth = lerp(startDepth, distance, t);
+    let offsetX = box.x, offsetY = box.y, shiftY = inset.bottom / 2;
+    if (action) {
+      const { amount, fit: bounds } = action;
+      const freeHeight = Math.max(1, height - action.top - action.bottom);
+      const target = Math.min(availableW / bounds.w, freeHeight / bounds.h) *
+        Math.min(.956, settings.size * 1.327 * zoom);
+      shiftY = lerp(shiftY, (action.bottom - action.top) / 2, amount);
+      endRatio = 1 / lerp(1 / endRatio, 1 / target, amount);
+      depth = lerp(depth, bounds.distance, amount);
+      offsetX = lerp(offsetX, bounds.x, amount);
+      offsetY = lerp(offsetY, bounds.y, amount);
+    }
     // Interpolate apparent size and perspective separately. A portrait
     // phone's very wide tour lens should not stretch the nearest apples.
     const ratio = lerp(startRatio, endRatio, t);
@@ -136,11 +147,11 @@ export function createSubject(target, camera, signal, redraw) {
     view.zoom = depth * ratio / focal;
     // An off-axis projection keeps the same perspective if the panel
     // moves the composition to the side or above its controls.
-    view.setViewOffset(width, height, (box.x * endRatio - inset.left / 2) * t,
-      (inset.bottom / 2 - box.y * endRatio) * t, width, height);
+    view.setViewOffset(width, height, (offsetX * endRatio - inset.left / 2) * t,
+      (shiftY - offsetY * endRatio) * t, width, height);
     asset.detail?.(progress > .29);
     return asset.update?.({ progress, phase, model, dt, reduced });
   }
 
-  return { pivot, view, span, hero, shelfWidth, place, animated: Boolean(asset.update), dispose: () => asset.dispose?.() };
+  return { model, pivot, view, span, hero, shelfWidth, place, animated: Boolean(asset.update), dispose: () => asset.dispose?.() };
 }

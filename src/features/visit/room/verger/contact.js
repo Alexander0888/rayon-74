@@ -2,21 +2,37 @@ import * as THREE from 'three';
 import { midDetail } from './shapes.js';
 import { covered } from '../champignons/surface.js';
 
+const fields = new WeakMap();
+
 // 25 crate-local light fields, each 48 × 72 × 36 samples at 120/m. The
 // 36 horizontal slices form a 6 × 6 tile. Sampling in object space keeps
 // contact shadows on the liner and on the fruit during editing.
 export function contactLight(material, map) {
-  const setup = material.onBeforeCompile, key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + '-verger-contact';
+  const field = { map, setup: material.onBeforeCompile, key: material.customProgramCacheKey() };
+  fields.set(material, field);
+  return applyField(material, field, false);
+}
+
+// Only for the inspection copy. Look up the packed shadow at the original
+// pose, even as an apple leaves, and fade that contribution per instance.
+export function airborneMaterial(original) {
+  return applyField(original.clone(), fields.get(original), true);
+}
+
+function applyField(material, { map, setup, key }, flying) {
+  material.customProgramCacheKey = () => key + (flying ? '-verger-flying' : '-verger-contact');
   material.onBeforeCompile = (shader) => {
     setup(shader);
     shader.uniforms.orchardLight = { value: map };
-    const varying = 'varying vec3 samplePoint; varying vec2 bin;\n';
+    const varying = 'varying vec3 samplePoint; varying vec2 bin;\n' + (flying ? 'varying float detached;\n' : '');
+    const matrix = flying ? 'packedPose' : 'instanceMatrix';
     shader.vertexShader = varying + 'attribute vec2 crateTile;\n' +
+      (flying ? 'attribute mat4 packedPose; attribute float releaseAmount;\n' : '') +
       shader.vertexShader.replace('#include <project_vertex>', `
         #include <project_vertex>
-        vec3 localPoint = (instanceMatrix * vec4(transformed,1.)).xyz;
-        vec3 outward = normalize(mat3(instanceMatrix) * normal);
+        vec3 localPoint = (${matrix} * vec4(transformed,1.)).xyz;
+        vec3 outward = normalize(mat3(${matrix}) * normal);
+        ${flying ? 'detached = releaseAmount;' : ''}
         samplePoint = localPoint + .004 * outward;
         bin = crateTile;
       `);
@@ -30,7 +46,13 @@ export function contactLight(material, map) {
       vec2 pos = clamp(samplePoint.xz / vec2(.4,.6) + .5, .015,.985);
       float layer = clamp(samplePoint.y*120.-.5,0.,34.999);
       float visibility = mix(sliceLight(pos,floor(layer)),sliceLight(pos,ceil(layer)),fract(layer));
-      outgoingLight *= .063 + .954 * visibility * visibility;
+      float contact = .063 + .954 * visibility * visibility;
+      ${flying ? `
+        // A broad key falls away gently across the depth of the disc.
+        float farSide = smoothstep(1.27, 2.94, vViewPosition.z);
+        vec3 falloff = mix(vec3(.985,.953,.899), vec3(.59,.615,.63), farSide);
+        outgoingLight *= mix(vec3(contact), falloff, detached);
+      ` : 'outgoingLight *= contact;'}
       #include <opaque_fragment>
     `);
   };
@@ -49,10 +71,11 @@ function litBuffers(source, count, index) {
   return geo;
 }
 
-export function finishCrate(model, name, index, materials) {
+export function finishCrate(model, name, index, materials, clipStarts) {
   const crate = model.finish(name);
   const near = new THREE.Group(), middle = new THREE.Group(), far = new THREE.Group();
-  for (const mesh of [...crate.children]) {
+  for (const [batch, mesh] of [...crate.children].entries()) {
+    if (clipStarts && (clipStarts[batch] ?? 0) < mesh.count) mesh.userData.clipStart = clipStarts[batch] ?? 0;
     const surface = mesh.geometry;
     const reduced = covered(surface);
     const lit = materials.lit.has(mesh.material);

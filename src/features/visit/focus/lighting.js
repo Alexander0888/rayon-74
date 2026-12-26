@@ -36,21 +36,33 @@ export function studioLights(world, scene, { pivot, span, view }, source) {
   shadow.radius = 3.6;
   key.target = fill.target = pivot;
   scene.add(sky, key, fill, rim, ...spots.map(({ light }) => light));
-  let previous;
+  let previous, priorSpread = 0;
 
-  function update(t, intensity, onShelf) {
+  function update(t, intensity, onShelf, spread = 0) {
     key.shadow = onShelf ? sun.shadow : shadow;
-    key.position.lerpVectors(keyStart, keyEnd, t).setLength(span * 2).add(pivot.position);
+    const coverage = span * (1 + 2.08 * spread);
+    if (priorSpread !== spread) {
+      const limit = coverage * .57;
+      Object.assign(shadow.camera, {
+        left: -limit, right: limit, top: limit, bottom: -limit,
+        near: coverage, far: coverage * 3,
+      });
+      shadow.camera.updateProjectionMatrix();
+      shadow.normalBias = .00135 * coverage;
+      shadow.radius = 3.6 - 1.45 * spread;
+    }
+    key.position.lerpVectors(keyStart, keyEnd, t).setLength(coverage * 2).add(pivot.position);
     fill.position.lerpVectors(fillStart, fillEnd, t).normalize().add(pivot.position);
-    rim.position.copy(back).add(pivot.position);
+    rim.position.copy(back).multiplyScalar(1 + spread).add(pivot.position);
     key.intensity = lerp(sun.intensity, 1.65 + .83 * intensity, t);
-    fill.intensity = lerp(bounce.intensity, .28 + .31 * intensity, t);
-    rim.intensity = 1.28 * back.lengthSq() * intensity * t;
+    fill.intensity = lerp(bounce.intensity, .28 + .31 * intensity, t) * (1 - .3 * spread);
+    rim.intensity = 1.28 * back.lengthSq() * intensity * t * (1 + spread) ** 2;
     for (const { light, power } of spots) light.intensity = power * (1 - t);
     shadow.intensity = lerp(.52, .72, t);
-    sky.intensity = lerp(ambient.intensity, .38, t);
-    scene.environmentIntensity = world.environmentIntensity + t * .09 * intensity;
-    const changed = !shadow.map || previous !== t;
+    sky.intensity = lerp(ambient.intensity, .38, t) * (1 - .35 * spread);
+    scene.environmentIntensity = world.environmentIntensity + t * (.09 + .11 * spread) * intensity;
+    const changed = !shadow.map || previous !== t || priorSpread !== spread;
+    priorSpread = spread;
     previous = t;
     return changed;
   }

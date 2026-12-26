@@ -140,7 +140,7 @@ export function createBackdrop(renderer, world, source) {
     radius = undefined;
   }
 
-  function update(camera, settings, strength, releaseDepth, width, height) {
+  function update(camera, settings, strength, releaseDepth, width, height, dim = 0) {
     if (radius !== settings.blur) {
       const { image, stepUV } = blur.material.uniforms;
       radius = settings.blur;
@@ -159,7 +159,7 @@ export function createBackdrop(renderer, world, source) {
     }
     uniforms.strength.value = strength;
     uniforms.desaturate.value = settings.desaturation;
-    uniforms.dim.value = settings.darkness;
+    uniforms.dim.value = settings.darkness + (1 - settings.darkness) * dim;
     uniforms.soften.value = strength * Math.min(1, radius);
     uniforms.releaseDepth.value = releaseDepth;
   }

@@ -274,6 +274,12 @@ const pastrySelection = {
 
 export const visitFocus = {
   inspect: (name) => 'Examiner en 3D · ' + name,
+  galaxy: 'Galaxie Golden',
+  gather: 'Rassembler',
+  pause: 'Mettre en pause',
+  resume: 'Reprendre le mouvement',
+  soundOn: 'Activer le son',
+  soundOff: 'Couper le son',
   close: 'Fermer l’inspection',
   reset: 'Retrouver l’angle de départ',
   zoomIn: 'Agrandir l’objet',
