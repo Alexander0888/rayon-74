@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { Model, cylinder, randomSource } from '../model.js';
-import { coffeeMachine, holidayTree } from '../surroundings.js';
+import { Model, cylinder } from '../model.js';
 import { chilledCase, coldWall } from './coldCases.js';
 import { bottles } from './season.js';
 import { quarter, room } from './plan.js';
@@ -180,50 +179,7 @@ function fishAndDeli(m, place, vegetables) {
   place('poissonnerie', fish, { x: room.bounds.left + 0.74, z: room.north + 0.22, yaw: quarter }, 8.5, 1.27, 1.55, { fixed: true });
 }
 
-function fnac(group, m, place) {
-  const { woodEdge, north, bounds } = room;
-  const boards = new Model(), rand = randomSource(388);
-  const width = bounds.right - woodEdge + 0.71;
-  for (let i = 0; i < 80; i++) {
-    const z = (i + 0.5) * 0.171 + north - 5.276;
-    const a = 0.251 + rand() * 1.68;
-    for (const [start, end] of [[0, a], [a, a + 1.99], [a + 1.99, width]]) {
-      if (end <= start) continue;
-      boards.box(m.oak, [woodEdge + (start + end) / 2, -0.003, z], [end - start - 0.002, 0.018, 0.169],
-        undefined, i % 3 ? 0xe6d4b2 : 0xf5dfc8);
-    }
-  }
-  boards.box(m.steel, [woodEdge, 0.005, north + 1.564], [0.026, 0.009, 13.684]);
-  group.add(boards.finish('Seuil en bois côté Fnac', false));
-  // End of the tiled aisle. Only the fixtures silhouetted against the next department.
-  const end = new Model();
-  for (let bay = 0; bay < 3; bay++) {
-    const display = end.child([(bay - 1) * 0.849, 0, 0]);
-    display.box(m.frame, [0, 0.872, -0.205], [0.845, 1.74, 0.062]);
-    for (let row = 0; row < 4; row++) {
-      const y = row * 0.37 + 0.179;
-      display.box(m.oak, [0, y, 0.02], [0.846, 0.028, 0.489]);
-      display.box(m.led, [0, y - 0.024, 0.235], [0.805, 0.009, 0.023]);
-      for (let n = 0; n < 5; n++) {
-        const parcel = display.child([(n - 2) * 0.159, y + 0.014, 0.113]);
-        const color = [0x6e171d, 0xc1974c, 0xe5d69e, 0x465450, 0xdad0be][(n + row + bay) % 5];
-        parcel.box(m.pack, [0, 0.136, 0], [0.146, 0.271, 0.207], undefined, color);
-        parcel.box(m.interior, [0, 0.162, 0.106], [0.097, 0.079, 0.005]);
-      }
-    }
-  }
-  end.box(m.frame, [0, 1.78, 0.005], [2.55, 0.14, 0.52]);
-  place('fnac-end', end, { x: woodEdge + 1.334, z: room.wine.z - 1.145, yaw: -quarter },
-    2.56, 0.55, 1.87, { fixed: true });
-  const station = new Model(), tree = new Model();
-  coffeeMachine(station, m);
-  holidayTree(tree, m);
-  place('nespresso', station, { x: woodEdge + 1.02, z: north + 1.96, yaw: -quarter }, 0.71, 0.55, 1.7);
-  place('coffee-tree', tree, { x: woodEdge + 1.08, z: north + 0.872, yaw: -quarter }, 1.01, 1.01, 1.998, { radius: 0.48 });
-}
-
-export function perimeter(group, m, place, overhead, vegetables) {
+export function perimeter(m, place, overhead, vegetables) {
   booth(m, place, overhead);
   fishAndDeli(m, place, vegetables);
-  fnac(group, m, place);
 }

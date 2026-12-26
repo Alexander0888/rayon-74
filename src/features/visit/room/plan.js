@@ -10,6 +10,7 @@ import { mushroomStand } from '../salads/layout.js';
 import { herbScale, oliveStand } from '../groceries/layout.js';
 import { equipmentViews } from '../equipment/views.js';
 import { basketPose, filets } from './filets/layout.js';
+import { exitPlan, exitViews } from './sortie/layout.js';
 import { shiftMarket } from '../salads/marketPosition.js';
 import { worldOffset } from '../floorGeometry.js';
 
@@ -79,10 +80,11 @@ export function roomPlan(tile = tilePitch) {
     ['sushi-column', citrus + 4.515, sushi.z + 2.244],
   ];
   const woodEdge = citrusEnd + grid(3.8);
-  const bounds = { left: grid(-14), right: woodEdge + 3.64, back: grid(-8), front: sushi.z + 2.62 };
+  const exit = exitPlan({ turn, face, bakeryExtension, woodEdge, north });
+  const bounds = { left: grid(-14), right: exit.ramp.x + .32, back: grid(-8), front: sushi.z + 2.62 };
   const center = { x: (bounds.left + bounds.right) / 2, z: (bounds.front + bounds.back) / 2 };
   return { tile, gridOrigin, doorway, face, north, veg, citrus, citrusEnd, fruit, appleFace, fruitEnd, lane,
-    pivot, chilledWidth, pizzaWidth, tallStart, turn, bakeryExtension, bounds, center, market, pastry, stands, tree,
+    pivot, chilledWidth, pizzaWidth, tallStart, turn, bakeryExtension, exit, bounds, center, market, pastry, stands, tree,
     cart, gift, takeAway, scale, christmasX, christmasZ, ceiling, pillarRadius, pillars, woodEdge, sushi, wine, drinksWidth, juice };
 }
 
@@ -263,5 +265,6 @@ export function roomViews(plan = room) {
     }, view),
     kiwisEtPommes: fruits(.04, 1.18, 1.81, .047, -.559, .983, 43, 1.69),
     ...clementineViews(plan, view),
+    ...exitViews(plan, view),
   };
 }

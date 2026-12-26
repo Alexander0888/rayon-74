@@ -6,6 +6,8 @@ import { room } from './plan.js';
 
 function floorLighting(shader) {
   const { left, right, back, front } = room.bounds;
+  const { ramp } = room.exit;
+  shader.uniforms.opening = { value: new THREE.Vector3(ramp.x + .42, ramp.z, ramp.width / 2) };
   shader.uniforms.extent = { value: new THREE.Vector4(left, back, right, front) };
   shader.uniforms.pitch = { value: room.tile };
   shader.uniforms.counterFace = { value: room.face };
@@ -18,12 +20,15 @@ function floorLighting(shader) {
   shader.fragmentShader = `
     varying vec2 tilePos;
     uniform vec4 extent;
+    uniform vec3 opening;
     uniform float pitch;
     uniform float counterFace;
     uniform vec2 counterEnds;
     uniform vec2 gridOrigin;
   ` + shader.fragmentShader.replace('#include <map_fragment>', `
     #include <map_fragment>
+    // The floor continues beyond the walking bounds. Leave the sloping belts open.
+    if (tilePos.x > opening.x && abs(tilePos.y - opening.y) < opening.z && cameraPosition.y < ${(room.ceiling - .06).toFixed(3)}) discard;
     // Falloff below the black lighting tracks and the cold reflection of the shelf strips.
     vec2 bay = cos((tilePos + vec2(0.28, 0.48)) * vec2(2.618, 3.49)) * (1.0 - smoothstep(3.5, 10.0, cameraPosition.y));
     vec2 sampleTile = (tilePos - gridOrigin) / pitch;

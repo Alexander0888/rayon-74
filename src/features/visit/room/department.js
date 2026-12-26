@@ -9,7 +9,8 @@ import { createBakeryDisplay } from '../bakery/display.js';
 import { inRoom, room, roomViews } from './plan.js';
 import { roomFixtures, roomMaterials } from './kit.js';
 import { buildArchitecture, roomFloor } from './architecture.js';
-import { backdrop } from './backdrop.js';
+import { bakeryReturn } from './backdrop.js';
+import { buildExit } from './sortie/display.js';
 import { refrigeratorLine } from './coldCases.js';
 import { capFront, capHeight, shelves } from './fourM/layout.js';
 import { chilledMaterials } from './fourM/materials.js';
@@ -98,9 +99,10 @@ export async function createDepartment(materials, renderer, signal) {
     }
     const overhead = buildArchitecture(corner, m, place);
     refrigeratorLine(m, place, cold);
-    backdrop(m, place, overhead);
+    bakeryReturn(m, place);
     seasonalStand(m, place, overhead);
-    perimeter(corner, m, place, overhead, vegetables);
+    perimeter(m, place, overhead, vegetables);
+    if (!await buildExit({ corner, place, overhead, room }, materials, m, renderer, signal)) return null;
     place(filets.id, bags, basketPose(room), 2 * filets.radius, 2 * filets.radius, filets.height, { radius: filets.radius });
     const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets);
     return {
@@ -116,7 +118,10 @@ export async function createDepartment(materials, renderer, signal) {
         const dz = Math.max(room.bounds.back - z, z - room.bounds.front, 0);
         fog.near = Math.max(11, Math.hypot(dx, y, dz) + 1);
         fog.far = fog.near + 24;
-        overhead.visible = y < room.ceiling - 0.06 && x > room.bounds.left && x < room.bounds.right &&
+        // The free camera can look down the gallery beyond the walkable landing.
+        const { ramp } = room.exit;
+        const inGallery = Math.abs(z - ramp.z) < ramp.width / 2 && x < ramp.x + ramp.run;
+        overhead.visible = y < room.ceiling - 0.06 && x > room.bounds.left && (x < room.bounds.right || inGallery) &&
           z > room.bounds.back && z < room.bounds.front;
       },
       dispose,
