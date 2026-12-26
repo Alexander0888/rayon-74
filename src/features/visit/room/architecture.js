@@ -3,6 +3,7 @@ import { Model, cylinder, randomSource } from '../model.js';
 import { createVisitFloor, makeColumn } from '../surroundings.js';
 import { exitPanel } from './kit.js';
 import { room } from './plan.js';
+import { dairy, run } from './cremerie/layout.js';
 
 function floorLighting(shader) {
   const { left, right, back, front } = room.bounds;
@@ -12,6 +13,7 @@ function floorLighting(shader) {
   shader.uniforms.pitch = { value: room.tile };
   shader.uniforms.counterFace = { value: room.face };
   shader.uniforms.counterEnds = { value: new THREE.Vector2(room.pivot, room.turn) };
+  shader.uniforms.dairyRun = { value: new THREE.Vector3(dairy.x, dairy.z + 0.4, 1.5 * run) };
   shader.uniforms.gridOrigin = { value: new THREE.Vector2(room.gridOrigin.x, room.gridOrigin.z) };
   shader.vertexShader = 'varying vec2 tilePos;\n' + shader.vertexShader.replace('#include <project_vertex>', `
     #include <project_vertex>
@@ -24,6 +26,7 @@ function floorLighting(shader) {
     uniform float pitch;
     uniform float counterFace;
     uniform vec2 counterEnds;
+    uniform vec3 dairyRun;
     uniform vec2 gridOrigin;
   ` + shader.fragmentShader.replace('#include <map_fragment>', `
     #include <map_fragment>
@@ -45,6 +48,12 @@ function floorLighting(shader) {
     diffuseColor.rgb *= mix(vec3(1.0),vec3(.73,.652,.527),chilledAisle);
     diffuseColor.rgb += vec3(0.146,0.147,0.136) * exp(-dot(nearBar,nearBar) * 5.8);
     diffuseColor.rgb *= 1.0 - .51 * exp(-43.0 * dot(nearBar + vec2(0,.31),nearBar + vec2(0,.31)));
+    // The lower strip catches on the floor just in front of the dairy plinth.
+    vec2 dairy = tilePos - dairyRun.xy;
+    float spill = 1.0 - smoothstep(dairyRun.z - 0.12, dairyRun.z + 0.32, abs(dairy.x));
+    float glint = 1.0 - smoothstep(0.0, 0.014 + fwidth(dairy.y), abs(dairy.y - 0.108));
+    diffuseColor.rgb += spill * (vec3(0.10,0.125,0.16) * exp(-4.2 * dairy.y * dairy.y)
+      + glint * vec3(0.17,0.14,0.095) * nearFloor);
     vec2 spot = tilePos + vec2(0.28,0.48);
     float beam = 0.5 + 0.5 * cos(2.618 * spot.x + 0.11 * spot.y);
     beam *= 0.5 + 0.5 * cos(3.49 * spot.y - 0.14 * spot.x);
@@ -65,7 +74,9 @@ export function roomFloor(m) {
 
 function serviceDoor(group, m, place) {
   const w = room.doorway, h = 2.16, frame = 0.062, depth = 0.91, top = room.ceiling;
-  const left = room.bounds.left;
+  // Leave 1 mm inside the boundary so rounding both half-spans of the
+  // extended wall cannot put its footprint outside the floor.
+  const left = room.bounds.left + 0.001;
   for (const [id, a, b] of [['cream-wall', left, -w], ['door-wall', 0, room.pivot + 1.09]]) {
     const wall = new Model();
     wall.box(m.charcoal, [0, top / 2, 0], [b - a, top, 0.18]);
@@ -113,22 +124,25 @@ function ceiling(m) {
   const span = bounds.right - bounds.left + 3;
   const run = bounds.front - bounds.back + 3;
   rig.box(m.frame, [center.x, h + 0.055, center.z], [span, 0.072, run]);
-  const random = randomSource(2212);
+  const random = randomSource(2212), extension = randomSource(221226);
+  const originalStart = Math.floor(room.fishWall / 0.6) - 2;
   const panels = [0xe3dbce, 0xe5e3db, 0xf9eee6, 0xd7d5ca, 0xebe3db];
   for (let i = Math.floor(bounds.left / 0.6) - 2; i <= Math.ceil(bounds.right / 0.6) + 1; i++) {
     for (let j = Math.floor(bounds.back / 1.2) - 1; j <= Math.ceil(bounds.front / 1.2); j++) {
       rig.box(m.roof, [(i + 0.5) * 0.6, h + 0.01, (j + 0.5) * 1.2], [0.597, 0.021, 1.194],
-        undefined, panels[Math.floor(random() * panels.length)]);
+        undefined, panels[Math.floor((i < originalStart ? extension() : random()) * panels.length)]);
     }
   }
-  for (let i = -3; i <= 8; i++) {
+  // Keep the established spot angles when extending the grid over the dairy aisle.
+  for (let i = Math.ceil((bounds.left + 0.28) / 2.4); i <= 8; i++) {
+    const angle = i < -3 ? extension : random;
     const x = i * 2.4 - 0.28;
     rig.box(m.frame, [x, h - 0.021, center.z], [0.052, 0.044, run]);
     for (let j = -2; j < 12; j++) {
       const z = j * 1.8 - 0.48;
       const bracket = rig.child([x, h - 0.03, z]);
       bracket.box(m.frame, [0, -0.032, 0], [0.058, 0.075, 0.121]);
-      const spot = bracket.child([0, -0.102, 0], [0.19 + random() * 0.47, random() * 6.28, 0]);
+      const spot = bracket.child([0, -0.102, 0], [0.19 + angle() * 0.47, angle() * 6.28, 0]);
       spot.put(cylinder, m.frame, [0, -0.043, 0], [0.056, 0.139, 0.056]);
       spot.put(cylinder, m.led, [0, -0.114, 0], [0.045, 0.005, 0.045]);
       if (j % 3 === 0) {
