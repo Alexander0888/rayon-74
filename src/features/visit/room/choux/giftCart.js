@@ -1,60 +1,15 @@
 import * as THREE from 'three';
 import { chassis } from '../../cart.js';
-import { lathe, Model, plane, randomSource, tau, tubes } from '../../model.js';
-import { batch, patch, print, variation } from './surfaces.js';
+import { Model, plane, randomSource, tau, tubes } from '../../model.js';
+import { batch, print, variation } from './surfaces.js';
+import { cardonJar, jarHeight } from './cardons.js';
 
 const level = 0.864;
-const glass = lathe([[0, 0], [0.042, 0], [0.049, 0.006], [0.05, 0.014], [0.05, 0.101],
-  [0.049, 0.111], [0.045, 0.118], [0.043, 0.126], [0, 0.126]], 24);
-const lid = lathe([[0, 0.12], [0.044, 0.12], [0.047, 0.123], [0.047, 0.133], [0.0445, 0.1365],
-  [0.039, 0.1365], [0.037, 0.135], [0, 0.135]], 28);
-const seal = new THREE.TorusGeometry(0.046, 0.001, 4, 24);
-function wrap(angle, height, cols) {
-  return patch(cols, 2, (u, v) => {
-    const a = (u - 0.5) * angle;
-    return [Math.sin(a), v * height, Math.cos(a)];
-  });
-}
-const label = wrap(2.19, 0.044, 16), labelBack = wrap(2.812, 0.044, 20);
-const contents = wrap(tau / 3, 0.114, 10);
-const band = new THREE.CylinderGeometry(0.0502, 0.0502, 0.044, 32, 1, true);
 const brass = new THREE.SphereGeometry(1, 8, 5);
 const bow = tubes([-1, 1].map((side) => Array.from({ length: 19 }, (_, i) => {
   const a = tau * i / 18;
   return [side * 0.027 * (1 - Math.cos(a)), 0.018 * Math.sin(a) + side * 0.009 * (1 - Math.cos(a)), 0.007 * Math.sin(a / 2)];
 })), 0.0017, 5);
-
-const slice = patch(8, 4, (u, v) => {
-  const a = tau * u, r = v === 0 || v === 1 ? 0 : v === 0.5 ? 1 : 0.89;
-  const soft = (x) => Math.sign(x) * Math.pow(Math.abs(x), 0.47);
-  const x = r * soft(Math.sin(a));
-  return [x, soft(v * 2 - 1) + 0.114 * x, r * soft(Math.cos(a)) - 0.55 * x * x];
-});
-
-function cardons(root, m, goods, paint, rand) {
-  for (let k = 0; k < 3; k++) {
-    paint.goods(root, contents, print.jar, [0, 0.004, 0], [0.045, 1, 0.045], [0, k * tau / 3, 0], 0xf1dc8c);
-  }
-  // Cardoon sections under the glass. A short rounded cut is recognisable
-  // through both clear bands above and below the paper.
-  for (let j = 0; j < 3; j++) for (let i = 0; i < 10; i++) {
-    const a = (i + 0.236 * rand()) * tau / 10 + j * 0.37;
-    const piece = root.child([0, 0, 0], [0, a, 0]);
-    const y = [0.018, 0.083, 0.098][j] + 0.014 * (rand() - 0.5);
-    piece.put(slice, m.pack, [0, y, j === 1 ? 0.0432 : 0.0426], [0.011 + 0.008 * rand(), 0.007 + 0.006 * rand(), 0.0048],
-      [0.29 * rand() - 0.19, 0.187 * rand() - 0.098, rand() * 1.71 - 0.84],
-      variation(rand, i % 3 ? 0xe1bf62 : 0xf1dd87, 0.45, j === 1 ? 0.834 : 0.62));
-  }
-  root.put(glass, goods.brine, [0, 0, 0]);
-  root.put(seal, goods.brine, [0, 0.008, 0], [1, 1, 2.5], [Math.PI / 2, 0, 0]);
-  root.put(band, goods.label, [0, 0.056, 0]);
-  paint.goods(root, label, print.cardons, [0, 0.034, 0], [0.0506, 1, 0.0506]);
-  paint.goods(root, labelBack, print.verso, [0, 0.034, 0], [0.0506, 1, 0.0506], [0, Math.PI, 0]);
-  root.put(lid, goods.lid, [0, 0, 0]);
-  root.put(seal, m.iron, [0, 0.122, 0], undefined, [Math.PI / 2, 0, 0]);
-  root.box(goods.lid, [-0.049, 0.112, 0], [0.003, 0.044, 0.012], [0, 0, -0.093]);
-  root.box(goods.label, [-0.0507, 0.112, 0], [0.001, 0.038, 0.007], [0, 0, -0.093]);
-}
 
 function timberBox(model, m, paint, w, h, d, rand) {
   for (const s of [-1, 1]) for (const side of [-1, 1]) {
@@ -96,6 +51,7 @@ function gift(root, m, goods, paint, tile, w, h, withBow) {
 
 export function giftCart(m, goods, size) {
   const base = new Model(), paint = batch(goods), rand = randomSource(7451);
+  const filling = randomSource(152834);
   chassis(base.child([0, 0, 0], undefined, size), m, size.map((factor) => 1 / factor));
   const deck = base.child([0, level, 0]);
   // The three slatted risers face the choux. The paper gift boxes remain
@@ -111,8 +67,13 @@ export function giftCart(m, goods, size) {
         const z = (j - 1 + layer * 0.5) * 0.108;
         const yaw = i === 0 && s === -1 ? -1.96 : j === 0 ? Math.PI : 0;
         const angle = (rand() - 0.5) * 0.68 + (rand() < 0.16 ? Math.PI : 0);
-        const y = h + layer * 0.137;
-        cardons(block.child([x, y, z], [0, yaw + angle, 0]), m, goods, paint, rand);
+        const y = h + layer * jarHeight;
+        // The filling uses the second sample of each (jar, stalks) angle pair.
+        filling();
+        cardonJar(block.child([x, y, z], [0, yaw + angle, 0]), goods, tau * filling());
+        // Keep the original jar orientations, wood and gifts after replacing
+        // three rows of ten individually varied pieces with one shared mesh.
+        for (let draw = 0; draw < 3 * 10 * 8; draw++) rand();
         if (!layer) goods.contact(block, x, y, z, 0.131, 0.133);
       }
     }
