@@ -10,7 +10,7 @@ import { randomSource } from '../src/features/visit/model.js';
 import { room, roomPlan, roomViews } from '../src/features/visit/room/plan.js';
 import { fillClementines } from '../src/features/visit/room/clementines/display.js';
 import { fillPile } from '../src/features/visit/room/clementines/fruit.js';
-import { lower, positions } from '../src/features/visit/room/clementines/layout.js';
+import { clementineViews, lower, positions } from '../src/features/visit/room/clementines/layout.js';
 import { clementineMaterials } from '../src/features/visit/room/clementines/materials.js';
 import { bagSizes } from '../src/features/visit/room/clementines/net.js';
 
@@ -213,6 +213,7 @@ test('the twelve clementine views follow the end cap while starting walks in the
     const names = Object.keys(views);
     const keys = names.slice(names.indexOf('clementines'), names.indexOf('barquetteCorse') + 1);
     assert.equal(keys.length, 12);
+    assert.deepEqual(keys, Object.keys(clementineViews(plan, () => ({}))));
     for (const id of keys) {
       assert.ok(decemberVisit.views[id]);
       assert.equal(views[id].fixture, 'mandarins');

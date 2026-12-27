@@ -4,6 +4,7 @@ import { tomatoViews } from './tomates/layout.js';
 import { clementineViews } from './clementines/layout.js';
 import { packViews } from './emballages/views.js';
 import { citrusViews } from './agrumes/layout.js';
+import { bulbViews } from './bulbes/layout.js';
 import { orchardViews } from './verger/layout.js';
 import { dairyViews } from './cremerie/layout.js';
 import { exoticViews } from './exotics/layout.js';
@@ -285,6 +286,7 @@ export function roomViews(plan = room) {
     ...berryViews(plan, view),
     ...clementineViews(plan, view),
     ...citrusViews(plan, view),
+    ...bulbViews(plan, view),
     ...exitViews(plan, view),
   };
 }

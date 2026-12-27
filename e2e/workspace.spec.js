@@ -307,6 +307,10 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
     for (const type of ['basket-avocadoBag', 'basket-litchiPack', 'basket-pineapple']) {
       if (baskets.filter((f) => f.type === type).length !== 1) problems.push(type);
     }
+    const end = department.editors.filter((e) => e.standId === 'potatoes');
+    const sizes = { 'bulb-crate': 4, 'bulb-half-crate': 16, 'bulb-lower-crate': 6 };
+    if (end.length !== 3 || end.some((e) => e.ids.length !== sizes[e.kind] ||
+        e.floorCrates().length || Object.keys(e.record()).length)) problems.push('potatoes, onions and garlic');
     const greens = department.editors.filter((e) => e.standId === 'greens');
     if (greens.length !== 2 || greens.some((e) => e.floorCrates().length ||
         e.ids.length !== (e.kind === 'choux-crate' ? 13 : 10))) problems.push('choux display');
@@ -378,7 +382,9 @@ test('December navigation preserves the previous layout', async ({ page }, info)
       'panierMyrtilles', 'panierFilets', 'tressagePanier', 'filetsManor', 'detailFilets', 'kiwisEtPommes',
       'clementines', 'clementinesEtAgrumes', 'clementinesDepuisBaies', 'clementinesFeuilles', 'rameaux',
       'clementinesEspagne', 'mandarinesTacle', 'basClementines', 'arachidesSachets', 'filetsBio',
-      'clementinesCorse', 'barquetteCorse']) {
+      'clementinesCorse', 'barquetteCorse', 'pommesDeTerre', 'depuisCarottes', 'coteBalance', 'pommesDeTerreVrac',
+      'missMignonne', 'sacsPapier', 'raclette', 'oignons', 'oignonsRouges', 'filetsBioOignons', 'ail',
+      'ailFrais', 'ailSec', 'ailNoir', 'basPommesDeTerre', 'patatesDouces', 'echalotes', 'filetsOignons']) {
       await views.selectOption(key);
       await expect(views).toHaveValue(key);
       await expect(canvas).toHaveAttribute('data-ready', 'true');
@@ -494,7 +500,21 @@ test('December imports stay local and restores are independent across produce st
     'orangeFilet-agrumes:2:8': { slot: 'agrumes:1:9', yaw: Math.PI },
     'lime-agrumes:1:9': { slot: 'agrumes:2:8', yaw: 0 },
   } };
-  await upload(JSON.stringify(withCitrus));
+  const bulbCrates = {
+    'bulbes-racletteVrac-1:1:1': { slot: 'bulbes:2:1:1', yaw: 0 },
+    'bulbes-mignonne-2:1:1': { slot: 'bulbes:1:1:1', yaw: Math.PI },
+    'bulbes-ailNoir-6:2:2': { slot: 'bulbes:5:2:2', yaw: 0 },
+    'bulbes-ailSec-5:2:2': { slot: 'bulbes:6:2:2', yaw: 0 },
+    'bulbes-patateDouce-1:3:1': { slot: 'bulbes:4:3:1', yaw: 0 },
+    'bulbes-sunions-4:3:1': { slot: 'bulbes:1:3:1', yaw: Math.PI },
+  };
+  const withBulbs = { ...withCitrus, crates: { ...withCitrus.crates, ...bulbCrates } };
+  await upload(JSON.stringify(withBulbs));
+  expect(await saved()).toEqual(withBulbs);
+  const restoreBulbes = 'Rétablir les caisses du stand de pommes de terre';
+  await operations.click();
+  await page.getByRole('button', { name: restoreBulbes }).click();
+  await confirm(page, restoreBulbes);
   expect(await saved()).toEqual(withCitrus);
   // Opening a second direct link in this tab must keep the editor and
   // history alive, including the unrelated stands in the draft.
