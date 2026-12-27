@@ -14,11 +14,11 @@ export function rackCrateHitBox({ width, depth }, type, pickHeight) {
 }
 
 export function createRackCrateEditor({ root, stand: initial, slots, types: baseTypes, models: baseModels, proxy, ids: baseIds, bounds,
-  kind = 'crate', dimensions = crateSize, pickHeight, onArrange }) {
+  kind = 'crate', dimensions = crateSize, floorDimensions = dimensions, pickHeight, pickSurfaces = false, onArrange }) {
   const { width, depth, height } = dimensions;
   const floorSize = baseModels.some(model => model.userData.rearExtent)
-    ? { ...dimensions, rearExtents: baseModels.map(model => model.userData.rearExtent) }
-    : dimensions;
+    ? { ...floorDimensions, rearExtents: baseModels.map(model => model.userData.rearExtent) }
+    : floorDimensions;
   const stand = { ...initial };
   const rows = slots.length / stand.columns;
   const copyNodes = new Map();
@@ -47,6 +47,11 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
   const inverses = [], matrices = [];
   const pickBox = (type) => rackCrateHitBox(dimensions, type, pickHeight);
   let pickBoxes = types.map(pickBox);
+  // Measure all variants once in crate coordinates, before placing them on the rack.
+  // Copies share these bounds, including both levels of detail.
+  const stockBounds = pickSurfaces ? new THREE.Box3() : null;
+  if (stockBounds) for (const model of baseModels) stockBounds.expandByObject(model);
+  const candidates = [], hits = [];
   let locations = originalCrates(models.length);
 
   function refresh() {
@@ -89,14 +94,29 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
 
   function pick(ray, excluded, limit = solidDistance(ray)) {
     let best = null;
+    candidates.length = 0;
     for (let index = 0; index < models.length; index++) {
       if (index === excluded) continue;
       localRay.copy(ray).applyMatrix4(inverses[index]);
+      if (stockBounds && localRay.intersectsBox(stockBounds)) candidates.push(index);
       if (!localRay.intersectBox(pickBoxes[index], point)) continue;
       const distance = point.applyMatrix4(matrices[index]).distanceTo(ray.origin);
-      if (distance >= limit) continue;
-      limit = distance;
-      best = { item: itemAt(index), distance };
+      if (distance < (best?.distance ?? limit)) best = { item: itemAt(index), distance };
+    }
+    // At the rim a ray may hit two boxes or pass above a box through
+    // the leaves. Only these ambiguous hits need a triangle test.
+    if (!candidates.length || (candidates.length === 1 && best?.item.id === candidates[0])) return best;
+    caster.ray.copy(ray);
+    for (const index of candidates) {
+      hits.length = 0;
+      models[index].traverseVisible((node) => {
+        if (node.isMesh) node.raycast(caster, hits);
+      });
+      for (const { distance } of hits) {
+        if (distance >= limit) continue;
+        limit = distance;
+        best = { item: itemAt(index), distance };
+      }
     }
     return best;
   }

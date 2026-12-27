@@ -1,3 +1,4 @@
+import { crateSize } from '../../carrot/layout.js';
 import { fillMiniCucumberCrate } from '../../salads/miniCucumbers.js';
 import { finishDisplay } from '../champignons/surface.js';
 import { bunchCrate } from './bunches.js';
@@ -17,6 +18,9 @@ export function primeurStock(stock, textures) {
   const m = produceMaterials(stock, textures);
   const cucumbers = (type) => (model, random, assets) => cucumberCrate(model, stock, random, type, assets);
   return {
+    // The side and end ribs project 2.5 and 2 mm beyond each rail.
+    // They also enclose the tilted salad card (292.84 mm behind the centre).
+    saladFloor: { width: crateSize.width + 0.005, depth: crateSize.depth + 0.004 },
     bottom: stock.paint(0x11130f, 0.943),
     bunch: (model, random) => bunchCrate(model, m, random),
     radish: (model, random, assets) => radishCrate(model, m, random, assets),

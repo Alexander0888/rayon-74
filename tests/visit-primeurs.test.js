@@ -6,6 +6,8 @@ import { Model, randomSource } from '../src/features/visit/model.js';
 import { roomPlan, roomViews, inRoom } from '../src/features/visit/room/plan.js';
 import { localOffset } from '../src/features/visit/floorGeometry.js';
 import { carrotCrateIds, carrotStand, cells, crateTypes } from '../src/features/visit/carrot/layout.js';
+import { crateShell, makeCrateModels } from '../src/features/visit/carrot/crates.js';
+import { rackCard } from '../src/features/visit/salads/details.js';
 import { createRackCrateEditor } from '../src/features/visit/carrot/rackCrateEditor.js';
 import { saladIds, saladSlots, saladStand, saladTypes } from '../src/features/visit/salads/layout.js';
 import { shiftMarket } from '../src/features/visit/salads/marketPosition.js';
@@ -188,6 +190,83 @@ test('the distant level uses the same produce, UVs and colours with fewer triang
     }
     assert.ok(lo < hi * 0.6, node.name);
     assert.equal(node.clone().children.find((o) => o.isLOD).levels.length, 2);
+  }
+});
+
+test('the side view picks the visible carrot tops and loose carrots without filling gaps between them', () => {
+  const root = new THREE.Group();
+  const models = makeCrateModels(stock, {}, true, fresh);
+  root.add(...models);
+  const stand = { ...carrotStand, ...inRoom(shiftMarket(carrotStand)) };
+  const editor = createRackCrateEditor({
+    root, stand, slots: cells, types: crateTypes, models, ids: carrotCrateIds, proxy: new THREE.Group(), pickSurfaces: true,
+    bounds: roomPlan().bounds,
+  });
+
+  const { eye, target, fov } = roomViews().bottesProfil;
+  const camera = new THREE.PerspectiveCamera(fov, 1440 / 1000);
+  camera.position.set(...eye);
+  camera.lookAt(...target);
+  camera.updateMatrixWorld();
+  const caster = new THREE.Raycaster();
+  function ray(x, y) {
+    caster.setFromCamera({ x: x / 720 - 1, y: 1 - y / 500 }, camera);
+    return caster.ray;
+  }
+  try {
+    for (const [x, y] of [[664, 282], [651, 286], [687, 262], [720, 580]]) {
+      assert.equal(editor.pick(ray(x, y))?.item.id, 4, `bunch at ${x},${y}`);
+    }
+    for (const [x, y] of [[110, 6], [97, 9], [132, 5]]) {
+      assert.equal(editor.pick(ray(x, y))?.item.id, 0, `loose at ${x},${y}`);
+    }
+    assert.equal(editor.pick(ray(664, 282), 4)?.item.id, 3);
+    assert.equal(editor.pick(ray(664, 282), undefined, 0.1), null);
+    // Adjacent packages and rims stay selectable through gaps in the tops.
+    for (const [x, y] of [[566, 275], [638, 307], [651, 294], [729, 281]]) {
+      assert.equal(editor.pick(ray(x, y))?.item.id, 3, `mixed at ${x},${y}`);
+    }
+    assert.equal(editor.pick(ray(161, 67))?.item.id, 0);
+  } finally {
+    editor.dispose();
+  }
+});
+
+test('the rotated salad crate clears the wall with both its tilted price card and rear ribs', () => {
+  const model = new Model();
+  const lip = stock.paint(0x222420, 0.42);
+  const materials = {
+    lip, plastic: lip, base: lip, cards: stock.paint(0xffffff),
+    cardFaces: new Map([['trio', new THREE.PlaneGeometry()]]),
+  };
+  crateShell(model, materials);
+  rackCard(model, materials, 'trio', { y: 0.201, z: -0.272 });
+  const models = saladIds.map(() => new THREE.Group());
+  models[0] = fresh.finish(model, saladIds[0]);
+  const bounds = new THREE.Box3().setFromObject(models[0]);
+  assert.ok(Math.max(-bounds.min.x, bounds.max.x) <= fresh.saladFloor.width / 2 + 1e-7);
+  assert.ok(Math.max(-bounds.min.z, bounds.max.z) <= fresh.saladFloor.depth / 2 + 1e-7);
+  const root = new THREE.Group();
+  root.add(...models);
+  const editor = createRackCrateEditor({
+    root, stand: saladStand, slots: saladSlots, types: saladTypes, models, ids: saladIds,
+    proxy: new THREE.Group(), kind: 'salad-crate', floorDimensions: fresh.saladFloor, bounds: roomPlan().bounds,
+  });
+  const wall = { x: 0.48, z: -0.06, w: 0.85, d: 0.12 };
+  const drop = (z) => editor.destination(
+    new THREE.Ray(new THREE.Vector3(0.48, 2, z), new THREE.Vector3(0, -1, 0)), 0, () => false, [wall],
+  );
+  try {
+    editor.load({ [saladIds[0]]: { x: 0.48, z: 0.95, yaw: 0 } });
+    assert.equal(drop(0.292403), null);
+    assert.equal(drop(0.2935), null);
+    editor.commit(drop(0.295).locations);
+    const [box] = editor.floorCrates();
+    assert.ok(box.z - box.d / 2 >= 0 && box.z - box.d / 2 <= 0.00101);
+    assert.equal(editor.rotate(0, 1, [wall]), null);
+    assert.ok(drop(0.352));
+  } finally {
+    editor.dispose();
   }
 });
 
