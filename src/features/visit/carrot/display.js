@@ -20,13 +20,15 @@ function panelFixtures(group, definitions) {
   });
 }
 
-export async function createCarrotDisplay(m, work, renderer, signal, { bounds = departmentBounds, partitionsVisible = true, full = false, primeurs } = {}) {
+export async function createCarrotDisplay(m, work, renderer, signal, {
+  bounds = departmentBounds, partitionsVisible = true, full = false, primeurs, makePacks,
+} = {}) {
   const textures = await loadDisplayTextures(m, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'carrot-');
   if (!textures || signal.aborted) return null;
   const stand = { ...shiftMarket(carrotStand), id: 'carrot-stand' };
   const { group, proxy, overhangs } = makeRack(m, textures['stand-oak'], stand);
   const root = new THREE.Group();
-  const models = makeCrateModels(m, textures, full, primeurs);
+  const models = makeCrateModels(m, textures, full, primeurs, makePacks?.(m, textures));
   models.forEach((node, index) => {
     const id = carrotCrateIds[index];
     const box = rackCrateHitBox(crateSize, crateTypes[index]);

@@ -19,6 +19,10 @@ import { dairyMaterials } from './cremerie/materials.js';
 import { capFront, capHeight, shelves } from './fourM/layout.js';
 import { chilledMaterials } from './fourM/materials.js';
 import { mushroomDisplay } from './champignons/display.js';
+import { finishDisplay } from './champignons/surface.js';
+import { createCarrotPacks } from './emballages/carrots.js';
+import { createBeanPacks } from './emballages/beans.js';
+import { fillEndivePackCrate } from './emballages/endives.js';
 import { cartsAndScales } from './carts.js';
 import { loadExotics } from './exotics/materials.js';
 import { floorDetails } from './exotics/wicker.js';
@@ -30,6 +34,14 @@ import { seasonalStand } from './season.js';
 import { loadPrimeurs } from './primeurs/display.js';
 import { prepareLighting } from './lighting.js';
 import { perimeter } from './perimeter.js';
+
+function makePacks(m, textures) {
+  const carrots = createCarrotPacks(m, textures);
+  return {
+    bag: carrots.bag, organic: carrots.organic, beans: createBeanPacks(m),
+    finish: (model, type) => finishDisplay(model, type, carrots, true, { distance: 1.25 }),
+  };
+}
 
 // Refill empty positions from their own column without modifying the photographed layout.
 function restocked(slots, pieces) {
@@ -61,14 +73,14 @@ export async function createDepartment(materials, renderer, signal) {
     if (signal.aborted) return null;
     options.primeurs = await loadPrimeurs(materials, renderer, signal);
     if (!options.primeurs) return null;
-    const carrots = await createCarrotDisplay(materials, null, renderer, signal, options);
+    const carrots = await createCarrotDisplay(materials, null, renderer, signal, { ...options, makePacks });
     if (!carrots) return null;
     sections.push(carrots);
     carrots.root.name = 'Carottes';
     const m = roomMaterials(materials, cart.materials);
     const mushrooms = await mushroomDisplay(materials, renderer, signal);
     if (!mushrooms) return null;
-    const salads = await createSaladDisplay(materials, renderer, signal, { ...options, mushrooms });
+    const salads = await createSaladDisplay(materials, renderer, signal, { ...options, mushrooms, fillEndives: fillEndivePackCrate });
     if (!salads) return null;
     sections.push(salads);
     const groceries = await createGroceriesDisplay(materials, cart.materials, renderer, signal, options);

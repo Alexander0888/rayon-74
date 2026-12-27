@@ -31,7 +31,7 @@ function colorVertices(geometry, sample) {
   return geometry;
 }
 
-function endive(random) {
+export function endive(random) {
   const phase = tau * random();
   const bow = (random() - 0.5) * 0.50;
   const cream = ivory.clone().lerp(crease, 0.065 * random());
@@ -112,7 +112,7 @@ function endive(random) {
   return [core, cut, ...Array.from({ length: 5 }, (_, i) => leaf(i, false)), leaf(0, true), leaf(1, true)];
 }
 
-function ribbedSkin() {
+export function ribbedSkin() {
   return paintedTexture(192, 256, (ctx, width, height) => {
     const random = randomFrom(471);
     const image = ctx.createImageData(width, height);
@@ -156,7 +156,7 @@ function ribbedSkin() {
   });
 }
 
-function carton() {
+export function carton() {
   const sections = [
     [0, 0, 0, 0xbeb39b],
     [trayWidth - 0.018, trayDepth - 0.015, 0, 0xc2b294],

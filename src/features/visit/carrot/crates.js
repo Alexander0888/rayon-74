@@ -5,8 +5,10 @@ import { columns, crateSize, crateTypes } from './layout.js';
 import { fillLooseCarrots, looseCarrotAssets } from './looseCarrots.js';
 
 const { width: w, depth: d, height: h } = crateSize;
-// Both loose and bunch crates keep their original shelf label poses.
-const shelfLabelSeeds = { loose: 4158491049, bunch: 1281500697 };
+// Keep the existing signs in place independently of how the crate is filled.
+const shelfLabelSeeds = {
+  loose: 4158491049, bunch: 1281500697, bag: 3008356690, organic: 2996292259, beans: 426669402,
+};
 
 export function crateShell(model, { plastic, lip, base, bottom = base }) {
   model.box(bottom, [0, 0.019, 0], [w - 0.033, 0.015, d - 0.037]);
@@ -94,7 +96,7 @@ function shelfLabel(model, assets, index, random, clipped) {
     [0.128, 0.087, 1]);
 }
 
-export function makeCrateModels(m, textures, full = false, primeurs) {
+export function makeCrateModels(m, textures, full = false, primeurs, packs) {
   const loose = !primeurs?.loose && looseCarrotAssets(m, textures);
   const assets = {
     ...crateMaterials(m),
@@ -116,11 +118,13 @@ export function makeCrateModels(m, textures, full = false, primeurs) {
     if (fill) fill(model, random);
     else if (type === 'loose') fillLooseCarrots(model, loose, random);
     else if (type === 'bunch') fillBunchCarrotCrate(model, m, textures['bunch-carrot-skin'], random, full);
+    else if (packs?.[type]) packs[type](model, index);
     else packages(model, assets, type, random);
     if (index < columns) {
       const seed = shelfLabelSeeds[type];
       shelfLabel(model, assets, index, seed === undefined ? random : randomFrom(seed), Boolean(fill));
     }
-    return fill ? primeurs.finish(model, type) : model.finish(type);
+    if (fill) return primeurs.finish(model, type);
+    return packs?.[type] ? packs.finish(model, type) : model.finish(type);
   });
 }

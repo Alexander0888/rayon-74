@@ -125,7 +125,7 @@ function cucumbers(model, m, type, random) {
   }
 }
 
-export function makeSaladCrates(m, materials) {
+export function makeSaladCrates(m, materials, fillEndives) {
   const { primeurs } = materials;
   const trio = !primeurs?.trio && makeTrioLiving(m, materials);
   const butterhead = !primeurs?.butter && makeButterhead(m);
@@ -153,6 +153,7 @@ export function makeSaladCrates(m, materials) {
     else if (type === 'swiss-cucumber') fillConcombreNostranoCrate(model, m);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
     else if (type === 'radicchio') fillRadicchioCrate(model, m, random);
+    else if (fillEndives && (type === 'mini-endive' || type === 'endive')) fillEndives(model, m, type, random);
     else if (type === 'mini-endive') fillMiniEndiveCrate(model, m, random);
     else if (type === 'endive') fillSwissDivaCrate(model, m, random);
     else if (type === 'spring-onion') fillSpringOnionCrate(model, m, random);
