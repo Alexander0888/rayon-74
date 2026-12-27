@@ -91,19 +91,28 @@ function transform(position, rotation, scale) {
 
 // Детали задаются в своих координатах. Одинаковые формы рисуются одной командой.
 export class Model {
-  constructor(batches = new Map(), matrix = new THREE.Matrix4()) {
+  constructor(batches = new Map(), matrix = new THREE.Matrix4(), partId) {
     this.batches = batches;
     this.matrix = matrix;
+    this.partId = partId;
+  }
+
+  // Optional provenance travels with the instance, including through LOD clones.
+  // It never changes the batch key, draw order or geometry shared with other tours.
+  part(id) {
+    return new Model(this.batches, this.matrix, id);
   }
 
   child(position, rotation = [0, 0, 0], scale = [1, 1, 1]) {
-    return new Model(this.batches, this.matrix.clone().multiply(transform(position, rotation, scale)));
+    return new Model(this.batches, this.matrix.clone().multiply(transform(position, rotation, scale)), this.partId);
   }
 
   put(geometry, material, position, scale = [1, 1, 1], rotation = [0, 0, 0], tint = 0xffffff) {
     const key = geometry.uuid + material.uuid;
     if (!this.batches.has(key)) this.batches.set(key, { geometry, material, entries: [] });
-    this.batches.get(key).entries.push([this.matrix.clone().multiply(transform(position, rotation, scale)), tint]);
+    const batch = this.batches.get(key);
+    if (this.partId) (batch.parts ??= [])[batch.entries.length] = this.partId;
+    batch.entries.push([this.matrix.clone().multiply(transform(position, rotation, scale)), tint]);
   }
 
   box(material, position, size, rotation, tint) {
@@ -122,8 +131,9 @@ export class Model {
   finish(name, castShadow = true) {
     const group = new THREE.Group();
     group.name = name;
-    for (const { geometry, material, entries } of this.batches.values()) {
+    for (const { geometry, material, entries, parts } of this.batches.values()) {
       const mesh = new THREE.InstancedMesh(geometry, material, entries.length);
+      if (parts) mesh.userData.parts = parts;
       entries.forEach(([matrix, tint], i) => {
         mesh.setMatrixAt(i, matrix);
         if (tint !== 0xffffff) mesh.setColorAt(i, new THREE.Color(tint));

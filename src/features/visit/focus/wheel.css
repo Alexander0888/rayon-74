@@ -1,0 +1,90 @@
+.wheel-actions, .wheel-advice {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+}
+.wheel-advice {
+  bottom: 16px;
+  padding: 8px 14px;
+  color: #ffedd0;
+  background: #16201dcc;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.wheel-actions {
+  pointer-events: auto;
+  gap: 5px;
+  top: 0;
+  height: 52px;
+}
+.focus-tools :is(.wheel-command,.wheel-back) {
+  display: flex;
+  width: auto;
+  gap: 7px;
+  padding: 0 14px;
+  border-radius: 24px;
+  font: 600 13px/1.15 system-ui,sans-serif;
+  white-space: nowrap;
+}
+.focus-tools .wheel-command { background: #234437; color: #fff; }
+.focus-tools .wheel-command:hover { background: #385e4e; }
+.focus-tools .wheel-back { pointer-events: auto; color: #233e33; background:#ece9db; }
+.focus-tools .wheel-back svg { display: block; flex-shrink: 0; }
+.focus-tools .wheel-back:hover { background:#d9dece; }
+.wheel-actions button[aria-pressed=true] { color: #265f40; background:#dbeacf; }
+.focus-tools[data-wheel] .focus-name { gap: 14px; }
+.focus-tools[data-wheel] .focus-zoom[inert] { visibility:hidden; }
+.noel-page[data-fullscreen] .wheel-actions {
+  top:auto;
+  bottom:var(--noel-ui-bottom);
+  left:var(--noel-ui-left);
+  transform:none;
+  height:auto;
+  padding:3px;
+  background:#faf8f2f2;
+  border-radius:40px;
+}
+.noel-page[data-fullscreen] .wheel-advice {top:var(--noel-ui-top);bottom:auto}
+.noel-page[data-fullscreen] .wheel-back { background:#faf8f2f2 }
+@media (max-width: 1090px) {
+  .wheel-back span, .wheel-advice { display:none; }
+  .focus-tools .wheel-back { width:38px; justify-content:center; padding:0; }
+  .focus-tools[data-wheel] .focus-name { font-size:17px; gap:8px; }
+}
+@media (min-width:1091px) and (max-width:1310px) {
+  .noel-page:not([data-fullscreen]) .wheel-back span { display:none; }
+  .noel-page:not([data-fullscreen]) .wheel-back { width:38px; justify-content:center; padding:0; }
+}
+@media (min-width:701px) and (max-width:905px) {
+  .noel-page:not([data-fullscreen]) .wheel-actions {
+    left:calc(50% + 30px);
+  }
+  .noel-page:not([data-fullscreen]) .wheel-command { padding-inline:9px; font-size:12px; }
+  .noel-page:not([data-fullscreen]) .wheel-command svg { display:none; }
+}
+@media (max-width: 700px) {
+  .noel-page:not([data-fullscreen]) .wheel-actions { top:50px; height:47px; }
+  .noel-page[data-fullscreen] .wheel-actions { bottom:var(--noel-ui-bottom); gap:0; }
+  .noel-page[data-fullscreen] [data-wheel] .focus-zoom {
+    top:calc(var(--noel-ui-top) + 58px);
+    right:var(--noel-ui-right);
+    bottom:auto;
+  }
+  .focus-tools .wheel-command { padding-inline:10px; font-size:12px; }
+  .wheel-actions .wheel-command svg { display:none; }
+}
+@media (max-width: 395px) {
+  .wheel-actions {gap:1px}
+  .focus-tools .wheel-command {padding-inline:8px;font-size:11px}
+  .wheel-actions button[aria-pressed] {width:36px}
+}
+@media (max-width:350px) {
+  .focus-tools .wheel-command {padding-inline:6px; font-size:10.5px; }
+  .focus-tools[data-wheel] .focus-name {font-size:15px}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wheel-advice {animation: focus-guide 5s ease both}
+}

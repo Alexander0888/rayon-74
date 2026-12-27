@@ -35,6 +35,7 @@ import { loadPrimeurs } from './primeurs/display.js';
 import { prepareLighting } from './lighting.js';
 import { perimeter } from './perimeter.js';
 import { decemberFocusObjects } from './focusObjects.js';
+export { visibleObstruction } from '../focus/targets.js';
 export { createFocusMode } from '../focus/focusMode.js';
 
 function makePacks(m, textures) {

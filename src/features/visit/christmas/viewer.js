@@ -737,7 +737,8 @@ export async function openChristmasViewer(canvas, {
     const grip = drag && hit?.kind === 'fixture' ? fixtures.grab(hit.id, ray, object.distance) : null;
     gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY,
       moved: false, drag, hit, grip, placement: moving, film: grabbingFilm, unitsPerPixel,
-      inspect: focus && !editing && mode !== 'top' && e.isPrimary && !e.shiftKey && !e.ctrlKey && !e.metaKey &&
+      pressedAt: e.timeStamp,
+      inspect: focus && !editing && mode !== 'top' && e.isPrimary && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
         focus.pick(ray) };
     if (grabbingFilm) film.grab(filmHit.uv);
     if (drag || grabbingFilm) orbit.enabled = false;
@@ -774,11 +775,12 @@ export async function openChristmasViewer(canvas, {
 
   function pointerUp(e) {
     if (!gesture || e.pointerId !== gesture.id) return;
-    const { drag, hit, grip, moved, placement, film: grabbedFilm, inspect, sx, sy } = gesture;
+    const { drag, hit, grip, moved, placement, film: grabbedFilm, inspect, pressedAt, sx, sy } = gesture;
     gesture = null;
     orbit.enabled = mode !== 'walk';
     // An immediately released capture can skip lostpointercapture entirely.
-    if (inspect && !moved && canvas.hasPointerCapture(e.pointerId) &&
+    if (inspect && !moved && e.button === 0 && e.timeStamp - pressedAt < 480 &&
+        canvas.hasPointerCapture(e.pointerId) &&
         Math.hypot(e.clientX - sx, e.clientY - sy) <= 6 && focus.pick(pointerRay(e)) === inspect) {
       focus.open(inspect);
       return;
@@ -954,6 +956,7 @@ export async function openChristmasViewer(canvas, {
         objects: department.focusObjects, renderer, world: scene, camera, canvas, redraw: requestDraw,
         canOpen: () => !editing && mode !== 'top' && !disposed,
         blocked(target, ray, distance) {
+          if (target.visibleOnly) return departmentModule.visibleObstruction(scene, target.source, ray, distance, camera);
           if (fixtureBlocks(ray, distance)) return true;
           const own = rackEditors.get(target.kind);
           if (own?.pick(ray, own.ids.indexOf(target.id), distance - .003)) return true;
@@ -972,7 +975,7 @@ export async function openChristmasViewer(canvas, {
       listen(document, 'pointerdown', (event) => {
         if (gesture && gesture.id !== event.pointerId) gesture.inspect = false;
       }, true);
-      listen(canvas, 'wheel', () => { if (gesture) gesture.inspect = false; }, { passive: true });
+      listen(document, 'wheel', () => { if (gesture) gesture.inspect = false; }, { capture: true, passive: true });
     }
     orbit.addEventListener('change', () => {
       if (mode === 'free') navigation.keepAboveFloor();
@@ -1000,7 +1003,10 @@ export async function openChristmasViewer(canvas, {
       if (!isMovementTarget(event.target)) held.clear();
     });
     listen(document, 'visibilitychange', () => {
-      if (document.hidden) held.clear();
+      if (document.hidden) {
+        held.clear();
+        if (gesture) gesture.inspect = false;
+      }
       // Loading can finish in a background tab before the first animation frame.
       frameMeter?.pause();
     });

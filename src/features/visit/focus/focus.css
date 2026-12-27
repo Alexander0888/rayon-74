@@ -183,3 +183,40 @@
 @media (max-width: 390px) {
   .focus-tools[data-planet] .focus-orbit button:is(.planet-play, .planet-next) { padding: 0 5px; font-size: 12px; }
 }
+
+@media (max-width: 700px) {
+  .noel-page:not([data-fullscreen]) .focus-tools[data-cart] {
+    .focus-orbit { top: auto; bottom: 0; left: 8px; transform: none; }
+    .focus-zoom { right: 8px; transform: none; }
+    .focus-hint { max-width: 100%; white-space: normal; text-align: center; padding: 6px 8px; width: 100%; }
+  }
+}
+@media (max-width: 370px) {
+  .focus-tools[data-cart] .focus-name { font-size: 15px; }
+}
+@media (min-width: 701px) and (max-width: 975px) {
+  .noel-page:not([data-fullscreen]) .focus-tools[data-cart] .focus-hint { left: 12px; transform: none; font-size: .74rem; }
+}
+@media (max-width: 975px) {
+  .noel-page[data-fullscreen] .focus-tools[data-cart] .focus-hint { display: none; }
+}
+
+.focus-tools[data-exploded] .focus-gather { min-width: 0; }
+@media (max-width: 1050px) {
+  .noel-page:not([data-fullscreen]) .focus-tools[data-exploded] .cart-prefix { display: none; }
+}
+@media (max-width: 700px) {
+  .focus-tools[data-exploded] .cart-prefix { display: none; }
+  .focus-tools[data-exploded] .focus-gather { gap: 0; padding-inline: 10px; }
+  .focus-tools[data-exploded] :is(.focus-orbit,.focus-zoom) { gap: 0; }
+  .noel-page:not([data-fullscreen]) .focus-tools[data-exploded] .focus-orbit {
+    inset: 53px 0 auto; height: 42px; justify-content: center; width: max-content; margin-inline: auto;
+  }
+}
+@media (max-width: 400px) {
+  .noel-page[data-fullscreen] .focus-tools[data-exploded] :is(.focus-orbit,.focus-zoom) button:not(.focus-gather) { width: 36px; }
+}
+@media (max-width: 345px) {
+  .noel-page[data-fullscreen] .focus-tools[data-exploded] .focus-gather { font-size: 11px; padding-inline: 7px; }
+  .noel-page[data-fullscreen] .focus-tools[data-exploded] :is(.focus-orbit,.focus-zoom) button:not(.focus-gather) { width: 32px; }
+}

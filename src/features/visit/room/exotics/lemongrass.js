@@ -74,7 +74,7 @@ export function lemongrass(root, m, print) {
   ];
   for (const [i, [x, z, angle, length]] of packets.entries()) {
     const y = deck + halfDepth + (i === 4 ? 0.012 : 0);
-    const packet = root.child([x, y, z], [-PI / 2, angle, 0, 'YXZ'], [1, length, 1]);
+    const packet = root.part('edge/lemongrass/' + (i + 1)).child([x, y, z], [-PI / 2, angle, 0, 'YXZ'], [1, length, 1]);
     for (const j of [-1, 0, 1]) {
       const phase = 3.1 * i + j * 2.3;
       const scale = 0.953 + 0.044 * cos(phase);

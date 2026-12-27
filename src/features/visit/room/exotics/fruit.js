@@ -179,14 +179,15 @@ export function fillBowls(root, m, print) {
     for (const [i, pose] of piles[type].entries()) {
       const [dx, dy, dz, a, b, c, d, size] = pose;
       const scale = size / 1000;
-      const piece = bowl.child([dx / 10000, dy / 10000, dz / 10000],
+      const id = 'bowl/' + type + '/fruit/' + i;
+      const piece = bowl.part(id).child([dx / 10000, dy / 10000, dz / 10000],
         new THREE.Quaternion(a, b, c, d).normalize(), [scale, scale, scale]);
       const tint = shade(tones[Math.floor(rng() * tones.length)], 0.901 + 0.198 * rng());
       piece.put(skin, m.produce, [0, 0, 0], undefined, undefined, tint);
       // Keep the silhouette but skip fine fibres and calyces deep in the pile.
       const buried = dy < 900 && (type === 'rambutan' || type === 'mangosteen');
       if (extra) piece.put(buried ? covered(extra) : extra, m.mesh, [0, 0, 0], undefined, undefined, tint);
-      dressFruit(piece, m, print, type, i);
+      dressFruit(piece.part(id + '/pack'), m, print, type, i);
     }
   }
 }

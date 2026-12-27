@@ -91,7 +91,7 @@ export function dressFruit(piece, m, print, type, index) {
 export function edgePacks(model, m, print) {
   // Four standing tamarind boxes beside the inverted crates on the pear side.
   for (let i = 0; i < 4; i++) {
-    const box = model.child([-0.879 + 0.004 * cos(i), deck + 0.086, -0.449 + i * 0.094],
+    const box = model.part('edge/tamarind/' + (i + 1)).child([-0.879 + 0.004 * cos(i), deck + 0.086, -0.449 + i * 0.094],
       [0, 0.046 * sin(i * 3.6), 0]);
     box.put(rounded, m.plain, [0, 0, 0], [0.231, 0.17, 0.08], undefined, 0xa31619);
     print.put(box, plane, m.ink, 22, [0, 0.0852, 0], [0.229, 0.078, 1], [-PI / 2, 0, PI]);

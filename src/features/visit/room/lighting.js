@@ -51,6 +51,7 @@ export function prepareLighting(materials, m) {
       const shadow = panel(1, 1, mat, x, 0.009, z, -quarter);
       shadow.scale.set(w + 0.92, d + 0.92, 1);
       shadow.renderOrder = -1;
+      if (node.name === 'charrette') shadow.userData.floorContact = true;
       node.add(shadow);
     }
     for (const { id, node, radius, w, d } of fixtures) {

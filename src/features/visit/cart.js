@@ -35,47 +35,55 @@ const spring = (() => {
   return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false, curveSegments: 12 });
 })();
 
-export function chassis(p, m, wheelScale) {
+export function wheelId(x, z) {
+  return 'wheel/' + (z > 0 ? 'front' : 'rear') + (x < 0 ? '-left' : '-right');
+}
+
+export function chassis(p, m, wheelScale, identify = false) {
+  const part = (model, id) => identify ? model.part(id) : model;
   for (const x of [-0.498, 0.498]) {
-    p.rod(m.iron, [x, 0.398, -0.42], [x, 0.398, 0.42], 0.023);
+    part(p, 'axle/' + (x < 0 ? 'left' : 'right')).rod(m.iron, [x, 0.398, -0.42], [x, 0.398, 0.42], 0.023);
     for (const z of [-cartWheelOffsetZ, cartWheelOffsetZ]) {
+      const id = wheelId(x, z);
       const wheel = p.child([x, 0.398, z], undefined, wheelScale);
-      wheel.put(tyre, m.iron, [0, 0, 0], undefined, [Math.PI / 2, 0, 0]);
+      part(wheel, id + '/rim').put(tyre, m.iron, [0, 0, 0], undefined, [Math.PI / 2, 0, 0]);
       for (let i = 0; i < 14; i++) {
         const a = (i * tau) / 14;
-        wheel.box(m.iron, [0.201 * Math.sin(a), 0.201 * Math.cos(a), 0], [0.019, 0.347, 0.014], [0, 0, -a]);
+        part(wheel, id + '/spoke/' + (i + 1)).box(m.iron, [0.201 * Math.sin(a), 0.201 * Math.cos(a), 0], [0.019, 0.347, 0.014], [0, 0, -a]);
       }
-      wheel.put(cylinder, m.iron, [0, 0, 0], [0.044, 0.095, 0.044], [Math.PI / 2, 0, 0]);
-      wheel.put(cylinder, m.brass, [0, 0, Math.sign(z) * 0.067], [0.014, 0.013, 0.014], [Math.PI / 2, 0, 0]);
+      part(wheel, id + '/hub').put(cylinder, m.iron, [0, 0, 0], [0.044, 0.095, 0.044], [Math.PI / 2, 0, 0]);
+      part(wheel, id + '/fastener').put(cylinder, m.brass, [0, 0, Math.sign(z) * 0.067], [0.014, 0.013, 0.014], [Math.PI / 2, 0, 0]);
     }
   }
   for (const z of [-0.441, 0.441]) {
-    p.put(spring, m.iron, [0, -0.012, z]);
-    p.box(m.iron, [0, 0.601, z], [0.033, 0.394, 0.016]);
-    p.box(m.iron, [0, 0.793, z], [1.84, 0.047, 0.04]);
+    const side = z < 0 ? 'rear' : 'front';
+    part(p, 'spring/' + side).put(spring, m.iron, [0, -0.012, z]);
+    part(p, 'spring/' + side + '/stay').box(m.iron, [0, 0.601, z], [0.033, 0.394, 0.016]);
+    part(p, 'rail/' + side).box(m.iron, [0, 0.793, z], [1.84, 0.047, 0.04]);
   }
-  for (const x of [-0.76, 0, 0.76]) p.box(m.oak, [x, 0.79, 0], [0.082, 0.087, 1.008]);
+  for (const [i, x] of [-0.76, 0, 0.76].entries()) part(p, 'cross/' + (i + 1)).box(m.oak, [x, 0.79, 0], [0.082, 0.087, 1.008]);
   for (let i = 0; i < 7; i++)
-    p.box(
+    part(p, 'deck/' + (i + 1)).box(
       m.oak,
       [0, deck - 0.022, -0.45 + i * 0.15],
       [2.04, 0.044, 0.149],
       undefined,
       [0xfff6e4, 0xf5e7d7, 0xfff7f0][i % 3],
     );
-  for (const z of [-0.527, 0.527]) p.box(m.oak, [0, deck, z], [2.12, 0.085, 0.034]);
-  for (const x of [-1.045, 1.045]) p.box(m.oak, [x, deck, 0], [0.036, 0.085, 1.04]);
+  for (const z of [-0.527, 0.527]) part(p, 'side/' + (z < 0 ? 'rear' : 'front')).box(m.oak, [0, deck, z], [2.12, 0.085, 0.034]);
+  for (const x of [-1.045, 1.045]) part(p, 'side/' + (x < 0 ? 'left' : 'right')).box(m.oak, [x, deck, 0], [0.036, 0.085, 1.04]);
   for (const x of [-1, 1])
     for (const z of [-1, 1]) {
-      p.box(m.iron, [x * 0.986, deck + 0.045, z * 0.513], [0.139, 0.007, 0.036]);
-      p.box(m.iron, [x * 1.041, deck + 0.045, z * 0.453], [0.031, 0.007, 0.144]);
-      p.box(m.iron, [x * 0.986, deck - 0.013, z * 0.546], [0.143, 0.023, 0.007]);
+      const corner = part(p, 'corner/' + wheelId(x, z).split('/')[1]);
+      corner.box(m.iron, [x * 0.986, deck + 0.045, z * 0.513], [0.139, 0.007, 0.036]);
+      corner.box(m.iron, [x * 1.041, deck + 0.045, z * 0.453], [0.031, 0.007, 0.144]);
+      corner.box(m.iron, [x * 0.986, deck - 0.013, z * 0.546], [0.143, 0.023, 0.007]);
       for (const d of [0.937, 0.994, 1.035]) {
-        p.put(ball, m.iron, [x * d, deck + 0.049, z * 0.51], [0.008, 0.005, 0.008]);
-        p.put(ball, m.iron, [x * d, deck - 0.013, z * 0.551], [0.007, 0.007, 0.004]);
+        corner.put(ball, m.iron, [x * d, deck + 0.049, z * 0.51], [0.008, 0.005, 0.008]);
+        corner.put(ball, m.iron, [x * d, deck - 0.013, z * 0.551], [0.007, 0.007, 0.004]);
       }
     }
-  p.box(m.brass, [0, deck, 0.547], [0.068, 0.031, 0.003]);
+  part(p, 'plate').box(m.brass, [0, deck, 0.547], [0.068, 0.031, 0.003]);
 }
 
 function crates(p, m) {

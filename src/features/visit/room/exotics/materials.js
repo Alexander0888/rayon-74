@@ -9,8 +9,11 @@ import { mapped } from '../fourM/surface.js';
 function shelter(material, volume, key) {
   const setup = material.onBeforeCompile;
   material.customProgramCacheKey = () => 'exotics-light-' + key;
-  material.onBeforeCompile = (shader) => {
+  material.userData.cartShelter = true;
+  material.onBeforeCompile = function (shader) {
     setup(shader);
+    shader.uniforms.freeLight = this.userData.freeLight ?? { value: 0 };
+    shader.uniforms.separatedTint = this.userData.separatedTint ?? { value: new THREE.Color(.988,.974,.944) };
     shader.uniforms.cartLight = { value: volume };
     shader.vertexShader = 'varying vec3 cartPos;\n' + shader.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
@@ -18,6 +21,8 @@ function shelter(material, volume, key) {
     `);
     shader.fragmentShader = `
       uniform sampler2D cartLight;
+      uniform float freeLight;
+      uniform vec3 separatedTint;
       varying vec3 cartPos;
       float layer(vec2 uv, float y) {
         return texture2D(cartLight,(uv+vec2(mod(y,8.),floor(y/8.)))/vec2(8.,10.)).r;
@@ -27,7 +32,8 @@ function shelter(material, volume, key) {
       float slice = clamp((cartPos.y+.028)/.0085-.5,0.,78.999);
       float sky = mix(layer(uv,floor(slice)),layer(uv,floor(slice)+1.),fract(slice));
       float light = smoothstep(.025,.845,sky);
-      outgoingLight *= mix(vec3(.225,.177,.157),vec3(1.055,1.018,.978),light);
+      vec3 contact = mix(vec3(.225,.177,.157),vec3(1.055,1.018,.978),light);
+      outgoingLight *= mix(contact,separatedTint,freeLight);
       #include <opaque_fragment>
     `);
   };

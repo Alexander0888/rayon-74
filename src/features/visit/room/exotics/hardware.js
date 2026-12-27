@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { chassis } from '../../cart.js';
+import { chassis, wheelId } from '../../cart.js';
 import { cylinder, plane, ring, tau, tubes } from '../../model.js';
 import { withDetailLevels } from '../champignons/surface.js';
 import { bowls, boxes, deck, floorY, foot, lift, profile, radius, rim, stem } from './layout.js';
@@ -54,20 +54,21 @@ const rivet = new THREE.SphereGeometry(1, 7, 4);
 export function cartFrame(model, m) {
   // Keep the original wheelbase, shadow anchors and deck. Set the tread on the tile.
   const wheelScale = (0.398 - floorY) / 0.396;
-  chassis(model, m, [wheelScale, wheelScale, 1]);
+  chassis(model, m, [wheelScale, wheelScale, 1], true);
   for (const side of [-1, 1]) {
     for (const x of [-0.498, 0.498]) {
-      model.put(bead, m.iron, [x, 0.398, side * 0.413], undefined, undefined, 0xe0e0dd);
-      model.put(bolt, m.steel, [x, 0.398, side * 0.464], [0.011, 0.009, 0.011], [PI / 2, 0, 0]);
-      model.put(cylinder, m.iron, [x, 0.398, side * 0.469], [0.005, 0.003, 0.005], [PI / 2, 0, 0]);
+      const id = wheelId(x, side);
+      model.part(id + '/rim').put(bead, m.iron, [x, 0.398, side * 0.413], undefined, undefined, 0xe0e0dd);
+      model.part(id + '/fastener').put(bolt, m.steel, [x, 0.398, side * 0.464], [0.011, 0.009, 0.011], [PI / 2, 0, 0]);
+      model.part(id + '/fastener').put(cylinder, m.iron, [x, 0.398, side * 0.469], [0.005, 0.003, 0.005], [PI / 2, 0, 0]);
     }
-    model.put(bolt, m.iron, [0, 0.41, side * 0.457], [0.016, 0.022, 0.016], [PI / 2, 0, 0]);
-    for (const x of [-0.76, 0, 0.76]) {
-      model.box(m.iron, [x, 0.765, side * 0.44], [0.117, 0.012, 0.052]);
+    model.part('spring/' + (side > 0 ? 'front' : 'rear') + '/stay').put(bolt, m.iron, [0, 0.41, side * 0.457], [0.016, 0.022, 0.016], [PI / 2, 0, 0]);
+    for (const [i, x] of [-0.76, 0, 0.76].entries()) {
+      model.part('cross/' + (i + 1) + '/shoe').box(m.iron, [x, 0.765, side * 0.44], [0.117, 0.012, 0.052]);
     }
   }
   for (const x of boxes) {
-    const crate = model.child([x, deck, -0.29]);
+    const crate = model.part('crate/' + (x < 0 ? 'left' : 'right')).child([x, deck, -0.29]);
     for (const a of [-1, 1]) {
       for (const b of [-1, 1]) {
         crate.box(m.pine, [0.308 * a, 0.1, 0.174 * b], [0.038, 0.2, 0.038]);
@@ -102,9 +103,10 @@ function card(root, m, print, index, angle, y, distance, tilt, roll) {
 
 export function wireBaskets(root, m, print) {
   for (const [i, { x, y, z, raised, base, crate, type }] of bowls.entries()) {
-    const bowl = root.child([x, y, z]);
-    if (raised) root.put(stand, m.wire, [x, base, z]);
-    bowl.put(wire, m.wire, [0, 0, 0]);
+    const id = 'bowl/' + type;
+    const bowl = root.part(id + '/price').child([x, y, z]);
+    if (raised) root.part(id + '/stand').put(stand, m.wire, [x, base, z]);
+    bowl.part(id + '/wire').put(wire, m.wire, [0, 0, 0]);
     // Two additional slates. The original atlas slots 10 and 16 are
     // already used by the lemongrass and the floor basket of litchis.
     if (type === 'cassava') {
@@ -121,5 +123,5 @@ export function wireBaskets(root, m, print) {
       crate ? 0.19 : 0.183, -0.48 + 0.129 * sin(i * 3.85), 0.098 * cos(5 * i));
   }
   // Clip the price to the oak lip so the packet labels stay visible.
-  card(root.child([0.91, deck + 0.044 - rim, 0.522 - radius]), m, print, 10, 0, 0.15, 0.189, -0.46, 0);
+  card(root.part('edge/lemongrass/price').child([0.91, deck + 0.044 - rim, 0.522 - radius]), m, print, 10, 0, 0.15, 0.189, -0.46, 0);
 }

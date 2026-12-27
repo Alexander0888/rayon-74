@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { cells } from '../src/features/visit/carrot/layout.js';
+import { roomViews } from '../src/features/visit/room/plan.js';
 import { defaultDecemberLayout, defaultVisitLayout } from '../src/features/visit/layoutStorage.js';
 import { saladIds, saladSlots } from '../src/features/visit/salads/layout.js';
 import { chooseHerb, confirm, filled, noOverflow, openEditor, selectTemplate, templateAction } from './helpers.js';
@@ -345,11 +346,13 @@ async function observeGolden(page) {
   // Project actual mesh coordinates in the test browser. Nothing is added
   // to the application DOM to reveal the hidden interaction.
   await page.addInitScript(() => {
-    const devtools = window.__THREE_DEVTOOLS__ = new EventTarget();
+    const devtools = window.__THREE_DEVTOOLS__ ??= new EventTarget();
     window.goldenFrames = { world: 0, item: 0 };
     devtools.addEventListener('observe', ({ detail: scene }) => {
       if (!scene.isScene) return;
+      const previous = scene.onAfterRender;
       scene.onAfterRender = (renderer, world, camera) => {
+        previous.call(scene, renderer, world, camera);
         function project(v) {
           v.project(camera);
           const box = renderer.domElement.getBoundingClientRect();
@@ -364,6 +367,7 @@ async function observeGolden(page) {
           const crate = scene.getObjectByName('blush-16');
           if (!crate) return;
           window.goldenFrames.item++;
+          window.goldenOrbitReady = Boolean(crate.getObjectByName('Feuille de Golden'));
           window.goldenPoint = (index) => {
             let skin;
             crate.traverseVisible((mesh) => { if (mesh.geometry?.name === 'Fruit • goldenLocal') skin = mesh; });
@@ -371,6 +375,8 @@ async function observeGolden(page) {
           };
           return;
         }
+        window.goldenRenderer = renderer;
+        window.goldenOrbitReady = false;
         window.goldenFrames.world++;
         window.orchardPoint = (id, local) => {
           const crate = scene.getObjectByName(id);
@@ -1055,4 +1061,491 @@ test('keyboard selection and a narrow 320px screen', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await filled(page, 37);
+});
+
+async function observeCart(page) {
+  await page.addInitScript(() => {
+    const observer = window.__THREE_DEVTOOLS__ ??= new EventTarget();
+    window.cartFrames = { world: 0, focus: 0 };
+    observer.addEventListener('observe', ({ detail: scene }) => {
+      if (!scene.isScene) return;
+      const previous = scene.onAfterRender;
+      scene.onAfterRender = (renderer, world, camera) => {
+        previous.call(scene, renderer, world, camera);
+        if (scene.name === 'Atelier de la roue') {
+          const { x, y, z, w } = camera.quaternion.clone().invert();
+          const yaw = Math.atan2(2*(w*y+x*z),1-2*(y*y+z*z));
+          const pitch = Math.atan2(2*(w*x+y*z),1-2*(x*x+z*z));
+          const el = renderer.domElement;
+          const k = Math.max(220,Math.min(el.clientWidth,el.clientHeight))/4.1;
+          window.faceHub = [k*(Math.round(yaw/Math.PI)*Math.PI-yaw),-k*pitch];
+          window.hubOpening = () => {
+            const p = scene.position.clone().set(0,0,0).project(camera);
+            const rect = el.getBoundingClientRect();
+            return [rect.left + (1+p.x)*rect.width/2, rect.top + (1-p.y)*rect.height/2];
+          };
+          window.wheelFrame = {
+            eye: camera.matrixWorld.toArray(), lens: camera.projectionMatrix.toArray(),
+            near: camera.near, renderer: renderer === window.cartRenderer,
+            offAxis: Math.hypot(camera.position.x,camera.position.y),
+          };
+          return;
+        }
+        const cart = scene.getObjectByName('charrette');
+        if (!cart) return;
+        const project = xyz => {
+          const pt = cart.localToWorld(cart.position.clone().fromArray(xyz)).project(camera);
+          const rect = renderer.domElement.getBoundingClientRect();
+          return [rect.left + (1+pt.x)*rect.width/2, rect.top + (1-pt.y)*rect.height/2];
+        };
+        if (!scene.getObjectByName('Rayon 74 • Décembre')) {
+          window.cartRenderer = renderer;
+          window.cartProjection = () => ({
+            eye: camera.matrixWorld.toArray(), lens: camera.projectionMatrix.toArray(),
+            pose: cart.matrixWorld.toArray(),
+          });
+          window.spokePoint = (wheel, number) => {
+            let result;
+            cart.traverseVisible(mesh => {
+              if (mesh.geometry?.name !== 'Rayon forgé') return;
+              const index = mesh.userData.parts.indexOf(wheel + '/spoke/' + number);
+              if (index < 0) return;
+              const pose = mesh.matrix.clone();
+              mesh.getMatrixAt(index, pose);
+              const pt = mesh.position.clone().set(0, .218, 0).applyMatrix4(pose).applyMatrix4(mesh.matrixWorld);
+              result = project(cart.worldToLocal(pt).toArray());
+            });
+            return result;
+          };
+          window.detailPoint = project;
+          window.cartFrames.focus++;
+          return;
+        }
+        window.cartFrames.world++;
+        window.paintedEye = camera.position.toArray();
+        window.cartPoint = project;
+        window.cartState = () => ({
+          camera: [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov, camera.zoom],
+          pose: cart.matrixWorld.toArray(),
+          shadows: cart.children.filter(n => n.userData.floorContact && n.visible).length,
+          layout: localStorage.getItem('rayon74.visit-layout.december-2026'),
+        });
+      };
+    });
+  });
+}
+
+test('only the original December cart wheel enters inspection and releases the walk, view and stock', async ({ page }, info) => {
+  test.setTimeout(160_000);
+  await observeCart(page);
+  const { previous, errors } = await prepareDecemberTour(page);
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/#/visit/decembre?vue=exotiques');
+  const stage = page.locator('.noel-page'), canvas = page.locator('canvas.noel-canvas');
+  await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const tap = async (coords) => {
+    const [x,y] = await page.evaluate(xyz => window.cartPoint(xyz), coords);
+    // WebKit truncates CSS touch coordinates. Pick the nearest pixel
+    // of the small nut; its neighbour can be the fixed steel spring.
+    if (info.project.use.hasTouch) await page.touchscreen.tap(Math.round(x),Math.round(y));
+    else await page.mouse.click(x,y);
+  };
+  const hub = [.498,.398,.469];
+  const initial = await page.evaluate(() => window.cartState());
+  expect(initial.shadows).toBe(5);
+  for (const point of [[0,.864,.548],[-.835,.965,.374],[.625,1,.374],[.85,.87,.54]]) {
+    await tap(point);
+    await expect(stage).not.toHaveAttribute('data-focus');
+  }
+  await button('Mode déplacement').click();
+  await tap(hub);
+  await expect(stage).not.toHaveAttribute('data-focus');
+  await expect(page.locator('.noel-object-name strong')).toHaveText('Charrette');
+  await button('Mode déplacement').click();
+  await tap(hub);
+  await expect(stage).toHaveAttribute('data-focus', 'inspect', { timeout: 30_000 });
+  await expect(page.locator('.focus-tools')).toHaveAttribute('data-cart', 'true');
+  await expect(button('Rassembler')).toHaveCount(0);
+  await button('Couper le son').click();
+  await button('Mettre en pause').click();
+  await page.waitForTimeout(260);
+  const paused = await page.evaluate(() => window.cartFrames);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.cartFrames)).toEqual(paused);
+  await button('Agrandir l’objet').click();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => page.evaluate(() => window.cartFrames.focus)).toBeGreaterThan(paused.focus);
+  expect(await page.evaluate(() => window.cartFrames.world)).toBe(paused.world);
+  await button('Retrouver l’angle de départ').click();
+  await button('Reprendre le mouvement').click();
+  await noOverflow(page);
+  await page.keyboard.press('Escape');
+  await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 30_000 });
+  expect(await page.evaluate(() => window.cartState())).toEqual(initial);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  if (info.project.name === 'desktop') {
+    await button('À pied').click();
+    await expect.poll(() => page.evaluate(() => window.paintedEye[1])).toBeCloseTo(1.57,5);
+    await tap(hub);
+    await expect(stage).toHaveAttribute('data-focus', 'inspect', { timeout: 20_000 });
+    await button('Fermer l’inspection').click();
+    await expect(button('À pied')).toHaveAttribute('aria-pressed','true');
+    await button('Vue libre').click();
+  }
+  // A pending free-view frame can arrive just before the preset change.
+  // Only the frame rendered at the new eye can locate a 14 mm nut.
+  const eye = roomViews().rouesCharrette.eye;
+  await page.locator('.room-views select').selectOption('rouesCharrette');
+  await expect.poll(async () => {
+    const actual = await page.evaluate(() => window.paintedEye);
+    return Math.hypot(...actual.map((v,i) => v-eye[i]));
+  }).toBeLessThan(1e-5);
+  await tap([-.498,.398,.469]);
+  await expect(stage).toHaveAttribute('data-focus', 'inspect', { timeout: 20_000 });
+  await expect(button('Activer le son')).toBeVisible();
+  await button('Fermer l’inspection').click();
+  await expect(stage).not.toHaveAttribute('data-focus', /.+/);
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
+
+test('a second tap on a visible hub runs the reversible cart sequence without waking the shop', async ({ page }, info) => {
+  test.setTimeout(155_000);
+  await observeCart(page);
+  const { previous, errors } = await prepareDecemberTour(page);
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/#/visit/decembre?vue=exotiques');
+  const stage = page.locator('.noel-page'), tools = page.locator('.focus-tools');
+  await page.waitForSelector('.noel-canvas[data-ready=true]', { timeout: 90_000 });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const tap = async (coords, flying = true) => {
+    const [x,y] = await page.evaluate(([xyz,air]) => air ? window.detailPoint(xyz) : window.cartPoint(xyz), [coords,flying]);
+    if (info.project.use.hasTouch) await page.touchscreen.tap(Math.round(x),Math.round(y));
+    else await page.mouse.click(x,y);
+  };
+  const hub = [.498,.398,.471];
+  const before = await page.evaluate(() => window.cartState());
+  await tap([.498,.398,.469],false);
+  await expect(stage).toHaveAttribute('data-focus','inspect',{timeout:30_000});
+  await expect(button('Réassembler')).toHaveCount(0);
+  const world = await page.evaluate(() => window.cartFrames.world);
+  await tap([0,.867,.548]);
+  await tap([.44,1.04,.31]);
+  await expect(button('Réassembler')).toHaveCount(0);
+  await tap(hub);
+  await expect(tools).toHaveAttribute('data-exploded','opening',{timeout:10_000});
+  await expect(page.getByText('Vue éclatée',{exact:false})).toBeVisible();
+  await expect(button('Rassembler')).toHaveCount(0);
+  await expect(button('Couper le son')).toHaveCount(1);
+  await button('Couper le son').click();
+  await button('Mettre en pause').click();
+  await page.waitForTimeout(150);
+  const paused = await page.evaluate(() => window.cartFrames.focus);
+  await page.waitForTimeout(190);
+  expect(await page.evaluate(() => window.cartFrames.focus)).toBe(paused);
+  await button('Agrandir l’objet').click();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(()=>page.evaluate(()=>window.cartFrames.focus)).toBeGreaterThan(paused);
+  await button('Retrouver l’angle de départ').click();
+  await button('Reprendre le mouvement').click();
+  await expect(tools).toHaveAttribute('data-exploded','open',{timeout:35_000});
+  await noOverflow(page);
+  await page.waitForTimeout(190);
+  const settled = await page.evaluate(() => window.cartFrames.focus);
+  await page.waitForTimeout(230);
+  expect(await page.evaluate(() => window.cartFrames.focus)).toBe(settled);
+  await button('Réassembler').click();
+  await expect(tools).toHaveAttribute('data-exploded','gather');
+  await expect(button('Réassembler')).toHaveCount(0,{timeout:30_000});
+  await expect(stage).toHaveAttribute('data-focus','inspect');
+  expect(await page.evaluate(() => window.cartFrames.world)).toBe(world);
+  await expect(button('Activer le son')).toBeVisible();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await tap(hub);
+  await expect(tools).toHaveAttribute('data-exploded','open');
+  await button('Fermer l’inspection').click();
+  await expect(stage).not.toHaveAttribute('data-focus',/.+/);
+  expect(await page.evaluate(()=>window.cartState())).toEqual(before);
+  expect(await page.evaluate(()=>localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
+
+test('a visible rim drives a precise half-turn, holds the fifth beat and hands off to the accessible scale', async ({ page }, info) => {
+  test.setTimeout(145_000);
+  await observeCart(page);
+  const { errors } = await prepareDecemberTour(page);
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await page.goto('/#/visit/decembre?vue=exotiques');
+  const stage = page.locator('.noel-page'), tools = page.locator('.focus-tools');
+  const scale = page.getByRole('slider',{name:'Position du mécanisme'});
+  const button = name => page.getByRole('button',{name,exact:true});
+  const tap = async ([x,y]) => info.project.use.hasTouch
+    ? page.touchscreen.tap(Math.round(x),Math.round(y)) : page.mouse.click(x,y);
+  await page.waitForSelector('.noel-canvas[data-ready=true]',{timeout:90_000});
+  const before = await page.evaluate(()=>window.cartState());
+  await expect(scale).toHaveCount(0);
+  await tap(await page.evaluate(()=>window.cartPoint([.498,.398,.469])));
+  await expect(stage).toHaveAttribute('data-focus','inspect');
+  const shop = await page.evaluate(()=>window.cartFrames.world);
+  // Project the 14-spoke wheel through the visible camera just once.
+  // Its centre, scale and neighbours will all move during this drag.
+  const points = await page.evaluate(()=>Array.from({length:61},(_,i)=>{
+    const theta = (3.25+i/8) * Math.PI/7;
+    return window.detailPoint([.498+.389*Math.sin(theta),.398+.389*Math.cos(theta),.39]);
+  }));
+  await tap(points[0]);
+  await expect(scale).toHaveCount(0);
+  await page.mouse.move(...points[0]);
+  await page.mouse.down();
+  let last=0;
+  const turn = async gap => {
+    const end = gap*8;
+    while (last!==end) {
+      last+=Math.sign(end-last);
+      await page.mouse.move(...points[last]);
+    }
+  };
+  const at = async gap => expect.poll(async()=>Math.abs(Number(await scale.inputValue())-gap)).toBeLessThan(.095);
+  await turn(3.5);
+  await at(3.5);
+  await expect(tools).toHaveAttribute('data-exploded','manual');
+  await expect(page.locator('.rim-arc.is-gripped')).toHaveCount(1);
+  await turn(4.5);
+  await at(4.5);
+  await page.waitForTimeout(120);
+  const held = await page.evaluate(()=>window.cartFrames.focus);
+  await page.waitForTimeout(230);
+  expect(await page.evaluate(()=>window.cartFrames.focus)).toBe(held);
+  await turn(7.25);
+  await at(7);
+  await turn(6.75);
+  await at(6.5);
+  await page.mouse.up();
+  await expect(page.locator('.rim-arc.is-gripped')).toHaveCount(0);
+  await expect(button('Continuer')).toBeEnabled();
+  await scale.press('End');
+  await expect(scale).toHaveAttribute('aria-valuetext','7,00 sur 7');
+  await scale.press('ArrowLeft');
+  await scale.press('Shift+ArrowLeft');
+  await expect(scale).toHaveAttribute('aria-valuetext','5,95 sur 7');
+  await scale.press('Shift+PageDown');
+  await expect(scale).toHaveAttribute('aria-valuetext','5,949 sur 7');
+  await button('Continuer').click();
+  await expect(tools).toHaveAttribute('data-exploded','open');
+  await scale.press('Home');
+  await expect(scale).toHaveCount(0);
+  await expect(stage).toHaveAttribute('data-focus','inspect');
+  expect(await page.evaluate(()=>window.cartFrames.world)).toBe(shop);
+  await page.keyboard.press('Escape');
+  await expect(stage).not.toHaveAttribute('data-focus',/.+/);
+  expect(await page.evaluate(()=>window.cartState())).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test('a detached wheel opens at five, stays under manual control and returns to the exact cart pose', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  await observeCart(page);
+  const { errors } = await prepareDecemberTour(page);
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await page.goto('/#/visit/decembre?vue=exotiques');
+  const canvas = page.locator('.noel-canvas'), tools = page.locator('.focus-tools');
+  const scale = page.getByRole('slider', { name:'Position du mécanisme' });
+  const button = name => page.getByRole('button', { name, exact:true });
+  const wheel = phase => expect(tools).toHaveAttribute('data-wheel', phase, { timeout:15_000 });
+  const tap = async ([x,y]) => info.project.use.hasTouch
+    ? page.touchscreen.tap(Math.round(x),Math.round(y)) : page.mouse.click(x,y);
+  await expect(canvas).toHaveAttribute('data-ready','true',{timeout:90_000});
+  const shop = await page.evaluate(()=>window.cartState());
+  await tap(await page.evaluate(()=>window.cartPoint([.498,.398,.469])));
+  await expect(page.locator('.noel-page')).toHaveAttribute('data-focus','inspect');
+  await canvas.press('Enter');
+  await expect(tools).toHaveAttribute('data-exploded','open');
+  const world = await page.evaluate(()=>window.cartFrames.world);
+  await scale.press('ArrowLeft');
+  await scale.press('ArrowLeft');
+  await scale.press('Shift+PageDown');
+  await expect(scale).toHaveAttribute('aria-valuetext','4,999 sur 7');
+  await canvas.press('2');
+  await expect(tools).not.toHaveAttribute('data-wheel',/.+/);
+  await scale.press('Shift+PageUp');
+  await expect(scale).toHaveAttribute('aria-valuetext','5,00 sur 7');
+  if (info.project.name === 'desktop' && await page.evaluate(()=>window.cartRenderer.extensions.has('KHR_parallel_shader_compile'))) {
+    // Delay the driver's first completion, cancel, then let it finish
+    // while a different inspection is already using the same renderer.
+    await page.evaluate(()=>{
+      const renderer = window.cartRenderer;
+      const compile = renderer.compileAsync;
+      renderer.compileAsync = function (...args) {
+        this.compileAsync = compile;
+        const work = compile.apply(this,args);
+        return new Promise(resolve=>{ window.releaseWheel = ()=>resolve(work); });
+      };
+    });
+    await canvas.press('1');
+    await wheel('enter');
+    await page.keyboard.press('Escape');
+    await expect(scale).toHaveAttribute('aria-valuetext','5,00 sur 7');
+    expect(await page.evaluate(()=>window.wheelFrame)).toBeUndefined();
+  }
+  await canvas.press('2');
+  await wheel('open');
+  await page.evaluate(()=>window.releaseWheel?.());
+  await expect(tools).toHaveAttribute('data-wheel-id','wheel/front-right');
+  await expect(scale).toHaveCount(0);
+  await button('Couper le son').click();
+  await button('Réassembler la roue').press('Enter');
+  await wheel('assembled');
+  await button('Démonter la roue').press('Enter');
+  await wheel('open');
+  await noOverflow(page);
+  await expect(button('Traverser le moyeu')).toHaveCount(0);
+  await expect(button('Vue suivante')).toHaveCount(0);
+  await expect(button('Passer')).toHaveCount(0);
+  // Turn the actual wheel until both bearings line up. Project the free
+  // channel, which need not coincide with the centre of the canvas.
+  const box = await canvas.boundingBox();
+  const [dx,dy] = await page.evaluate(()=>window.faceHub);
+  const x = box.x + box.width/2, y = box.y + box.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+dx,y+dy,{steps:4});
+  await page.mouse.up();
+  await expect.poll(()=>page.evaluate(()=>window.wheelFrame.offAxis)).toBeLessThan(.035);
+  const first = await page.evaluate(()=>window.wheelFrame);
+  expect(first.renderer).toBe(true);
+  expect(first.near).toBe(.24);
+  await tap(await page.evaluate(()=>window.hubOpening()));
+  await wheel('open');
+  await canvas.press('Enter');
+  await page.waitForTimeout(180);
+  await wheel('open');
+  expect(await page.evaluate(()=>window.wheelFrame)).toEqual(first);
+  await page.keyboard.press('Escape');
+  await expect(scale).toHaveAttribute('aria-valuetext','5,00 sur 7');
+  await expect(button('Activer le son')).toBeVisible();
+  await scale.press('End');
+  await expect(scale).toHaveAttribute('aria-valuetext','7,00 sur 7');
+  // Focusing the range on a tablet can scroll the document. Compare
+  // the actual spoke within the viewport of the renderer.
+  const spoke = () => page.evaluate(()=>{
+    const xy = window.spokePoint('wheel/front-right',4);
+    const rect = window.cartRenderer.domElement.getBoundingClientRect();
+    return { xy, local:[xy[0]-rect.left,xy[1]-rect.top] };
+  });
+  const point = await spoke();
+  // Revoke capture before the first move, even on a stationary touch.
+  await canvas.evaluate(el => el.addEventListener('pointerdown', e => {
+    el.releasePointerCapture(e.pointerId);
+  }, { once:true }));
+  await tap(point.xy);
+  await expect(tools).not.toHaveAttribute('data-wheel',/.+/);
+  await tap(point.xy);
+  await wheel('open');
+  await expect(tools).toHaveAttribute('data-wheel-id','wheel/front-right');
+  if (info.project.name === 'desktop') {
+    await page.emulateMedia({ reducedMotion:'no-preference' });
+    const before = await page.evaluate(()=>window.wheelFrame.eye);
+    await canvas.press('ArrowRight');
+    await expect.poll(()=>page.evaluate(()=>window.wheelFrame.eye)).not.toEqual(before);
+    await canvas.press('Enter');
+    await wheel('open');
+    const held = await page.evaluate(()=>window.wheelFrame);
+    await page.waitForTimeout(150);
+    expect(await page.evaluate(()=>window.wheelFrame)).toEqual(held);
+    await page.emulateMedia({ reducedMotion:'reduce' });
+  }
+  await button('Retour à la charrette').click();
+  await expect(scale).toHaveAttribute('aria-valuetext','7,00 sur 7');
+  expect((await spoke()).local).toEqual(point.local);
+  expect(await page.evaluate(()=>window.cartFrames.world)).toBe(world);
+  await button('Fermer l’inspection').click();
+  await expect(page.locator('.noel-page')).not.toHaveAttribute('data-focus',/.+/);
+  expect(await page.evaluate(()=>window.cartState())).toEqual(shop);
+  expect(errors).toEqual([]);
+});
+
+test('Golden, a detached wheel at 5.37 and Golden again share one tour and one renderer', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await observeGolden(page);
+  await observeCart(page);
+  const { previous, errors } = await prepareDecemberTour(page);
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const golden = 'pommesJaunesEtVertes';
+  await page.goto('/#/visit/decembre?vue=' + golden);
+  const tools = page.locator('.focus-tools'), canvas = page.locator('.noel-canvas[data-ready=true]');
+  const button = name => tools.getByRole('button', { name, exact: true });
+  const scale = page.getByRole('slider', { name: 'Position du mécanisme' });
+  const tap = ([x,y]) => info.project.use.hasTouch
+    ? page.touchscreen.tap(Math.round(x), Math.round(y)) : page.mouse.click(x, y);
+  await expect(canvas).toBeVisible({ timeout: 90_000 });
+  const initial = await canvas.elementHandle();
+  const move = async id => {
+    const frame = await page.evaluate(() => window.cartFrames.world);
+    await page.locator('.room-views select').selectOption(id);
+    await page.waitForFunction(n => window.cartFrames.world > n, frame);
+    expect(await initial.evaluate(el => el === document.querySelector('.noel-canvas'))).toBe(true);
+  };
+  const close = async () => {
+    await button('Fermer l’inspection').click();
+    await expect(tools).toHaveCount(0);
+  };
+  const planet = async () => {
+    await tap(await page.evaluate(() => window.orchardPoint('blush-16')));
+    await expect(page.locator('.noel-page')).toHaveAttribute('data-focus', 'inspect');
+    const fruit = () => page.evaluate(() => window.goldenPoint(49));
+    await tap(await fruit());
+    await expect(tools).toHaveAttribute('data-galaxy', 'orbit');
+    await expect(tools).not.toHaveAttribute('data-cart');
+    // The reduced-motion orbit is announced before its first paint.
+    await page.waitForFunction(() => window.goldenOrbitReady);
+    await tap(await fruit());
+    await expect(tools).toHaveAttribute('data-planet', 'stills', { timeout: 25_000 });
+    await button('Lancer le vol').click();
+    await expect(tools).toHaveAttribute('data-planet', 'flight');
+    await button('Mettre en pause').click();
+    await page.keyboard.press('Escape');
+    await expect(tools).toHaveAttribute('data-galaxy', 'orbit');
+    await expect(tools).not.toHaveAttribute('data-planet');
+    await button('Rassembler').click();
+    await expect(tools).not.toHaveAttribute('data-galaxy');
+    await close();
+  };
+  await planet();
+  await move('exotiques');
+  const shop = await page.evaluate(() => window.cartState());
+  await tap(await page.evaluate(() => window.cartPoint([.498,.398,.469])));
+  await expect(page.locator('.noel-page')).toHaveAttribute('data-focus', 'inspect');
+  expect(await page.evaluate(() => window.cartRenderer === window.goldenRenderer)).toBe(true);
+  await canvas.press('Enter');
+  await expect(tools).toHaveAttribute('data-exploded', 'open');
+  await scale.fill('5.37');
+  await expect(scale).toHaveAttribute('aria-valuetext', '5,37 sur 7');
+  const spoke = () => page.evaluate(() => {
+    const [x, y] = window.spokePoint('wheel/front-right', 4);
+    const { left, top } = window.cartRenderer.domElement.getBoundingClientRect();
+    return { ...window.cartProjection(), x: x - left, y: y - top };
+  });
+  const before = await spoke();
+  await canvas.press('2');
+  await expect(tools).toHaveAttribute('data-wheel', 'open', { timeout: 20_000 });
+  await expect(tools).not.toHaveAttribute('data-planet');
+  await expect(tools).not.toHaveAttribute('data-galaxy');
+  await button('Agrandir l’objet').click();
+  await canvas.press('ArrowLeft');
+  await button('Réassembler la roue').click();
+  await expect(tools).toHaveAttribute('data-wheel', 'assembled');
+  await page.keyboard.press('Escape');
+  await expect(scale).toHaveAttribute('aria-valuetext', '5,37 sur 7');
+  expect(await spoke()).toEqual(before);
+  await button('Réassembler').click();
+  await expect(tools).not.toHaveAttribute('data-exploded');
+  await close();
+  expect(await page.evaluate(() => window.cartState())).toEqual(shop);
+  await move(golden);
+  await planet();
+  expect(await page.evaluate(() => window.cartRenderer === window.goldenRenderer)).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
 });
