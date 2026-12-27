@@ -117,8 +117,14 @@ export function RimControl({ focus, active, held, locked }) {
     focus.endScale();
   }
   function input(e) {
+    if (pointer.current) {
+      // Touch can move the native thumb to the contact point even when
+      // the grip offset keeps the mechanism still. Keep both in sync.
+      e.currentTarget.value = String(position.current);
+      return;
+    }
     // Also accept changes made directly by assistive technology.
-    if (pointer.current || !focus.startScale()) return;
+    if (!focus.startScale()) return;
     focus.seek(e.currentTarget.valueAsNumber, e.timeStamp);
     focus.endScale();
   }

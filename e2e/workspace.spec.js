@@ -1588,3 +1588,34 @@ test('keyboard focus on the fullscreen cart slider keeps the canvas in place', a
   expect(await canvas.boundingBox()).toEqual(before);
   expect(errors).toEqual([]);
 });
+
+test('touching the side of the thumb keeps the cart slider at its precise position', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await observeCart(page);
+  const { errors } = await prepareDecemberTour(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/visit/decembre?vue=exotiques');
+  const tap = (x, y) => info.project.use.hasTouch
+    ? page.touchscreen.tap(Math.round(x), Math.round(y))
+    : page.mouse.click(x, y);
+  const canvas = page.locator('.noel-canvas');
+  await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  await tap(...await page.evaluate(() => window.cartPoint([.498, .398, .469])));
+  await expect(page.locator('.noel-page')).toHaveAttribute('data-focus', 'inspect');
+  await canvas.press('Enter');
+  const slider = page.getByRole('slider', { name: 'Position du mécanisme' });
+  await expect(slider).toHaveAttribute('aria-valuetext', '7,00 sur 7');
+  await slider.fill('4.24');
+  await expect(slider).toHaveAttribute('aria-valuetext', '4,24 sur 7');
+  const { x, y, width, height } = await page.locator('.rim-track').boundingBox();
+  for (const offset of [7, -7]) {
+    await tap(x + width * 4.24 / 7 + offset, y + height / 2);
+    await expect(slider).toHaveValue('4.24');
+    await expect(slider).toHaveAttribute('aria-valuetext', '4,24 sur 7');
+  }
+  await slider.press('Shift+PageUp');
+  await expect(slider).toHaveAttribute('aria-valuetext', '4,241 sur 7');
+  await slider.press('Shift+PageDown');
+  await expect(slider).toHaveValue('4.24');
+  expect(errors).toEqual([]);
+});
