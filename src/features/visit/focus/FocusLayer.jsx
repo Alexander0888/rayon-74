@@ -18,10 +18,10 @@ function Action({ icon: Icon, label, ...props }) {
 export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
   const [tuning, setTuning] = useState(false);
   const tools = useRef(null);
-  const cart = state?.macro;
-  const expanded = Boolean((state?.action || cart) && fullscreen);
+  const cart = state?.cart;
+  const expanded = Boolean((state?.action || state?.macro) && fullscreen);
   useLayoutEffect(() => {
-    if (!cart || fullscreen) return;
+    if (!state?.macro || fullscreen) return;
     // The department header may put the bottom controls below the fold
     // after rotating a phone. Keep the inspection in the normal page.
     const stage = tools.current.closest('.noel-stage');
@@ -40,7 +40,7 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
       window.removeEventListener('resize',fit);
       if (adjusted === window.scrollY) window.scrollTo({ top:original, behavior:'instant' });
     };
-  }, [cart,fullscreen]);
+  }, [state?.macro,fullscreen]);
   useLayoutEffect(() => {
     if (!expanded) return;
     const layer = tools.current;
@@ -50,6 +50,15 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
     function measure() {
       const bounds = layer.getBoundingClientRect();
       const rows = bars.map(bar => bar.getBoundingClientRect());
+      if (state?.fruit && bounds.width > bounds.height * 1.62) {
+        // Let the controls flank the silhouette on wide screens. On a
+        // short phone keep the lower tip clear of the actual zoom bar.
+        const [title, play, zoom] = rows;
+        const margin = Math.max(play.right - bounds.left, bounds.right - zoom.left);
+        const gap = Math.max(0, (bounds.height - (bounds.width - 2 * (margin + 9)) / 1.16) / 2);
+        focus.reserve(Math.min(title.bottom - bounds.top, gap), Math.min(bounds.bottom - zoom.top, gap));
+        return;
+      }
       if (cart) {
         // Only the two right-hand bars have a constant footprint.
         // Allow for the wider playback group on the left from the start.
@@ -86,7 +95,7 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
     for (const element of [layer, ...bars]) observer.observe(element);
     measure();
     return () => { observer.disconnect(); focus.reserve(0, 0); focus.reserveWheel(0); };
-  }, [expanded, focus, tuning, cart, Boolean(state?.wheel)]);
+  }, [expanded, focus, tuning, cart, state?.fruit, Boolean(state?.wheel)]);
   if (!state) return null;
   const { action, exiting, macro, audible, paused, wheel } = state;
   const step = macro ? 1.4 : 1.15;
@@ -97,10 +106,10 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
   return <>
     <div className="focus-tools" ref={tools} role="group" aria-label={copy.inspect(state.label)}
       data-galaxy={galaxy?.phase} data-planet={planet}
-      data-cart={macro || undefined} data-exploded={wheel ? undefined : exploded?.phase}
+      data-cart={cart || undefined} data-fruit={state.fruit || undefined} data-exploded={wheel ? undefined : exploded?.phase}
       data-wheel={wheel?.phase} data-wheel-id={wheel?.id}>
-      {macro && !wheel && <RimControl focus={focus} active={Boolean(exploded)} held={action?.held} locked={exiting} />}
-      {macro && !wheel && <span className="noel-screen-reader">{copy.cartKeys} {state.canInspect && copy.wheelKeys}</span>}
+      {cart && !wheel && <RimControl focus={focus} active={Boolean(exploded)} held={action?.held} locked={exiting} />}
+      {cart && !wheel && <span className="noel-screen-reader">{copy.cartKeys} {state.canInspect && copy.wheelKeys}</span>}
       {state.canInspect && !wheel && <div className="wheel-advice">{copy.wheelHint}</div>}
       <div className="focus-heading">
         <div className="focus-name">{wheel
@@ -160,7 +169,7 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
         <Action icon={RotateCcw} label={copy.reset} onClick={focus.resetView} />
         <Action icon={Plus} label={copy.zoomIn} onClick={() => focus.magnify(step)} />
       </div>
-      {!action && <div className="focus-hint">
+      {!action && !state.fruit && <div className="focus-hint">
         <span className="noel-desktop-help">{!macro ? copy.mouse : state.usedRimControl ? copy.cartMouse : copy.turnRim}</span>
         <span className="noel-touch-help">{!macro ? copy.touch : state.usedRimControl ? copy.cartTouch : copy.turnRim}</span>
       </div>}

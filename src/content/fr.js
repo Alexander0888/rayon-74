@@ -281,6 +281,7 @@ export const visitFocus = {
   startFlight: 'Lancer le vol',
   nextView: 'Vue suivante',
   cart: 'Charrette exotique',
+  clementine: 'Clémentine de Calabre',
   exploded: 'Vue éclatée',
   reassemble: 'Réassembler',
   wheelHint: 'Touchez un rayon ou le moyeu pour examiner une roue.',

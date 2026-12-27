@@ -14,6 +14,15 @@ const sliders = [
   ['frequency', 'Fréquence', .1, .8, .01, (n) => number(n) + ' Hz'],
   ['size', 'Taille', .4, .88, .01, percent],
 ];
+const degrees = n => number(n) + '°';
+const fruitSliders = [
+  ...sliders.filter(([key]) => !['amplitude', 'frequency'].includes(key)),
+  ['azimuth', 'Direction de la lumière', -150, 150, 1, degrees],
+  ['elevation', 'Hauteur de la lumière', -25, 88, 1, degrees],
+  ['softness', 'Douceur de la lumière', .2, 2, .01, percent],
+  ['relief', 'Relief de la peau', 0, 2, .05, percent],
+  ['transmission', 'Translucidité des feuilles', 0, 2, .05, percent],
+];
 
 export default function TuningPanel({ state, focus }) {
   const panel = useRef(null);
@@ -55,7 +64,7 @@ export default function TuningPanel({ state, focus }) {
 
   return <aside className="focus-tuner" ref={panel} aria-label="Réglages de l’effet">
     <div className="focus-sliders">
-      {sliders.map(([key, label, min, max, step, format]) => (
+      {(state.fruit ? fruitSliders : sliders).map(([key, label, min, max, step, format]) => (
         <label key={key}>
           <span>{label}</span><output>{format(settings[key])}</output>
           <input type="range" aria-label={label} min={min} max={max} step={step}
@@ -65,7 +74,9 @@ export default function TuningPanel({ state, focus }) {
       ))}
     </div>
     <div className="focus-presets">
-      <button type="button" onClick={focus.replay}><StepBack size={14} />Rejouer</button>
+      <button type="button" onClick={focus.replay} disabled={state.fruit && state.phase === 'closing'}>
+        <StepBack size={14} />Rejouer
+      </button>
       <button type="button" disabled={reduced} onClick={focus.pause}>
         {paused ? <Play size={14} /> : <Pause size={14} />}{paused ? 'Reprendre' : 'Pause'}
       </button>

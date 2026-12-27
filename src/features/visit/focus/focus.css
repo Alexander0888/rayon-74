@@ -192,7 +192,7 @@
   }
 }
 @media (max-width: 370px) {
-  .focus-tools[data-cart] .focus-name { font-size: 15px; }
+  .focus-tools:is([data-cart],[data-fruit]) .focus-name { font-size: 15px; }
 }
 @media (min-width: 701px) and (max-width: 975px) {
   .noel-page:not([data-fullscreen]) .focus-tools[data-cart] .focus-hint { left: 12px; transform: none; font-size: .74rem; }

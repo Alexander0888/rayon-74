@@ -4,7 +4,7 @@ const { lerp } = THREE.MathUtils;
 
 // Keep the room's reflections and start with its actual light directions.
 // The only moving shadow map covers the object, never the whole store.
-export function studioLights(world, scene, { pivot, span, view }, source, grounded = false) {
+export function studioLights(world, scene, { pivot, span, view }, source, grounded = false, fruit = false) {
   scene.environment = world.environment;
   scene.environmentIntensity = world.environmentIntensity;
   scene.fog = grounded ? world.fog?.clone() : world.fog;
@@ -28,20 +28,21 @@ export function studioLights(world, scene, { pivot, span, view }, source, ground
   const amber = new THREE.Color(0xffe4bf), silver = new THREE.Color(0xd8e5ff);
   const back = direction(.60, .87, -.93).multiplyScalar(3 * span);
   const shadow = key.shadow;
-  shadow.mapSize.setScalar(grounded ? 1024 : 512);
+  shadow.mapSize.setScalar(fruit ? 1536 : grounded ? 1024 : 512);
   Object.assign(shadow.camera, {
     left: -span * .57, right: span * .57, top: span * .57, bottom: -span * .57,
     near: span, far: span * 3,
   });
   shadow.camera.updateProjectionMatrix();
   shadow.bias = -.0004;
-  shadow.normalBias = (grounded ? .00063 : .00135) * span;
+  shadow.normalBias = (grounded || fruit ? .00063 : .00135) * span;
   shadow.radius = 3.6;
   key.target = fill.target = pivot;
   scene.add(sky, key, fill, rim, ...spots.map(({ light }) => light));
-  let previous, priorSpread = 0;
+  const screenZ = new THREE.Vector3(0, 0, 1);
+  let previous, priorSpread = 0, previousAngle, previousHeight, previousRoll;
 
-  function update(t, intensity, onShelf, spread = 0) {
+  function update(t, intensity, onShelf, spread = 0, settings, roll = 0) {
     key.shadow = onShelf ? sun.shadow : shadow;
     const coverage = span * (1 + 2.08 * spread);
     if (priorSpread !== spread) {
@@ -53,6 +54,14 @@ export function studioLights(world, scene, { pivot, span, view }, source, ground
       shadow.camera.updateProjectionMatrix();
       shadow.normalBias = (grounded ? .00063 : .00135) * coverage;
       shadow.radius = 3.6 - 1.45 * spread;
+    }
+    const moved = fruit && (previousAngle !== settings.azimuth || previousHeight !== settings.elevation || previousRoll !== roll);
+    if (moved) {
+      previousAngle = settings.azimuth;
+      previousHeight = settings.elevation;
+      previousRoll = roll;
+      keyEnd.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - previousHeight),
+        THREE.MathUtils.degToRad(previousAngle)).applyAxisAngle(screenZ, roll).applyQuaternion(view.quaternion);
     }
     key.position.lerpVectors(keyStart, keyEnd, t).setLength(coverage * 2).add(pivot.position);
     fill.position.lerpVectors(fillStart, fillEnd, t).normalize().add(pivot.position);
@@ -75,7 +84,7 @@ export function studioLights(world, scene, { pivot, span, view }, source, ground
     const changed = !shadow.map || previous !== t || priorSpread !== spread;
     priorSpread = spread;
     previous = t;
-    return changed;
+    return changed || moved;
   }
   return { update, dispose: () => shadow.dispose() };
 }

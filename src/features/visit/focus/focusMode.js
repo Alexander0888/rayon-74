@@ -14,7 +14,7 @@ export const defaults = Object.freeze({
 
 export function createFocusMode({ objects, renderer, world, camera, canvas, redraw, blocked, canOpen, onChange }) {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const pick = createTargetPicker(objects, blocked);
+  const pick = createTargetPicker(objects, blocked, camera, canvas);
   let settings = defaults, active = null, paused = false;
   const profiles = new Map();
   let width, height, dirty = false;
@@ -41,6 +41,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       wheel: active.wheel?.state, canInspect: active.action?.canInspect,
       usedRimControl: active.usedRimControl,
       audible: active.sound?.audible, macro: Boolean(active.target.profile?.maxZoom),
+      cart: Boolean(active.action?.cart), fruit: Boolean(active.target.profile?.fruit),
     });
     redraw();
   }
@@ -112,6 +113,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     if (active.wheel) return active.wheel.action.pause();
     if (active.action?.active) return active.action.pause();
     paused = !paused;
+    if (paused && active.target.profile?.fruit) active.controls.halt();
     notify();
   }
 
@@ -144,12 +146,15 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const subject = createSubject(target, camera, controller.signal, redraw);
     const current = Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
     lens = { fov: lens?.fov ?? camera.fov, width: Math.min(current, subject.shelfWidth / .91) };
-    const backdrop = createBackdrop(renderer, world, target.source, profile?.grounded);
-    const lights = studioLights(world, scene, subject, target.source, profile?.grounded);
+    const backdrop = createBackdrop(renderer, world, target.source, profile?.grounded, subject.capture);
+    const lights = studioLights(world, scene, subject, target.source, profile?.grounded, profile?.fruit);
     const action = target.createAction?.(subject, notify, sound);
     scene.add(backdrop.screen, subject.pivot);
     const controls = inspectionControls(canvas, subject.angle, {
       maxZoom: profile?.maxZoom,
+      interruptShot: Boolean(subject.direct),
+      frameCentre: profile?.fruit && (() => new THREE.Vector2(active.inset.left / width,
+        (Math.max(active.bottom, active.inset.bottom) - active.top) / height)),
       motion, signal: controller.signal, active: () => !active?.wheel,
       ready: () => active?.phase === 'inspect' && !active.exiting && !active.wheel && !action?.visiting,
       close, redraw,
@@ -174,7 +179,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
         seek,
         end: action.release,
       } : undefined,
-      shortcut: action?.cart ? key => {
+      shortcut: profile?.fruit ? key => { if (key === ' ') pause(); } : action?.cart ? key => {
         if (key === ' ') pause();
         else if (action.canInspect) selectWheel(action.selectWheel(size(),Number(key)||undefined));
         else if (key === 'Enter') {
@@ -209,6 +214,19 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       s.preparing = true;
       void renderer.compileAsync(scene, subject.view).finally(() => { s.preparing = false; });
     }
+    if (subject.prepare) {
+      const s = active;
+      s.preparing = true;
+      void subject.prepare(renderer, scene, subject.view).catch(error => {
+        if (controller.signal.aborted) return;
+        console.error(error);
+        close();
+      }).finally(() => {
+        if (s !== active) return;
+        s.preparing = false;
+        redraw();
+      });
+    }
     dirty = true;
     canvas.focus({ preventScroll: true });
     notify();
@@ -218,6 +236,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     if (!active) return;
     if (active.action?.visiting) return active.action.leavePlanet();
     if (active.wheel) return active.wheel.action.leave();
+    if (active.target.profile?.fruit && active.phase === 'closing' && replay) return;
     active.replay = replay;
     if (active.phase === 'closing') return;
     if (active.pendingRim || active.action?.held) releaseDrive();
@@ -229,6 +248,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       return;
     }
     active.controls.cancel();
+    if (active.preparing && !replay) active.subject.cancelPreparation?.();
     // Ease through zero velocity when the user interrupts a moving lift.
     active.reverse = !motion.matches && active.phase === 'opening' && active.progress > .09 ? 0 : 1;
     active.phase = 'closing';
@@ -241,7 +261,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     profiles.set(active.target.id, { settings, paused, audible: active.sound?.audible });
     active.wheel?.dispose();
     active.controller.abort();
-    active.sound?.dispose();
+    active.sound?.dispose(dispose);
     active.action?.dispose();
     active.subject.dispose();
     active.lights.dispose();
@@ -270,7 +290,9 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
   function paint(time) {
     const s = active;
     if (document.hidden || s.pendingRim) return false;
-    const grounded = s.target.profile?.grounded;
+    const profile = s.target.profile;
+    const grounded = profile?.grounded;
+    const fruit = profile?.fruit;
     const dt = s.time === null ? 0 : clamp((time - s.time) / 1000, 0, .075);
     s.time = time;
     if (s.action?.visiting) return s.action.drawPlanet(dt, motion.matches);
@@ -280,9 +302,11 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     if (s.wheel && !s.wheel.needsCapture && !dirty) return s.wheel.draw(dt);
     const step = motion.matches ? 1 : dt / (s.exiting ? .94 : settings.duration);
     if (s.phase === 'opening') {
-      // A cold Metal/WebGL driver may still be compiling the close-up.
-      // Ease into the pre-load while the tyres remain on the tile.
-      const rate = s.preparing && !motion.matches ? clamp((.102 - s.progress) * 28, 0, 1) : 1;
+      // Stay on the real shelf LOD until the detailed surface is ready.
+      // With reduced motion the asynchronous completion wakes the viewer.
+      if (fruit && s.preparing && motion.matches && !dirty) return false;
+      const rate = s.preparing && fruit ? (motion.matches ? 0 : clamp((.205 - s.progress) * 24, 0, 1))
+        : s.preparing && !motion.matches ? clamp((.102 - s.progress) * 28, 0, 1) : 1;
       s.progress = Math.min(1, s.progress + step * rate);
       if (s.progress === 1) {
         s.phase = 'inspect';
@@ -307,7 +331,8 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       }
     }
     const floating = !motion.matches && !paused && settings.amplitude > 0 && settings.frequency > 0;
-    const inMotion = !s.wheel && s.phase === 'inspect' && s.controls.update(dt, !s.action?.cart && s.action?.paused);
+    const inMotion = !s.wheel && s.phase === 'inspect' &&
+      s.controls.update(dt, !s.action?.cart && s.action?.paused, fruit && paused);
     let shifting = false;
     for (const key of ['left', 'bottom']) {
       const next = damp(s.inset[key], s.panel[key], 18, dt);
@@ -317,14 +342,16 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const p = s.progress;
     const mechanism = s.action?.cart && s.action.active
       ? s.action.update(s.wheel ? 0 : dt, size(), s.orientation, motion.matches) : null;
-    const magnified = grounded && s.controls.zoom > 1.12;
+    const directing = s.subject.direct?.(s.controls, s.phase, dt, motion.matches, paused);
+    const magnified = (grounded || fruit) && s.controls.zoom > 1.12;
     const restore = magnified ? smoothstep(p, .46, .838) : smoothstep(p, .48, 1);
     const zoomMix = magnified ? THREE.MathUtils.smootherstep(p, .736, 1) : restore;
     const zoom = magnified ? s.controls.zoom ** zoomMix : lerp(1, s.controls.zoom, restore);
-    const strength = smoothstep(p, grounded ? .087 : 0, grounded ? .812 : .74);
+    const strength = profile?.lightRange ? smoothstep(p, ...profile.lightRange)
+      : smoothstep(p, grounded ? .087 : 0, grounded ? .812 : .74);
     if (s.sound && !motion.matches) {
       if (p > .184) s.airborne = true;
-      if (s.phase === 'closing' && s.airborne && p <= .112) {
+      if (s.phase === 'closing' && s.airborne && p <= (profile?.landing ?? .112)) {
         s.airborne = false;
         s.sound.play(true);
       }
@@ -337,11 +364,12 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const customMotion = s.subject.place({
       width, height, inset: s.inset, progress: p, settings, phase: s.phase, dt, reduced: motion.matches, orientation: s.orientation, action,
       zoom, top: s.top, bottom: s.bottom, paused,
-      pan: grounded ? s.controls.pan.clone().multiplyScalar((zoom - 1) / (s.controls.zoom - 1 || 1)) : null,
+      pan: grounded || fruit ? s.controls.pan.clone().multiplyScalar((zoom - 1) / (s.controls.zoom - 1 || 1)) : null,
       bob: motion.matches ? 0 : restore * settings.amplitude * Math.sin(s.cycle) * (1 - (action?.lift ?? 0)),
     });
-    const onShelf = p < (grounded ? .127 : .065);
-    const relight = s.lights.update(strength, settings.lighting, onShelf, action?.spread ?? action?.amount);
+    const onShelf = p < (profile?.shelfUntil ?? (grounded ? .127 : .065));
+    const relight = s.lights.update(strength, settings.lighting, onShelf, action?.spread ?? action?.amount,
+      settings, s.subject.roll);
 
     if (dirty) {
       s.backdrop.capture(camera, width, height, s.subject.span);
@@ -351,7 +379,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       action?.dim ?? (action ? action.lift * .23 : 0), smoothstep(p, .112, .405));
     const { pivot, animated } = s.subject;
     pivot.updateMatrix();
-    const detail = grounded ? smoothstep(p, .123, .286) : 1;
+    const detail = s.subject.blend ? smoothstep(p, ...s.subject.blend) : grounded ? smoothstep(p, .123, .286) : 1;
     const blending = detail > 0 && detail < 1;
     if (blending) {
       s.subject.detail(false);
@@ -360,13 +388,14 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       s.backdrop.remember();
       s.subject.detail(true);
     }
-    renderer.shadowMap.needsUpdate = !onShelf && (relight || animated || (action?.cart ? action.changed : Boolean(action)) || !s.shadowPose.equals(pivot.matrix));
+    renderer.shadowMap.needsUpdate = !onShelf && (relight || animated || s.subject.shadowChanged ||
+      (action?.cart ? action.changed : Boolean(action)) || !s.shadowPose.equals(pivot.matrix));
     s.shadowPose.copy(pivot.matrix);
     renderer.render(s.scene, s.subject.view);
     if (blending) s.backdrop.blend(s.subject.view, 1 - detail);
     if (s.wheel) return s.wheel.draw(0);
     if (s.action?.cart) paintDial?.(s.action.gap,s.action.guide,canvas);
-    return s.phase !== 'inspect' || (action ? action.moving : floating) || inMotion || shifting || customMotion;
+    return s.phase !== 'inspect' || (action ? action.moving : floating) || inMotion || shifting || customMotion || directing;
   }
 
   return {
