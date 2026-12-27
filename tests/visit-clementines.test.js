@@ -191,6 +191,22 @@ test('an older whole-stand copy keeps its full stock, independent of edits to th
   fixture.dispose();
 });
 
+test('the gap above Tacle leaves the orange behind it selectable from Fnac', () => {
+  const { eye, target, fov } = roomViews().agrumesDepuisFnac;
+  const view = new THREE.PerspectiveCamera(fov, 1440 / 1000);
+  view.position.set(...eye);
+  view.lookAt(...target);
+  view.updateMatrixWorld();
+  root.traverse((node) => { if (node.isLOD) node.update(view); });
+  const caster = new THREE.Raycaster();
+  const pick = (x, y) => {
+    caster.setFromCamera({ x: x / 720 - 1, y: 1 - y / 500 }, view);
+    return editors[0].pick(caster.ray);
+  };
+  assert.equal(pick(240, 536), null);
+  assert.equal(pick(166, 469)?.item.type, 'tacle');
+});
+
 test('the twelve clementine views follow the end cap while starting walks in the aisle', () => {
   for (const tile of [0.58, 0.60, 0.624]) {
     const plan = roomPlan(tile), views = roomViews(plan);

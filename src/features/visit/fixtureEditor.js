@@ -123,8 +123,13 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
       }
       // The wood proxy stops at the cheek. Attached equipment can be
       // selected from the aisle even when the ray misses the cabinet.
-      for (const box of spec.projecting) {
-        if (localRay.intersectBox(box, point)) distance = Math.min(distance, point.distanceTo(localRay.origin));
+      if (spec.overhangDistance) {
+        caster.ray.copy(ray);
+        distance = Math.min(distance, spec.overhangDistance(spec.node, caster));
+      } else {
+        for (const box of spec.projecting) {
+          if (localRay.intersectBox(box, point)) distance = Math.min(distance, point.distanceTo(localRay.origin));
+        }
       }
       if (distance >= limit) continue;
       limit = distance;

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createCameraNavigation } from '../src/features/visit/christmas/cameraNavigation.js';
 import { decemberVisit, departmentVisit } from '../src/content/fr.js';
 import { makeRack } from '../src/features/visit/carrot/fixtures.js';
 import { islandRolls } from '../src/features/visit/equipment/layout.js';
@@ -29,7 +31,7 @@ const stand = { id: 'citrus', x, z, yaw, columns, w: 4.9, d: 1.25, y: 0.68, slop
 const { group, proxy, overhangs } = makeRack(store, null, stand);
 const root = new THREE.Group();
 root.add(group);
-const { editors: [editor], copyStock } = fillCitrus(root, group, stand, proxy, room.bounds, m);
+const { editors: [editor], copyStock, overhangDistance } = fillCitrus(root, group, stand, proxy, room.bounds, m);
 const nodes = editor.ids.map((id) => root.getObjectByName(id));
 const local = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' ≠ ' + b);
 
@@ -226,6 +228,74 @@ test('every crate can be picked, exchanged between rows, turned and restored', (
   assert.equal(count(nodes[19], 'Filet • orangeFilet'), 6);
   assert.equal(count(nodes[19], 'Prix • orangeFilet'), 1);
   editor.load({});
+});
+
+test('picking and swapping follow visible citrus through gaps in netting and beside the dispenser', (t) => {
+  const fixtures = createFixtureEditor(root, [{
+    ...stand, node: group, height: 1.23, proxy, overhangs, overhangDistance,
+  }], room.bounds, {});
+  t.after(() => fixtures.dispose());
+  const camera = new THREE.PerspectiveCamera(), orbit = new OrbitControls(camera);
+  const nav = createCameraNavigation({ camera, orbit, fixtures, bounds: room.bounds, showDepartment: true, views: roomViews() });
+  nav.resize(1440, 1000);
+  const caster = new THREE.Raycaster();
+  function point(view, x, y) {
+    nav.setPose('free', view, 1440);
+    camera.updateMatrixWorld();
+    root.traverse((node) => { if (node.isLOD) node.update(camera); });
+    caster.setFromCamera({ x: x / 720 - 1, y: 1 - y / 500 }, camera);
+    return caster.ray;
+  }
+  for (const [view, x, y, target] of [
+    ['agrumes', 240, 408, 0], // Navel BIO rim
+    ['agrumesDepuisBalance', 432, 280, 1],
+    ['agrumesDepuisBalance', 432, 312, 2],
+    ['bergamotesEtCedrats', 336, 472, 9],
+    ['oranges', 656, 280, 3], // grapefruit slate
+    ['citrons', 688, 184, 9], // lemon slate
+    ['filetsCitrons', 1072, 120, 23], // through the net
+    ['agrumesDepuisBalance', 1008, 664, 23], // below the roll
+    ['agrumesDepuisBalance', 1136, 728, 23],
+  ]) {
+    const ray = point(view, x, y);
+    const hit = editor.pick(ray);
+    assert.equal(hit?.item.id, target, view);
+    assert.ok(hit.distance < (fixtures.pick(ray)?.distance ?? Infinity), view);
+    const swap = editor.destination(ray, 19, () => false, []);
+    assert.equal(swap?.locations[19].slot, target, view);
+    assert.equal(swap.locations[target].slot, 19);
+  }
+  // The steel lip and the mounting bracket themselves still block a drop.
+  for (const [x, y] of [[1040, 578], [1157, 587]]) {
+    const ray = point('agrumesDepuisBalance', x, y);
+    assert.equal(fixtures.pick(ray)?.item.id, 'citrus');
+    assert.equal(editor.pick(ray), null);
+    assert.equal(editor.destination(ray, 0, () => false, []), null);
+  }
+});
+
+test('only the 17 priced crates need an extra millimetre behind the rear clip', (t) => {
+  t.after(() => editor.load({}));
+  const wall = { x: 0.5, z: -0.09, w: 1, d: 0.18 };
+  const floor = (z) => ({ x: 0.5, z, yaw: 0 });
+  const drop = (index, z) => editor.destination(
+    new THREE.Ray(new THREE.Vector3(0.5, 2, z), new THREE.Vector3(0, -1, 0)), index, () => false, [wall]);
+  for (const { index, priced, productId } of positions) {
+    editor.load({ [productId]: floor(1) });
+    assert.equal(Boolean(drop(index, 0.2924)), !priced, productId);
+    assert.ok(drop(index, 0.2931));
+    const [box] = editor.floorCrates();
+    local(box.z + box.d / 2, 1.292);
+    local(box.z - box.d / 2, priced ? 0.707 : 0.708);
+  }
+  const [priced] = editor.ids, plain = editor.ids[12];
+  editor.load({ 'copy-bio': floor(1) }, { 'copy-bio': priced });
+  assert.equal(drop(editor.ids.indexOf('copy-bio'), 0.2924), null);
+  // A swap must not move a priced crate into a gap only the plain one fits.
+  editor.load({ [plain]: floor(0.2924) });
+  assert.equal(drop(0, 0.2924), null);
+  editor.load({ [plain]: floor(0.2931) });
+  assert.equal(drop(0, 0.2931)?.swapping, true);
 });
 
 test('old fixture copies retain the full slope while moved and copied crates remain independent', () => {

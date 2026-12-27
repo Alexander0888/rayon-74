@@ -118,7 +118,8 @@ export function fillClementines(root, group, stand, proxy, bounds, m) {
     return createRackCrateEditor({
       root, stand: { ...stand, y: deck.y + 0.0045, slope: deck.slope }, proxy, slots, models, bounds,
       kind: foot ? 'clementine-lower-crate' : 'clementine-crate',
-      pickHeight: foot ? 0.195 : 0.218,
+      // The upper row is in front of the oranges when looking from Fnac.
+      pickHeight: 0.195, pickSurfaces: foot ? false : 'opaque',
       onArrange: foot ? lowerPrices(group, m, stand, slots) : undefined,
       types: slots.map((p) => p.type), ids: slots.map((p) => p.productId),
     });

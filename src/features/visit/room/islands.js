@@ -121,6 +121,7 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
         fixture.copyStock = side.copyStock;
       } else if (id === 'citrus') {
         const side = fillCitrus(root, group, stand, proxy, room.bounds, citrus);
+        fixture.overhangDistance = side.overhangDistance;
         display = side.editors;
         fixture.copyStock = side.copyStock;
       } else if (id === 'vegetables') {

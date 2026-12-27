@@ -14,7 +14,7 @@ export function rackCrateHitBox({ width, depth }, type, pickHeight) {
 }
 
 export function createRackCrateEditor({ root, stand: initial, slots, types: baseTypes, models: baseModels, proxy, ids: baseIds, bounds,
-  kind = 'crate', dimensions = crateSize, floorDimensions = dimensions, pickHeight, pickSurfaces = false, onArrange }) {
+  kind = 'crate', dimensions = crateSize, floorDimensions = dimensions, pickHeight, pickSurfaces = false, overhangDistance, onArrange }) {
   const { width, depth, height } = dimensions;
   const floorSize = baseModels.some(model => model.userData.rearExtent)
     ? { ...floorDimensions, rearExtents: baseModels.map(model => model.userData.rearExtent) }
@@ -49,6 +49,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
   let pickBoxes = types.map(pickBox);
   // Measure all variants once in crate coordinates, before placing them on the rack.
   // Copies share these bounds, including both levels of detail.
+  const opaqueOnly = pickSurfaces === 'opaque';
   const stockBounds = pickSurfaces ? new THREE.Box3() : null;
   if (stockBounds) for (const model of baseModels) stockBounds.expandByObject(model);
   const candidates = [], hits = [];
@@ -89,7 +90,8 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
 
   function solidDistance(ray) {
     caster.ray.copy(ray);
-    return caster.intersectObject(proxy, true)[0]?.distance ?? Infinity;
+    const cabinet = caster.intersectObject(proxy, true)[0]?.distance ?? Infinity;
+    return overhangDistance ? Math.min(cabinet, overhangDistance(proxy.parent, caster)) : cabinet;
   }
 
   function pick(ray, excluded, limit = solidDistance(ray)) {
@@ -99,7 +101,9 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
       if (index === excluded) continue;
       localRay.copy(ray).applyMatrix4(inverses[index]);
       if (stockBounds && localRay.intersectsBox(stockBounds)) candidates.push(index);
-      if (!localRay.intersectBox(pickBoxes[index], point)) continue;
+      // Open netting must let a ray reach the crate behind it. Even a single
+      // candidate can have empty space in front of a neighbouring display.
+      if (opaqueOnly || !localRay.intersectBox(pickBoxes[index], point)) continue;
       const distance = point.applyMatrix4(matrices[index]).distanceTo(ray.origin);
       if (distance < (best?.distance ?? limit)) best = { item: itemAt(index), distance };
     }
@@ -110,7 +114,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
     for (const index of candidates) {
       hits.length = 0;
       models[index].traverseVisible((node) => {
-        if (node.isMesh) node.raycast(caster, hits);
+        if (node.isMesh && !(opaqueOnly && node.material.transparent)) node.raycast(caster, hits);
       });
       for (const { distance } of hits) {
         if (distance >= limit) continue;

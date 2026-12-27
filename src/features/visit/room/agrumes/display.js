@@ -1,5 +1,6 @@
 import { Model } from '../../model.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
+import { dispenserDistance } from '../../equipment/dispenser.js';
 import { assembly } from '../../equipment/geometry.js';
 import { finishDisplay, shape, withDetailLevels } from '../champignons/surface.js';
 import { positions } from './layout.js';
@@ -48,14 +49,17 @@ function price(model, m, { index, type }) {
   const banner = type.endsWith('Filet') || type.endsWith('Bio') || type === 'tarocco';
   const h = banner ? 0.116 : 0.099;
   const x = -0.106 + 0.012 * Math.sin(index * 7.12);
-  const bracket = model.child([x, 0, -0.285]);
-  bracket.box(m.clip, [0, 0.13, 0], [0.032, 0.022, 0.016]);
+  const rear = 0.285, clipDepth = 0.016;
+  const bracket = model.child([x, 0, -rear]);
+  bracket.box(m.clip, [0, 0.13, 0], [0.032, 0.022, clipDepth]);
   bracket.box(m.clip, [0, 0.188, 0], [0.014, 0.106, 0.01]);
   bracket.box(m.clip, [0, 0.236, 0.019], [0.017, 0.013, 0.048]);
   const tag = bracket.child([0, 0.251, 0.043], [-0.79, 0.046 * Math.cos(index), 0.036 * Math.sin(index)]);
   tag.box(m.clip, [0, 0, 0], [0.144, h, 0.005]);
   tag.box(m.clip, [0, 0, -0.009], [0.028, 0.03, 0.014]);
   tag.put(slates.get(type), m.card, [0, 0, 0.0027], [0.14, h - 0.004, 1]);
+  // The lower clip extends 1 mm beyond the back rim, even after a floor rotation.
+  return rear + clipDepth / 2;
 }
 
 export function citrusCrate(spec, m) {
@@ -63,8 +67,9 @@ export function citrusCrate(spec, m) {
   model.put(shell, m.casework, [0, 0, 0]);
   if (spec.type.endsWith('Filet')) fillBags(model, m, spec);
   else fillLoose(model, m, spec);
-  if (spec.priced) price(model, m, spec);
+  const rear = spec.priced ? price(model, m, spec) : 0;
   const group = finishDisplay(model, spec.productId, m, true, { distance: 1.32, hysteresis: 0 });
+  if (rear) group.userData.rearExtent = rear;
   return contactLight(group, m.flesh);
 }
 
@@ -76,7 +81,7 @@ export function fillCitrus(root, group, stand, proxy, bounds, m) {
   const slots = positions.map((p) => ({ ...p, z: p.z + lift * Math.tan(stand.slope) }));
   const editor = createRackCrateEditor({
     root, stand: { ...stand, y: stand.y + lift / Math.cos(stand.slope) }, proxy, slots,
-    models, bounds, kind: 'citrus-crate', pickHeight: 0.217,
+    models, bounds, kind: 'citrus-crate', pickSurfaces: 'opaque', overhangDistance: dispenserDistance,
     types: positions.map((p) => p.type), ids: positions.map((p) => p.productId),
   });
 
@@ -92,5 +97,5 @@ export function fillCitrus(root, group, stand, proxy, bounds, m) {
       copy.add(node);
     });
   }
-  return { editors: [editor], copyStock };
+  return { editors: [editor], copyStock, overhangDistance: dispenserDistance };
 }

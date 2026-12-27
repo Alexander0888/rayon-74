@@ -175,6 +175,23 @@ function dispenserParts(side, style, far) {
   return { housing, mount: mounts[side], ...rolls.get(style) };
 }
 
+// Collision boxes cover empty gaps around the roll but miss part of its
+// steel mount. Use the same visible surfaces for clicks and drop blockers.
+// The loose sheet has its own drag handler.
+const dispenserName = 'Distributeur de sacs';
+export function dispenserDistance(group, caster) {
+  const hits = [];
+  for (const holder of group.children) {
+    if (holder.name !== dispenserName) continue;
+    holder.traverseVisible((node) => {
+      if (node.isMesh && !node.material.transparent) node.raycast(caster, hits);
+    });
+  }
+  let distance = Infinity;
+  for (const hit of hits) distance = Math.min(distance, hit.distance);
+  return distance;
+}
+
 export function bagDispenser(stock, side, style) {
   if (!finishes.has(stock))
     finishes.set(stock, {
@@ -184,7 +201,7 @@ export function bagDispenser(stock, side, style) {
     });
   const { paint, wrap, film } = finishes.get(stock);
   const holder = new THREE.LOD();
-  holder.name = 'Distributeur de sacs';
+  holder.name = dispenserName;
   for (const far of [false, true]) {
     const { housing, mount, spool, sheet } = dispenserParts(side, style, far);
     const model = new Model();
