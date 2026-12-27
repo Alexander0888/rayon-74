@@ -23,7 +23,9 @@ export function fruitPose([x, y, z, radius, height, pitch, yaw, spin, length]) {
 export function fruitBatch(model, m, type, key, rand) {
   const { skin, stalk, sticker, pear } = fruitShape(type);
   const label = printed[type];
-  for (const p of poses[key]) {
+  const stemOwners = type === 'goldenLocal' ? [] : null;
+  for (let index = 0; index < poses[key].length; index++) {
+    const p = poses[key][index];
     const { position, rotation, size, length } = fruitPose(p);
     const item = model.child(position, rotation);
     const top = position[1] + size[0] > 0.107 || key.startsWith('panier') || key === 'galaPack';
@@ -34,6 +36,7 @@ export function fruitBatch(model, m, type, key, rand) {
     if (type === 'nashi') item.put(sleeve, m.foam, [0, 0, 0], size);
     if (!top) continue;
     if (length) {
+      stemOwners?.push(index);
       const sealed = type === 'decana';
       const r = sealed ? 0.00192 : pear ? 0.00141 : 0.00107;
       const start = stalk.map((c, i) => c * size[i]);
@@ -45,6 +48,7 @@ export function fruitBatch(model, m, type, key, rand) {
       if (label[0] === 20) item.put(sticker(21, 0.154), m.paper, [0, 0, 0], size);
     }
   }
+  return stemOwners;
 }
 
 const dark = liner(true), light = liner(false);
@@ -56,5 +60,5 @@ export function looseCrate(model, m, spec, rand) {
     model.box(material, [0, (h + 0.0265) / 2, 0], [0.354, h - 0.0265, 0.546]);
     model.put(brown ? dark : light, material, [0, 0, 0], [0.001, 0.001, 0.001]);
   }
-  fruitBatch(model, m, spec.type, spec.id, rand);
+  return fruitBatch(model, m, spec.type, spec.id, rand);
 }

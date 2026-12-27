@@ -34,6 +34,8 @@ import { seasonalStand } from './season.js';
 import { loadPrimeurs } from './primeurs/display.js';
 import { prepareLighting } from './lighting.js';
 import { perimeter } from './perimeter.js';
+import { decemberFocusObjects } from './focusObjects.js';
+export { createFocusMode } from '../focus/focusMode.js';
 
 function makePacks(m, textures) {
   const carrots = createCarrotPacks(m, textures);
@@ -137,6 +139,7 @@ export async function createDepartment(materials, renderer, signal) {
     const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets, fruit);
     return {
       room, reserve, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
+      focusObjects: decemberFocusObjects(corner),
       editors: sections.flatMap((section) => section.editors ?? [section.crates]), fixtures,
       get hudSources() {
         return [exotic, ...islands.hudSources, ...carrots.crates.hudSources, ...salads.editors.flatMap((editor) => editor.hudSources)];

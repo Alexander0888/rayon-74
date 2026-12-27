@@ -1,0 +1,187 @@
+.noel-page[data-focus] :is(.noel-heading-actions,.noel-stage-bottom,.noel-views,.noel-landmarks) {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+.noel-page[data-focus] .noel-canvas:focus-visible { outline: 0; }
+.focus-tools {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  color: var(--noel-dark);
+  user-select: none;
+}
+.focus-heading, .focus-name, .focus-actions, .focus-zoom { display: flex; align-items: center; }
+.focus-heading { justify-content: space-between; padding: 0 9px 0 17px; height: 52px; gap: 8px; }
+.focus-name {
+  gap: 10px;
+  font: 500 21px/1.05 Georgia, 'Iowan Old Style', serif;
+  letter-spacing: -.025em;
+}
+.focus-name svg { color: #647845; flex-shrink: 0; }
+.focus-actions, .focus-zoom { gap: 3px; pointer-events: auto; }
+.focus-tools button {
+  color: inherit;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.focus-tools button:is(:hover,[aria-expanded=true]) { background: #263d3214; }
+.focus-tools .focus-close { margin-left: 4px; color: #fff; background: var(--noel-green); }
+.focus-tools .focus-close:hover { background: #3e5b4c; }
+.focus-zoom, .focus-hint {
+  position: absolute;
+  bottom: var(--noel-ui-bottom, 14px);
+  border-radius: 99px;
+}
+.focus-zoom {
+  right: var(--noel-ui-right, 14px);
+  background: #faf8f2ed;
+  padding: 3px;
+  box-shadow: 0 2px 16px #12171124;
+}
+.focus-hint {
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  background: #101a16a6;
+  font-size: .81rem;
+  padding: 9px 16px;
+  white-space: nowrap;
+}
+.noel-page[data-fullscreen] {
+  .focus-heading { padding: var(--noel-ui-top) var(--noel-ui-right) 0 var(--noel-ui-left); height: auto; }
+  .focus-name { color: white; text-shadow: 0 1px 6px #1119; }
+  .focus-name svg { color: inherit; }
+  .focus-actions { background: #faf8f2f2; padding: 3px; border-radius: 99px; }
+}
+.noel-page[data-focus][data-fullscreen] .visit-performance { top: calc(var(--noel-ui-top) + 58px); }
+.noel-page[data-focus][data-fullscreen] .noel-heading { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .noel-page[data-december] :is(.noel-heading-actions,.noel-stage-bottom,.noel-views,.noel-landmarks) {
+    transition: opacity .16s, visibility .16s;
+  }
+  .focus-heading, .focus-zoom { animation: focus-appear .28s .16s ease both; }
+  .focus-hint { animation: focus-appear .5s .6s ease both; }
+  .noel-page:not([data-focus=inspect]) .focus-hint { opacity: 0; animation: none; }
+  @media (min-width: 701px) {
+    [data-focus=inspect] .focus-hint { animation: focus-guide 5s ease both; }
+  }
+  [data-focus=closing] :is(.focus-zoom,.focus-hint) { opacity: 0; animation: none; }
+}
+@keyframes focus-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes focus-guide { 0%, 100% { opacity: 0; } 9%, 88% { opacity: 1; } }
+@media (any-pointer: coarse) {
+  .focus-tools button { width: 44px; height: 44px; }
+}
+@media (max-width: 700px) {
+  .focus-heading { padding: 0 4px 0 10px; }
+  .focus-name { font-size: 17px; gap: 6px; }
+  .focus-actions { gap: 0; }
+  .noel-page:not([data-fullscreen]) {
+    .focus-zoom { bottom: 0; right: 50%; transform: translateX(50%); background: none; box-shadow: none; }
+    .focus-hint { bottom: auto; top: 55px; color: #4a554c; background: none; font-size: .76rem; }
+  }
+  .noel-page[data-fullscreen] .focus-hint { display: none; }
+}
+@media (max-width: 420px) {
+  .focus-name svg { display: none; }
+  .focus-actions .focus-close { margin-left: 0; }
+}
+@media (max-height: 480px) {
+  .focus-hint { display: none; }
+}
+
+.focus-orbit {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  top: 0;
+  height: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+.focus-tools .focus-gather {
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 99px;
+  padding: 0 15px;
+  background: var(--noel-green);
+  color: white;
+  font: 600 13px/1.15 system-ui, sans-serif;
+}
+.focus-tools .focus-gather:hover { background: #3c5948; }
+.focus-orbit button:disabled { cursor: default; opacity: .62; }
+.focus-orbit button[aria-pressed=true] { color: #265f40; background: #dbeacf; }
+.noel-page[data-fullscreen] .focus-orbit {
+  top: auto;
+  left: var(--noel-ui-left);
+  transform: none;
+  bottom: var(--noel-ui-bottom);
+  background: #faf8f2f2;
+  padding: 3px;
+  height: auto;
+  border-radius: 99px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .focus-orbit { animation: focus-appear .34s ease both; }
+}
+@media (max-width: 700px) {
+  .noel-page:not([data-fullscreen]) .focus-orbit { top: 50px; }
+  .focus-tools .focus-gather { padding: 0 11px; }
+  .focus-gather svg { display: none; }
+}
+@media (max-width: 390px) {
+  .focus-tools[data-galaxy] :is(.focus-zoom, .focus-orbit) { gap: 1px; }
+  .focus-tools[data-galaxy] :is(.focus-zoom, .focus-orbit) button:not(.focus-gather) { width: 36px; }
+  .focus-tools .focus-gather { padding: 0 8px; font-size: 12px; }
+}
+
+/* Preserve the measured galaxy insets and the development panel while
+   the camera is away. Only the compact flight controls remain interactive. */
+.focus-tools[data-planet] :is(.focus-heading, .focus-zoom),
+.noel-stage:has([data-planet]) .focus-tuner { visibility: hidden; }
+.noel-stage:has([data-planet]) .noel-canvas { cursor: default; }
+.focus-tools[data-planet] .focus-orbit {
+  width: max-content;
+  max-width: 100%;
+  justify-content: center;
+}
+.focus-tools[data-planet] .focus-orbit button:is(.planet-next, .planet-play) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  padding: 0 8px;
+  border-radius: 99px;
+  font: 600 13px/1.15 system-ui, sans-serif;
+  gap: 4px;
+}
+.focus-tools[data-planet] .focus-orbit .planet-play { background: #e8ecd9; }
+.focus-tools[data-planet] .focus-orbit .planet-play:hover { background: #dce4c0; }
+.noel-page:not([data-fullscreen]) .noel-stage .focus-tools[data-planet] .focus-orbit {
+  top: 0;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+@media (max-width: 520px) {
+  .focus-tools[data-planet] .focus-orbit:has(.planet-next) .planet-return span { display: none; }
+  .focus-tools[data-planet] .focus-orbit:has(.planet-next) .planet-return { padding: 0 11px; }
+  .focus-tools[data-planet] .focus-orbit:has(.planet-next) .planet-return svg { display: block; }
+}
+@media (max-width: 390px) {
+  .focus-tools[data-planet] .focus-orbit button:is(.planet-play, .planet-next) { padding: 0 5px; font-size: 12px; }
+}

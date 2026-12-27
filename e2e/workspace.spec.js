@@ -341,6 +341,182 @@ async function prepareDecemberTour(page) {
   return { previous, errors };
 }
 
+async function observeGolden(page) {
+  // Project actual mesh coordinates in the test browser. Nothing is added
+  // to the application DOM to reveal the hidden interaction.
+  await page.addInitScript(() => {
+    const devtools = window.__THREE_DEVTOOLS__ = new EventTarget();
+    window.goldenFrames = { world: 0, item: 0 };
+    devtools.addEventListener('observe', ({ detail: scene }) => {
+      if (!scene.isScene) return;
+      scene.onAfterRender = (renderer, world, camera) => {
+        function project(v) {
+          v.project(camera);
+          const box = renderer.domElement.getBoundingClientRect();
+          return [box.x + box.width * (1 + v.x) / 2, box.y + box.height * (1 - v.y) / 2];
+        }
+        function instancePoint(mesh, index) {
+          const instance = mesh.matrix.clone();
+          mesh.getMatrixAt(index, instance);
+          return project(mesh.position.clone().setFromMatrixPosition(instance).applyMatrix4(mesh.matrixWorld));
+        }
+        if (!scene.children.some((child) => child.name === 'Rayon 74 • Décembre')) {
+          const crate = scene.getObjectByName('blush-16');
+          if (!crate) return;
+          window.goldenFrames.item++;
+          window.goldenPoint = (index) => {
+            let skin;
+            crate.traverseVisible((mesh) => { if (mesh.geometry?.name === 'Fruit • goldenLocal') skin = mesh; });
+            return instancePoint(skin, index);
+          };
+          return;
+        }
+        window.goldenFrames.world++;
+        window.orchardPoint = (id, local) => {
+          const crate = scene.getObjectByName(id);
+          if (local) return project(crate.localToWorld(crate.position.clone().fromArray(local)));
+          return instancePoint(crate.children.find((mesh) => mesh.geometry?.name.startsWith('Prix •')), 0);
+        };
+      };
+    });
+  });
+}
+
+test('December Golden inspection opens only from the price sign and preserves orbit, fullscreen and editing', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await observeGolden(page);
+  const { previous, errors } = await prepareDecemberTour(page);
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.location().url + ' ' + message.text());
+  });
+  await page.goto('/#/visit/decembre?vue=pommesJaunesEtVertes');
+  const canvas = page.locator('canvas.noel-canvas');
+  const stage = page.locator('.noel-page');
+  const edit = page.getByRole('button', { name: 'Mode déplacement', exact: true });
+  await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  await expect(page.locator('.focus-pin, .focus-pins, [aria-label^="Examiner en 3D"]')).toHaveCount(0);
+  const layout = () => page.evaluate(() => localStorage.getItem('rayon74.visit-layout.december-2026'));
+  const start = await layout();
+  const tap = async (x, y) => info.project.use.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  const point = (local, id = 'blush-16') => page.evaluate(([id, local]) => window.orchardPoint(id, local), [id, local]);
+  const [x, y] = await point();
+  for (const pos of [[0, .15, 0], [-.066, .176, .016], [.18, .128, .07]]) {
+    await tap(...await point(pos));
+    await expect(stage).not.toHaveAttribute('data-focus');
+  }
+  await tap(...await point(null, 'blush-15'));
+  await expect(stage).not.toHaveAttribute('data-focus');
+  if (info.project.name === 'desktop') {
+    const normalCursor = await canvas.evaluate((el) => getComputedStyle(el).cursor);
+    await page.mouse.move(x, y);
+    await expect(canvas).toHaveCSS('cursor', normalCursor);
+    await expect(canvas).not.toHaveAttribute('data-pin');
+    await page.mouse.down();
+    await page.mouse.move(x - 26, y - 4, { steps: 3 });
+    await page.mouse.move(x, y);
+    await page.mouse.up();
+    await expect(stage).not.toHaveAttribute('data-focus');
+    await page.getByRole('button', { name: 'Recentrer la vue' }).click();
+    await page.getByRole('button', { name: 'À pied', exact: true }).click();
+    await page.keyboard.press('ArrowDown');
+  }
+  await tap(...await point());
+  await expect(stage).toHaveAttribute('data-focus', /opening|inspect/, { timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 30_000 });
+  if (info.project.name === 'desktop') {
+    await expect(page.getByRole('button', { name: 'À pied', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Vue libre', exact: true }).click();
+    await page.locator('.room-views select').selectOption('pommesJaunesEtVertes');
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await edit.click();
+  await tap(...await point([0, .15, 0]));
+  await expect(page.locator('.noel-object-name strong')).toHaveText('Pomme Golden de Martigny');
+  await expect(stage).not.toHaveAttribute('data-focus');
+  await edit.click();
+  await tap(...await point());
+  await expect(stage).toHaveAttribute('data-focus', 'inspect', { timeout: 30_000 });
+  await expect(edit).toBeHidden();
+  await expect(page.locator('.noel-views')).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('+');
+  await page.getByRole('button', { name: 'Réglages de l’effet' }).click();
+  const settings = page.getByRole('complementary', { name: 'Réglages de l’effet' });
+  await expect(settings.getByRole('slider')).toHaveCount(8);
+  await settings.getByRole('slider', { name: 'Désaturation' }).press('Home');
+  await expect(settings.getByRole('slider', { name: 'Désaturation' })).toHaveValue('0');
+  await settings.getByRole('button', { name: 'Réinitialiser' }).click();
+  await expect(settings.getByRole('slider', { name: 'Désaturation' })).toHaveValue('0.85');
+  await page.getByRole('button', { name: 'Réglages de l’effet' }).click();
+  await page.locator('.focus-actions button').nth(1).click();
+  await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
+  await noOverflow(page);
+  await page.getByRole('button', { name: 'Fermer l’inspection' }).click();
+  await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 30_000 });
+  await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
+  await page.locator('.noel-camera-actions button').last().click();
+  await expect(stage).not.toHaveAttribute('data-fullscreen');
+  // Restoring the walking lens in free mode moves the sign by many pixels.
+  await expect.poll(async () => {
+    const [px, py] = await point();
+    return Math.hypot(px - x, py - y);
+  }, { timeout: 15_000 }).toBeLessThan(1);
+  expect(await layout()).toBe(start);
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
+
+test('Golden galaxy launches from an apple, pauses without polling and gathers before exit', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  await observeGolden(page);
+  const { previous, errors } = await prepareDecemberTour(page);
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/#/visit/decembre?vue=pommesJaunesEtVertes');
+  const stage = page.locator('.noel-page'), tools = page.locator('.focus-tools');
+  const tap = async ([x, y]) => info.project.use.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  const apple = () => page.evaluate(() => window.goldenPoint(49));
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await page.waitForSelector('.noel-canvas[data-ready=true]', { timeout: 90_000 });
+  await tap(await page.evaluate(() => window.orchardPoint('blush-16')));
+  await expect(stage).toHaveAttribute('data-focus', 'inspect', { timeout: 30_000 });
+  await expect(button('Rassembler')).toHaveCount(0);
+  const world = await page.evaluate(() => window.goldenFrames.world);
+  const canvas = await page.locator('.noel-canvas').boundingBox();
+  await tap([canvas.x + 19, canvas.y + canvas.height * .6]);
+  await expect(tools).not.toHaveAttribute('data-galaxy');
+  await tap(await apple());
+  await expect(button('Couper le son')).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  await expect(tools).toHaveAttribute('data-galaxy', 'orbit', { timeout: 40_000 });
+  await button('Couper le son').click();
+  await expect(button('Activer le son')).toHaveAttribute('aria-pressed', 'false');
+  await button('Mettre en pause').click();
+  await expect(button('Reprendre le mouvement')).toBeVisible();
+  const frames = () => page.evaluate(() => window.goldenFrames.item);
+  await page.waitForTimeout(170);
+  const paused = await frames();
+  await page.waitForTimeout(300);
+  expect(await frames()).toBe(paused);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(frames).toBeGreaterThan(paused);
+  await button('Agrandir l’objet').click();
+  await button('Reprendre le mouvement').click();
+  await expect.poll(frames).toBeGreaterThan(paused + 3);
+  await button('Rassembler').click();
+  await expect(tools).toHaveAttribute('data-galaxy', 'gather');
+  await expect(button('Rassembler')).toHaveCount(0, { timeout: 25_000 });
+  await expect(stage).toHaveAttribute('data-focus', 'inspect');
+  expect(await page.evaluate(() => window.goldenFrames.world)).toBe(world);
+  await tap(await apple());
+  await expect(button('Rassembler')).toBeVisible();
+  await button('Activer le son').click();
+  await expect(button('Couper le son')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 25_000 });
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
+
 test('December navigation preserves the previous layout', async ({ page }, info) => {
   test.setTimeout(150_000);
   const { previous, errors } = await prepareDecemberTour(page);
