@@ -777,7 +777,9 @@ export async function openChristmasViewer(canvas, {
     const { drag, hit, grip, moved, placement, film: grabbedFilm, inspect, sx, sy } = gesture;
     gesture = null;
     orbit.enabled = mode !== 'walk';
-    if (inspect && !moved && Math.hypot(e.clientX - sx, e.clientY - sy) <= 6 && focus.pick(pointerRay(e)) === inspect) {
+    // An immediately released capture can skip lostpointercapture entirely.
+    if (inspect && !moved && canvas.hasPointerCapture(e.pointerId) &&
+        Math.hypot(e.clientX - sx, e.clientY - sy) <= 6 && focus.pick(pointerRay(e)) === inspect) {
       focus.open(inspect);
       return;
     }
@@ -965,6 +967,11 @@ export async function openChristmasViewer(canvas, {
           onFocusChange?.(state);
         },
       });
+      // A second finger may land outside the canvas. Cancel only the
+      // inspection tap so navigation and editor gestures remain independent.
+      listen(document, 'pointerdown', (event) => {
+        if (gesture && gesture.id !== event.pointerId) gesture.inspect = false;
+      }, true);
       listen(canvas, 'wheel', () => { if (gesture) gesture.inspect = false; }, { passive: true });
     }
     orbit.addEventListener('change', () => {

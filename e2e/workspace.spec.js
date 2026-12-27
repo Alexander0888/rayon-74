@@ -407,6 +407,12 @@ test('December Golden inspection opens only from the price sign and preserves or
   await tap(...await point(null, 'blush-15'));
   await expect(stage).not.toHaveAttribute('data-focus');
   if (info.project.name === 'desktop') {
+    // Releasing a pending capture need not emit lostpointercapture.
+    await page.evaluate(() => document.addEventListener('pointerdown', (event) => {
+      event.target.releasePointerCapture(event.pointerId);
+    }, { once: true }));
+    await tap(x, y);
+    await expect(stage).not.toHaveAttribute('data-focus');
     const normalCursor = await canvas.evaluate((el) => getComputedStyle(el).cursor);
     await page.mouse.move(x, y);
     await expect(canvas).toHaveCSS('cursor', normalCursor);
@@ -419,6 +425,20 @@ test('December Golden inspection opens only from the price sign and preserves or
     await page.getByRole('button', { name: 'Recentrer la vue' }).click();
     await page.getByRole('button', { name: 'À pied', exact: true }).click();
     await page.keyboard.press('ArrowDown');
+  } else if (info.project.name === 'tablet-large') {
+    // A second touch on the heading never reaches the WebGL canvas.
+    const cdp = await page.context().newCDPSession(page);
+    const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const first = { x, y, id: 1 };
+    const second = { x: heading.x + 8, y: heading.y + 8, id: 2 };
+    try {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first, second] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await cdp.detach();
+    }
+    await expect(stage).not.toHaveAttribute('data-focus');
   }
   await tap(...await point());
   await expect(stage).toHaveAttribute('data-focus', /opening|inspect/, { timeout: 30_000 });
