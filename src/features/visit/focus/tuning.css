@@ -52,6 +52,7 @@
 }
 .focus-presets button:first-child { border-color: var(--noel-green); background: var(--noel-green); color: #fff; }
 .focus-presets button:hover { box-shadow: inset 0 0 0 1px var(--noel-green); }
+.noel-stage:has([data-planet]) .focus-tuner { visibility: hidden; }
 .focus-tuner textarea { width: 100%; margin-top: 8px; }
 .noel-page[data-fullscreen] .focus-tuner { top: calc(var(--noel-ui-top) + 56px); max-height: calc(100% - 148px); }
 @media (max-width: 700px) {

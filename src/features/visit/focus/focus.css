@@ -149,10 +149,8 @@
   .focus-tools .focus-gather { padding: 0 8px; font-size: 12px; }
 }
 
-/* Preserve the measured galaxy insets and the development panel while
-   the camera is away. Only the compact flight controls remain interactive. */
-.focus-tools[data-planet] :is(.focus-heading, .focus-zoom),
-.noel-stage:has([data-planet]) .focus-tuner { visibility: hidden; }
+/* Keep the galaxy insets while only the flight controls are interactive. */
+.focus-tools[data-planet] :is(.focus-heading, .focus-zoom) { visibility: hidden; }
 .noel-stage:has([data-planet]) .noel-canvas { cursor: default; }
 .focus-tools[data-planet] .focus-orbit {
   width: max-content;

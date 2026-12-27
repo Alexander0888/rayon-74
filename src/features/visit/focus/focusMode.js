@@ -225,7 +225,6 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     get active() { return Boolean(active); },
     pick, resize, draw, open, close: () => close(), dispose: () => finish(true),
     resetLens() { lens = null; },
-    replay: () => close(true),
     gather: () => gather(),
     nextView: () => active?.action?.nextView(),
     toggleSound: () => active?.action?.toggleSound(),
@@ -238,13 +237,17 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     },
     resetView: () => active?.controls.reset(),
     magnify: (factor) => active?.controls.magnify(factor),
-    setInset(next) {
-      if (!active) return;
-      active.panel = next;
-      redraw();
-    },
-    tune(patch) { settings = { ...settings, ...patch }; notify(); },
     pause,
-    reset() { settings = defaults; paused = false; active?.controls.reset(); notify(); },
+    // The tuning panel is only loaded by the local development build.
+    ...(import.meta.env.DEV && {
+      replay: () => close(true),
+      setInset(next) {
+        if (!active) return;
+        active.panel = next;
+        redraw();
+      },
+      tune(patch) { settings = { ...settings, ...patch }; notify(); },
+      reset() { settings = defaults; paused = false; active?.controls.reset(); notify(); },
+    }),
   };
 }
