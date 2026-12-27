@@ -1549,3 +1549,42 @@ test('Golden, a detached wheel at 5.37 and Golden again share one tour and one r
   expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
   expect(errors).toEqual([]);
 });
+
+test('keyboard focus on the fullscreen cart slider keeps the canvas in place', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await observeCart(page);
+  const { errors } = await prepareDecemberTour(page);
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await page.goto('/#/visit/decembre?vue=exotiques');
+  const canvas = page.locator('.noel-canvas');
+  const slider = page.getByRole('slider', { name:'Position du mécanisme' });
+  await expect(canvas).toHaveAttribute('data-ready','true',{timeout:90_000});
+  const [x,y] = await page.evaluate(()=>window.cartPoint([.498,.398,.469]));
+  if (info.project.use.hasTouch) await page.touchscreen.tap(Math.round(x),Math.round(y));
+  else await page.mouse.click(x,y);
+  const stage = page.locator('.noel-page');
+  await expect(stage).toHaveAttribute('data-focus','inspect');
+  await page.locator('.focus-tools').getByRole('button',{name:'Plein écran',exact:true}).click();
+  await expect(stage).toHaveAttribute('data-fullscreen',/.+/);
+  await canvas.press('Enter');
+  await expect(slider).toHaveAttribute('aria-valuetext','7,00 sur 7');
+  const before = await canvas.boundingBox();
+  if (info.project.name === 'desktop') await page.keyboard.press('Tab');
+  else await slider.focus();
+  await expect(slider).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(slider).toHaveAttribute('aria-valuetext','6,00 sur 7');
+  expect(await canvas.boundingBox()).toEqual(before);
+  const track = await slider.evaluate(input => {
+    const box = input.getBoundingClientRect(), bar = input.parentElement.getBoundingClientRect();
+    return { height:box.height, offset:box.top+box.height/2-bar.top-bar.height/2 };
+  });
+  expect(track.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(track.offset)).toBeLessThan(.5);
+  await canvas.press('2');
+  await expect(page.locator('.focus-tools')).toHaveAttribute('data-wheel','open',{timeout:15_000});
+  await page.keyboard.press('Escape');
+  await expect(slider).toHaveAttribute('aria-valuetext','6,00 sur 7');
+  expect(await canvas.boundingBox()).toEqual(before);
+  expect(errors).toEqual([]);
+});

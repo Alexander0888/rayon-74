@@ -51,8 +51,10 @@
 .rim-track i:first-child,.rim-track i:nth-child(8) { height: 13px; top: -5.5px; }
 .rim-track input {
   position:absolute; margin: 0; padding: 0;
-  width: calc(100% + 16px); height: 38px;
-  left:-8px; top:-18px; background:none; border:none;
+  width: calc(100% + 16px); height: 44px;
+  /* Centre the entire touch target so Tab cannot scroll the stage. */
+  left: -8px; top: 50%; transform: translateY(-50%);
+  background: none; border: none;
   appearance: none; cursor: ew-resize; touch-action: none;
 }
 .rim-track input::-webkit-slider-thumb {
