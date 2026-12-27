@@ -191,7 +191,7 @@ function stemGeometry(paths, random) {
   return stems;
 }
 
-function makeFoliage(seed) {
+function makeFoliage(seed, reduce) {
   const random = randomFrom(seed);
   const leaves = [], stems = [], pose = new THREE.Object3D(), point = new THREE.Vector3();
   const baseColor = new THREE.Color();
@@ -229,6 +229,8 @@ function makeFoliage(seed) {
   const foliage = mergeGeometries(parts);
   parts.forEach((part) => part.dispose());
   foliage.name = 'Rampon · feuilles et tiges';
+  // At aisle distance the half-millimetre petioles are occluded by leaves.
+  reduce?.(foliage, Array(leaves.length).fill([4,8]));
   return foliage;
 }
 
@@ -277,4 +279,10 @@ export function fillRamponCrate(model, m, random) {
     pack.put(greens[(row + col * 2) % greens.length], leaf, [0, 0, 0]);
     pack.put(shell, plastic, [0, 0, 0]);
   }
+}
+
+// The December rack uses the same mould, lid and leaves in deeper rows.
+export function ramponTray(m, reduce) {
+  const { leaf, plastic } = materials(m);
+  return { leaf, plastic, shell: makeBarquette(), foliage: [1801, 7387, 4919].map(seed => makeFoliage(seed, reduce)) };
 }
