@@ -138,6 +138,7 @@ export function makeSaladCrates(m, materials, fillEndives) {
     const random = randomFrom(7437 + index * 609);
     const model = new Model();
     const fill = primeurs?.[type];
+    const packed = fillEndives && (type === 'mini-endive' || type === 'endive');
     crateShell(model, fill ? { ...assets, bottom: primeurs.bottom } : assets);
     if (fill) fill(model, random, assets);
     else if (type === 'trio') fillTrioLivingCrate(model, trio, random);
@@ -153,17 +154,15 @@ export function makeSaladCrates(m, materials, fillEndives) {
     else if (type === 'swiss-cucumber') fillConcombreNostranoCrate(model, m);
     else if (type.includes('cucumber')) cucumbers(model, assets, type, random);
     else if (type === 'radicchio') fillRadicchioCrate(model, m, random);
-    else if (fillEndives && (type === 'mini-endive' || type === 'endive')) fillEndives(model, m, type, random);
+    else if (packed) fillEndives(model, m, type, random);
     else if (type === 'mini-endive') fillMiniEndiveCrate(model, m, random);
     else if (type === 'endive') fillSwissDivaCrate(model, m, random);
     else if (type === 'spring-onion') fillSpringOnionCrate(model, m, random);
     else if (type === 'radish') fillRadishCrate(model, assets.radish, random);
     else heads(model, assets, type, random);
-    if (fill) {
-      // Clip the stem to the rear rail, clear of the higher stock.
-      model.box(assets.lip, [-.073, .133, -.278], [.031, .009, .028]);
-      rackCard(model, assets, type, { y: .201, z: -.272 });
-    } else rackCard(model, assets, type, { y: 0.180, z: -0.263 });
+    // Bridge the rear rail and the stem at either card height.
+    if (fill || packed) model.box(assets.lip, [-.073, .133, -.278], [.031, .009, .028]);
+    rackCard(model, assets, type, fill ? { y: .201, z: -.272 } : { y: .180, z: -.263 });
     return fill ? primeurs.finish(model, saladIds[index]) : model.finish(saladIds[index]);
   });
 }

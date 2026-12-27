@@ -18,9 +18,12 @@ export function primeurStock(stock, textures) {
   const m = produceMaterials(stock, textures);
   const cucumbers = (type) => (model, random, assets) => cucumberCrate(model, stock, random, type, assets);
   return {
-    // The side and end ribs project 2.5 and 2 mm beyond each rail.
-    // They also enclose the tilted salad card (292.84 mm behind the centre).
-    saladFloor: { width: crateSize.width + 0.005, depth: crateSize.depth + 0.004 },
+    // Both racks use the same shell. Its ribs extend 2.5 mm at each
+    // side and 2 mm at each end, beyond the tilted cards and clips.
+    rackOptions: {
+      floorDimensions: { width: crateSize.width + 0.005, depth: crateSize.depth + 0.004 },
+      pickSurfaces: true,
+    },
     bottom: stock.paint(0x11130f, 0.943),
     bunch: (model, random) => bunchCrate(model, m, random),
     radish: (model, random, assets) => radishCrate(model, m, random, assets),

@@ -45,7 +45,7 @@ export async function createCarrotDisplay(m, work, renderer, signal, {
   }
   const crates = createRackCrateEditor({
     root, stand, slots: cells, types: crateTypes, models, proxy, bounds,
-    ids: carrotCrateIds, pickSurfaces: Boolean(primeurs),
+    ids: carrotCrateIds, ...primeurs?.rackOptions,
   });
   return {
     root, crates, fixtures: [

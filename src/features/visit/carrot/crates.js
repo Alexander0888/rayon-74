@@ -85,11 +85,13 @@ function packages(model, assets, type, random) {
   }
 }
 
-function shelfLabel(model, assets, index, random, clipped) {
+function shelfLabel(model, assets, index, random, { clipped, packed }) {
   const z = -d / 2 + 0.023;
   const x = (random() - 0.5) * 0.065;
   if (clipped) model.box(assets.lip, [x, h+.002, -.278], [.033, .009, .027]);
-  model.box(assets.plastic, [x, h + 0.011, z], [0.021, 0.050, 0.012]);
+  // Extend the top of the post into the tilted frame without lowering its foot into the bags.
+  const postHeight = packed ? 0.064 : 0.050;
+  model.box(assets.plastic, [x, h - 0.014 + postHeight / 2, z], [0.021, postHeight, 0.012]);
   const tag = model.child([x, 0.188, z + 0.006], [-0.20, (random() - 0.5) * 0.15, (random() - 0.5) * 0.19]);
   tag.put(rounded, assets.lip, [0, 0, 0], [0.134, 0.093, 0.005]);
   tag.put(atlasUV(plane.clone(), index, columns, 1, 0.021, 0.026), assets.label, [0, 0, 0.003],
@@ -114,17 +116,20 @@ export function makeCrateModels(m, textures, full = false, primeurs, packs) {
     const random = randomFrom(28329 + index * 753);
     const model = new Model();
     const fill = primeurs?.[type];
+    const pack = packs?.[type];
     crateShell(model, fill ? { ...assets, bottom: primeurs.bottom } : assets);
     if (fill) fill(model, random);
     else if (type === 'loose') fillLooseCarrots(model, loose, random);
     else if (type === 'bunch') fillBunchCarrotCrate(model, m, textures['bunch-carrot-skin'], random, full);
-    else if (packs?.[type]) packs[type](model, index);
+    else if (pack) pack(model, index);
     else packages(model, assets, type, random);
     if (index < columns) {
       const seed = shelfLabelSeeds[type];
-      shelfLabel(model, assets, index, seed === undefined ? random : randomFrom(seed), Boolean(fill));
+      shelfLabel(model, assets, index, seed === undefined ? random : randomFrom(seed), {
+        clipped: Boolean(fill || pack), packed: Boolean(pack),
+      });
     }
     if (fill) return primeurs.finish(model, type);
-    return packs?.[type] ? packs.finish(model, type) : model.finish(type);
+    return pack ? packs.finish(model, type) : model.finish(type);
   });
 }

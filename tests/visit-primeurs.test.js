@@ -8,6 +8,8 @@ import { localOffset } from '../src/features/visit/floorGeometry.js';
 import { carrotCrateIds, carrotStand, cells, crateTypes } from '../src/features/visit/carrot/layout.js';
 import { crateShell, makeCrateModels } from '../src/features/visit/carrot/crates.js';
 import { rackCard } from '../src/features/visit/salads/details.js';
+import { makeSaladCrates } from '../src/features/visit/salads/produce.js';
+import { packEndives } from '../src/features/visit/room/emballages/endives.js';
 import { createRackCrateEditor } from '../src/features/visit/carrot/rackCrateEditor.js';
 import { saladIds, saladSlots, saladStand, saladTypes } from '../src/features/visit/salads/layout.js';
 import { shiftMarket } from '../src/features/visit/salads/marketPosition.js';
@@ -19,10 +21,11 @@ import { radishPile } from '../src/features/visit/room/primeurs/radishes.js';
 import { roundPile } from '../src/features/visit/room/primeurs/round.js';
 import { cucumberPile } from '../src/features/visit/room/primeurs/cucumbers.js';
 
+const crateTextures = Object.fromEntries(['bag', 'organic', 'mixed', 'beans', 'shelf-labels'].map(key => [key, new THREE.Texture()]));
 const stock = {
-  textures: { 'salad-radicchio-relief': new THREE.Texture(), 'salad-radicchio-skin': new THREE.Texture() },
-  paint: (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness }),
-  material: (options) => new THREE.MeshStandardMaterial(options),
+  textures: { paper: new THREE.Texture(), 'salad-radicchio-relief': new THREE.Texture(), 'salad-radicchio-skin': new THREE.Texture() },
+  paint: (color, roughness = 0.57) => new THREE.MeshStandardMaterial({ color, roughness }),
+  material: (options, physical) => physical ? new THREE.MeshPhysicalMaterial(options) : new THREE.MeshStandardMaterial(options),
 };
 const fresh = primeurStock(stock, { epiderme: new THREE.Texture(), nervures: new THREE.Texture() });
 const carrotSeed = (i) => randomSource(28329 + i * 753);
@@ -195,11 +198,11 @@ test('the distant level uses the same produce, UVs and colours with fewer triang
 
 test('the side view picks the visible carrot tops and loose carrots without filling gaps between them', () => {
   const root = new THREE.Group();
-  const models = makeCrateModels(stock, {}, true, fresh);
+  const models = makeCrateModels(stock, crateTextures, true, fresh);
   root.add(...models);
   const stand = { ...carrotStand, ...inRoom(shiftMarket(carrotStand)) };
   const editor = createRackCrateEditor({
-    root, stand, slots: cells, types: crateTypes, models, ids: carrotCrateIds, proxy: new THREE.Group(), pickSurfaces: true,
+    root, stand, slots: cells, types: crateTypes, models, ids: carrotCrateIds, proxy: new THREE.Group(), ...fresh.rackOptions,
     bounds: roomPlan().bounds,
   });
 
@@ -244,13 +247,13 @@ test('the rotated salad crate clears the wall with both its tilted price card an
   const models = saladIds.map(() => new THREE.Group());
   models[0] = fresh.finish(model, saladIds[0]);
   const bounds = new THREE.Box3().setFromObject(models[0]);
-  assert.ok(Math.max(-bounds.min.x, bounds.max.x) <= fresh.saladFloor.width / 2 + 1e-7);
-  assert.ok(Math.max(-bounds.min.z, bounds.max.z) <= fresh.saladFloor.depth / 2 + 1e-7);
+  assert.ok(Math.max(-bounds.min.x, bounds.max.x) <= fresh.rackOptions.floorDimensions.width / 2 + 1e-7);
+  assert.ok(Math.max(-bounds.min.z, bounds.max.z) <= fresh.rackOptions.floorDimensions.depth / 2 + 1e-7);
   const root = new THREE.Group();
   root.add(...models);
   const editor = createRackCrateEditor({
     root, stand: saladStand, slots: saladSlots, types: saladTypes, models, ids: saladIds,
-    proxy: new THREE.Group(), kind: 'salad-crate', floorDimensions: fresh.saladFloor, bounds: roomPlan().bounds,
+    proxy: new THREE.Group(), kind: 'salad-crate', ...fresh.rackOptions, bounds: roomPlan().bounds,
   });
   const wall = { x: 0.48, z: -0.06, w: 0.85, d: 0.12 };
   const drop = (z) => editor.destination(
@@ -359,5 +362,119 @@ test('close-up viewpoints stay in rack coordinates, with walking starts in front
       assert.ok(start.z > stand.d / 2 + 0.48 && start.z < 1.34);
       assert.ok(v.frameWidth > 0.4);
     }
+  }
+});
+
+// Render the two packages and their neighbours without requiring a canvas for the printed labels.
+function endiveModels() {
+  const primeurs = { ...fresh };
+  for (const type of saladTypes) {
+    if (fresh[type] && type !== 'radish' && type !== 'spring-onion') primeurs[type] = () => {};
+  }
+  const material = stock.paint(0xffffff);
+  const wraps = { paper: material, leaf: material, contact: material, film: material, ink: material };
+  return makeSaladCrates(stock, {
+    primeurs, plastic: material, base: material, lip: material, cards: material,
+    cardFaces: new Map(saladTypes.map(type => [type, new THREE.PlaneGeometry()])),
+    radish: { skin: material },
+  }, (model, m, type, random) => packEndives(model, wraps, type === 'mini-endive', random));
+}
+
+test('visible endive packs win over the pick boxes of the neighbouring row for both clicks and swaps', () => {
+  const root = new THREE.Group(), models = endiveModels();
+  root.add(...models);
+  const editor = createRackCrateEditor({
+    root, models, stand: { ...saladStand, ...inRoom(saladStand) }, ids: saladIds, slots: saladSlots,
+    types: saladTypes, kind: 'salad-crate', proxy: new THREE.Group(), pickHeight: 0.258, ...fresh.rackOptions,
+  });
+  const views = roomViews();
+  const source = saladIds.indexOf('salad-trio-back');
+  try {
+    for (const [key, x, y, expected] of [
+      ['endivesEmballage', 688, 472, 'salad-mini-endive'],
+      ['radisEtOignons', 720, 280, 'salad-mini-endive'],
+      ['radisEtOignons', 592, 504, 'salad-endive'],
+      ['radisEtOignons', 528, 600, 'salad-endive'],
+      ['endivesCrunchi', 144, 856, 'salad-endive'],
+    ]) {
+      const { eye, target, fov } = views[key];
+      const camera = new THREE.PerspectiveCamera(fov, 1.44);
+      camera.position.set(...eye);
+      camera.lookAt(...target);
+      camera.updateMatrixWorld();
+      const caster = new THREE.Raycaster();
+      caster.setFromCamera({ x: x / 720 - 1, y: 1 - y / 500 }, camera);
+      const index = saladIds.indexOf(expected);
+      assert.equal(editor.pick(caster.ray)?.item.id, index, key);
+      const swap = editor.destination(caster.ray, source, () => false, []);
+      assert.equal(swap?.locations[source].slot, index, key);
+      assert.equal(swap.locations[index].slot, source, key);
+    }
+  } finally {
+    editor.dispose();
+  }
+});
+
+function packedCarrotModels() {
+  const skip = () => {};
+  return makeCrateModels(stock, crateTextures, true, fresh, {
+    bag: skip, organic: skip, beans: skip, finish: (model, type) => model.finish(type),
+  });
+}
+
+test('the five price posts bridge the rear rail and the tilted card', () => {
+  const carrots = packedCarrotModels(), salads = endiveModels();
+  const priced = ['carrot-bag-a', 'carrot-organic-a', 'carrot-beans-a'].map(id => carrots[carrotCrateIds.indexOf(id)]);
+  for (const model of [...priced, salads[saladIds.indexOf('salad-mini-endive')], salads[saladIds.indexOf('salad-endive')]]) {
+    const cardSpace = new THREE.Matrix4();
+    const parts = [];
+    model.traverseVisible(node => {
+      if (!node.isInstancedMesh || !node.geometry.type.endsWith('BoxGeometry')) return;
+      for (let i = 0; i < node.count; i++) {
+        const matrix = new THREE.Matrix4();
+        node.getMatrixAt(i, matrix);
+        if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+        const box = node.geometry.boundingBox.clone().applyMatrix4(matrix);
+        if (box.max.z >= -0.22) continue;
+        if (box.max.y > .22) cardSpace.copy(matrix).invert();
+        parts.push(box);
+      }
+    });
+    const rail = parts.find(b => b.max.x > .15 && b.max.y > .13);
+    const clip = parts.find(b => b.min.y > .12 && b.max.y < .14);
+    const post = parts.find(b => b.min.y < .12 && b.max.y > .15);
+    const card = parts.find(b => b.max.y > .22);
+    assert.ok(rail && clip && post && card, model.name);
+    assert.ok(rail.intersectsBox(clip) && clip.intersectsBox(post), model.name);
+    // A world-aligned box alone can hide a gap behind a tilted sign.
+    const localPost = post.clone().applyMatrix4(cardSpace);
+    assert.ok(localPost.max.z > -0.5 && localPost.min.z < 0.5 && post.intersectsBox(card), model.name);
+  }
+});
+
+test('the floor footprint includes the side and rear ribs of the December carrot and bean crates', () => {
+  const root = new THREE.Group(), models = packedCarrotModels();
+  root.add(...models);
+  const editor = createRackCrateEditor({
+    root, models, stand: carrotStand, slots: cells, types: crateTypes, ids: carrotCrateIds,
+    proxy: new THREE.Group(), bounds: roomPlan().bounds, ...fresh.rackOptions,
+  });
+  const wall = { x: 0.48, z: -0.06, w: 0.85, d: 0.12 };
+  try {
+    for (const [index, type] of crateTypes.entries()) {
+      if (!['bag', 'organic', 'beans'].includes(type)) continue;
+      const drop = z => editor.destination(
+        new THREE.Ray(new THREE.Vector3(.48, 2, z), new THREE.Vector3(0, -1, 0)), index, () => false, [wall],
+      );
+      editor.load({ [carrotCrateIds[index]]: { x: .48, z: .95, yaw: 0 } });
+      assert.equal(drop(.292403), null, type);
+      assert.equal(drop(.2939), null, type);
+      editor.commit(drop(.2941).locations);
+      const [box] = editor.floorCrates();
+      assert.ok(box.w >= .393 && box.d >= .588 && box.z >= box.d / 2);
+      assert.equal(editor.rotate(index, 1, [wall]), null);
+    }
+  } finally {
+    editor.dispose();
   }
 });

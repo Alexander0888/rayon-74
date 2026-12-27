@@ -51,10 +51,10 @@ export async function createSaladDisplay(m, renderer, signal, { bounds = departm
     node.userData.hudTargets = [{ id, product: saladCrateProduct(id), top: [0, box.max.y + 0.025, 0], box }];
   });
 
-  function registerRack({ stand, rack, slots, types, ids, models, kind, dimensions, floorDimensions, pickHeight, height }) {
+  function registerRack({ stand, rack, slots, types, ids, models, kind, dimensions, rackOptions, pickHeight, height }) {
     root.add(rack.group, ...models);
     const editor = createRackCrateEditor({
-      root, stand, slots, types, models, kind, dimensions, floorDimensions, pickHeight, ids, proxy: rack.proxy, bounds,
+      root, stand, slots, types, models, kind, dimensions, pickHeight, ids, proxy: rack.proxy, bounds, ...rackOptions,
     });
     const fixture = { ...stand, node: rack.group, height, proxy: rack.proxy, overhangs: rack.overhangs, follow: editor.setStandPose };
     return { editor, fixture };
@@ -62,7 +62,7 @@ export async function createSaladDisplay(m, renderer, signal, { bounds = departm
 
   const racks = [
     registerRack({ stand: saladStand, rack: salad, slots: saladSlots, types: saladTypes, ids: saladIds,
-      models: saladModels, kind: 'salad-crate', floorDimensions: primeurs?.saladFloor, pickHeight: saladPickHeight, height: 1.23 }),
+      models: saladModels, kind: 'salad-crate', rackOptions: primeurs?.rackOptions, pickHeight: saladPickHeight, height: 1.23 }),
     registerRack({ stand: fungi, rack: mushroom, slots: mushroomSlots, types: mushrooms?.types ?? mushroomTypes, ids: mushroomIds,
       models: mushrooms ? mushrooms.makeCrates(materials) : makeMushroomCrates(m, materials),
       kind: 'mushroom-crate', dimensions: mushroomCrateSize, pickHeight: mushrooms ? .24 : .205, height: mushrooms ? 1.21 : 1.15 }),
