@@ -106,10 +106,11 @@ export function makeRack(m, wood, stand) {
     bed.box(folds, [0, -0.029, z], [totalWidth + 0.02, 0.039, 0.028]);
   }
 
-  group.add(structure.finish('Chêne et acier'));
-
-  addBedProxy(proxy, invisible, stand);
-  return { group, proxy, overhangs: attachDispensers(group, m, stand) };
+  const frame = structure.finish('Chêne et acier');
+  group.add(frame);
+  // A solid approximation would close the gaps above the lower crates.
+  if (!stand.pickStructure) addBedProxy(proxy, invisible, stand);
+  return { group, proxy: stand.pickStructure ? frame : proxy, overhangs: attachDispensers(group, m, stand) };
 }
 
 export function addBedProxy(proxy, material, { w, d, y, slope, lowerShelf }) {

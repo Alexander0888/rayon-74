@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { decemberVisit, departmentVisit } from '../src/content/fr.js';
 import { makeRack } from '../src/features/visit/carrot/fixtures.js';
-import { islandRolls } from '../src/features/visit/equipment/layout.js';
+import { createCameraNavigation } from '../src/features/visit/christmas/cameraNavigation.js';
+import { makeScale, scaleBounds } from '../src/features/visit/equipment/balance.js';
+import { islandRolls, scaleSize } from '../src/features/visit/equipment/layout.js';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
 import { defaultDecemberLayout, parseLayout } from '../src/features/visit/layoutStorage.js';
 import { room, roomPlan, roomViews } from '../src/features/visit/room/plan.js';
@@ -25,11 +28,11 @@ const map = new THREE.Texture();
 const m = bulbMaterials(stock, { skins: map, packs: map, slates: map, onions: new THREE.Texture() });
 const [x, z, yaw, columns] = room.stands.potatoes;
 const stand = { id: 'potatoes', x, z, yaw, columns, w: 2.5, d: 1.25, y: 0.68, slope: 0.35,
-  openBase: true, lowerShelf: bottom, cheek: [0.611, 1.063], dispensers: islandRolls.potatoes };
+  openBase: true, pickStructure: true, lowerShelf: bottom, cheek: [0.611, 1.063], dispensers: islandRolls.potatoes };
 const { group, proxy, overhangs } = makeRack(stock, null, stand);
 const root = new THREE.Group();
 root.add(group);
-const { editors, copyStock } = fillBulbs(root, group, stand, proxy, room.bounds, m);
+const { editors, copyStock, overhangs: extra = [], overhangDistance } = fillBulbs(root, group, stand, proxy, room.bounds, m);
 const node = (p) => root.getObjectByName(p.productId);
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.00001, a + ' ≠ ' + b);
 
@@ -259,4 +262,79 @@ test('the French viewpoints track the stand while their walking starts stay in f
       assert.ok(views[key].start.x < plan.stands.potatoes[0] - 1, key);
     }
   }
+});
+
+const rack = { ...stand, node: group, proxy, height: 1.23, overhangs: [...overhangs, ...extra], overhangDistance };
+
+test('clicks and exchanges reach the visible crate beside a sign, below the slope and past the tilted scale', (t) => {
+  const scale = makeScale({ scaleSteel: stock.material(), scaleBody: stock.material(), scaleScreen: new THREE.MeshBasicMaterial() });
+  scale.position.set(room.scale.x, 0, room.scale.z);
+  scale.rotation.y = room.scale.yaw;
+  root.add(scale);
+  const fixtures = createFixtureEditor(root, [rack, {
+    id: 'choux-scale', node: scale, ...scaleBounds, ...scaleSize, height: scaleSize.y, pickSurfaces: true,
+  }], room.bounds, {});
+  t.after(() => { fixtures.dispose(); root.remove(scale); });
+  const camera = new THREE.PerspectiveCamera(), orbit = new OrbitControls(camera);
+  const nav = createCameraNavigation({ camera, orbit, fixtures, bounds: room.bounds, showDepartment: true, views: roomViews() });
+  nav.resize(1440, 1000);
+  const caster = new THREE.Raycaster();
+  for (const [view, x, y, number] of [
+    ['oignons', 624, 456, 15], ['missMignonne', 384, 456, 1], ['pommesDeTerre', 768, 456, 15],
+    ['filetsOignons', 960, 456, 26], ['ail', 672, 408, 24], ['basPommesDeTerre', 768, 312, 14],
+    ['patatesDouces', 672, 120, 3], ['coteBalance', 1152, 360, 22],
+  ]) {
+    nav.setPose('free', view, 1440);
+    camera.updateMatrixWorld();
+    root.traverse((node) => { if (node.isLOD) node.update(camera); });
+    caster.setFromCamera({ x: x / 720 - 1, y: 1 - y / 500 }, camera);
+    const ray = caster.ray, id = positions[number - 1].productId;
+    const editor = editors.find((e) => e.ids.includes(id));
+    const target = editor.ids.indexOf(id), source = target === 0 ? 1 : 0;
+    const hits = editors.map((e) => e.pick(ray)).filter(Boolean).sort((a, b) => a.distance - b.distance);
+    assert.deepEqual(hits[0]?.item, editor.itemById(id), view);
+    assert.ok(hits[0].distance < (fixtures.pick(ray)?.distance ?? Infinity), view);
+    const swap = editor.destination(ray, source, () => false, []);
+    assert.equal(swap?.locations[source].slot, target, view);
+    assert.equal(swap.locations[target].slot, source, view);
+  }
+});
+
+test('floor drops keep the end plates and the rear price clip of each crate and copy clear of the wall', (t) => {
+  t.after(() => editors.forEach((editor) => editor.load({})));
+  const wall = { x: 0.49, z: -0.03, w: 2, d: 0.06 };
+  for (const { productId, type, half } of positions) {
+    const editor = editors.find((e) => e.ids.includes(productId));
+    const drop = (z, id = productId) => editor.destination(
+      new THREE.Ray(new THREE.Vector3(0.49, 3, z), new THREE.Vector3(0, -1, 0)),
+      editor.ids.indexOf(id), () => false, [wall]);
+    const pose = { x: 0.49, z: 0.8, yaw: 0 };
+    editor.load({ [productId]: pose });
+    assert.equal(drop(half ? 0.1463 : 0.2924), null, type);
+    assert.ok(drop(half ? 0.171 : 0.311), type);
+    if (type === 'rougeBio' || type === 'mignonne') {
+      const tight = half ? 0.165 : 0.305;
+      assert.equal(drop(tight), null, type);
+      editor.load({ [productId]: { ...pose, yaw: Math.PI } });
+      assert.ok(drop(tight), type);
+      editor.load({ 'copy-1': pose }, { 'copy-1': productId });
+      assert.equal(drop(tight, 'copy-1'), null, type);
+    }
+    editor.load({});
+  }
+});
+
+test('the front price rail and both loose bags block moving the stand into the stockroom wall', (t) => {
+  const fixtures = createFixtureEditor(root, [rack], room.bounds, {});
+  t.after(() => fixtures.dispose());
+  const z = -1.894;
+  const fits = (x, offset) => fixtures.fitsAmong(fixtures.entries.get(stand.id), { x, z, yaw: -Math.PI / 2 },
+    [{ x: 0.03, z: z + offset, w: 0.06, d: 0.35 }]);
+  assert.equal(fits(0.71458, 0), false);
+  assert.equal(fits(0.76, 0), true);
+  for (const side of [-1, 1]) {
+    assert.equal(fits(0.76, side * 1.268), false);
+    assert.equal(fits(0.81057, side * 1.268), true);
+  }
+  assert.equal(fixtures.floorObstacles().length, 1);
 });

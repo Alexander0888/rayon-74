@@ -12,7 +12,7 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
   const locations = new Map();
   const entries = new Map();
   const point = new THREE.Vector3(), localRay = new THREE.Ray(), caster = new THREE.Raycaster();
-  const padded = new THREE.Box3();
+  const padded = new THREE.Box3(), hits = [];
   const outlineBox = new THREE.BoxGeometry(1, 1, 1);
   outlineBox.translate(0, 0.5, 0);
   const material = new THREE.LineBasicMaterial({ color: 0xffd079, toneMapped: false });
@@ -130,6 +130,14 @@ export function createFixtureEditor(root, specs, bounds, saved, copies = {}) {
         for (const box of spec.projecting) {
           if (localRay.intersectBox(box, point)) distance = Math.min(distance, point.distanceTo(localRay.origin));
         }
+      }
+      // Confirm a coarse hit on tilted or open equipment against the active detail level.
+      if (spec.pickSurfaces && distance < limit) {
+        caster.ray.copy(ray);
+        hits.length = 0;
+        spec.node.traverseVisible((node) => { if (node.isMesh) node.raycast(caster, hits); });
+        distance = Infinity;
+        for (const hit of hits) distance = Math.min(distance, hit.distance);
       }
       if (distance >= limit) continue;
       limit = distance;

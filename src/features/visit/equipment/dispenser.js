@@ -175,6 +175,24 @@ function dispenserParts(side, style, far) {
   return { housing, mount: mounts[side], ...rolls.get(style) };
 }
 
+// The loose sheet changes shape with the film style and detail level.
+export function dispenserExtents({ side, film, x, y, z }) {
+  const bounds = new THREE.Box3();
+  for (const far of [false, true]) {
+    const { sheet } = dispenserParts(side, film, far);
+    if (!sheet.boundingBox) sheet.computeBoundingBox();
+    bounds.union(sheet.boundingBox);
+  }
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  return [
+    { x: x + center.x, z: z + center.z, w: size.x, d: size.z,
+      base: y + bounds.min.y, height: y + bounds.max.y },
+    // Include both the lower mounting plate and the wider bridge behind the housing.
+    { x, z: z - 0.118, w: 0.064, d: 0.096, base: y - 0.568, height: y + 0.055 },
+  ];
+}
+
 // Collision boxes cover empty gaps around the roll but miss part of its
 // steel mount. Use the same visible surfaces for clicks and drop blockers.
 // The loose sheet has its own drag handler.

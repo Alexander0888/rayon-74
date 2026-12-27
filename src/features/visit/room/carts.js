@@ -46,7 +46,7 @@ export function cartsAndScales(m, place, vegetables, pumpkins, fruit) {
   place('gift-cart', giftCart(m, vegetables, gift.size), gift, 2.144 * gift.size[0], 1.126 * gift.size[2], 1.61);
   for (const [id, pose] of Object.entries(islandScales(room))) {
     place(id, makeScale(m, pose.sample), pose, scaleSize.w, scaleSize.d, scaleSize.y,
-      { type: 'scale', ...scaleBounds });
+      { type: 'scale', ...scaleBounds, pickSurfaces: id === 'choux-scale' });
   }
   const nuts = new Model();
   place('pumpkin-baskets', pumpkins, { x: market.x + 5.521, z: north + 0.687 }, 1.09, 1.101, 1.071);

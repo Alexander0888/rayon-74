@@ -1,8 +1,9 @@
 import { Model, randomSource } from '../../model.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { finishDisplay } from '../champignons/surface.js';
+import { crateSize } from '../../carrot/layout.js';
 import { halfSize, positions } from './layout.js';
-import { chassis, crate, railLabels } from './rack.js';
+import { chassis, crate, floorDepth, rackDistance, rackOverhangs, railLabels } from './rack.js';
 import { looseSkins } from './recipe.js';
 import { looseCrate } from './loose.js';
 import { fillPacks, paperTypes } from './packs.js';
@@ -12,11 +13,13 @@ import { isLooseOnion } from './onions.js';
 export function makeBulbCrate(spec, m) {
   if (isLooseOnion(spec.type)) m = { ...m, ...m.onions };
   const model = new Model(), random = randomSource(12407 + 897 * positions.indexOf(spec));
-  crate(model, m, spec, random);
+  const rear = crate(model, m, spec, random);
   if (spec.type in looseSkins) looseCrate(model, m, spec, random);
   else if (paperTypes.includes(spec.type)) fillPacks(model, m, spec.type, random);
   else fillNets(model, m, spec, random);
-  return finishDisplay(model, spec.productId, m, true, { distance: 1.25, hysteresis: 0 });
+  const group = finishDisplay(model, spec.productId, m, true, { distance: 1.25, hysteresis: 0 });
+  if (rear) group.userData.rearExtent = rear;
+  return group;
 }
 
 export function fillBulbs(root, group, stand, proxy, bounds, m) {
@@ -34,7 +37,9 @@ export function fillBulbs(root, group, stand, proxy, bounds, m) {
       root, proxy, models, bounds, kind,
       stand: { ...stand, slope: deck.slope, y: deck.y + lift / Math.cos(deck.slope) },
       slots: slots.map((p) => ({ ...p, z: p.z + lift * Math.tan(deck.slope) })),
-      dimensions: half ? halfSize : undefined, pickHeight: foot ? 0.192 : 0.21,
+      dimensions: half ? halfSize : crateSize,
+      floorDimensions: { width: crateSize.width, depth: floorDepth(half) },
+      pickSurfaces: 'opaque', overhangDistance: rackDistance,
       onArrange: foot ? railLabels(group, stand, m, slots) : undefined,
       types: slots.map((p) => p.type), ids: slots.map((p) => p.productId),
     });
@@ -58,5 +63,5 @@ export function fillBulbs(root, group, stand, proxy, bounds, m) {
       copy.add(clone);
     });
   }
-  return { editors, copyStock };
+  return { editors, copyStock, overhangs: rackOverhangs(stand), overhangDistance: rackDistance };
 }

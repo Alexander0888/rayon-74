@@ -1,4 +1,7 @@
+import { Box3, Vector3 } from 'three';
 import { Model, cylinder } from '../../model.js';
+import { rollMounts } from '../../equipment/layout.js';
+import { dispenserDistance, dispenserExtents } from '../../equipment/dispenser.js';
 import { assembly } from '../../equipment/geometry.js';
 import { crateSize } from '../../carrot/layout.js';
 import { crateShell } from '../../carrot/crates.js';
@@ -22,9 +25,12 @@ function sign(type) {
 function card(model, m, type, position, rotation) {
   const clip = model.child(position, rotation);
   const h = type.endsWith('Bio') || type === 'mignonne' ? 0.122 : 0.101;
-  clip.box(m.lip, [0, 0, 0], [0.143, h, 0.0045]);
+  const size = [0.143, h, 0.0045];
+  clip.box(m.lip, [0, 0, 0], size);
   clip.box(m.lip, [0, -0.008, -0.006], [0.028, 0.035, 0.01]);
   clip.put(sign(type), m.chalk, [0, 0, 0.0024], [0.141, h - 0.002, 1]);
+  // The back corner depends on both the printed format and the clip's actual tilt.
+  return new Box3().setFromCenterAndSize(new Vector3(), new Vector3(...size)).applyMatrix4(clip.matrix);
 }
 
 // One reusable frame per size for the 26 movable crates. Fold the
@@ -63,12 +69,16 @@ function plasticFrame(m, half) {
   return frame;
 }
 
+// The IFCO plates sit just outside the plastic rim. Half crates scale the whole shell along Z.
+const endPlate = 0.2972;
+export const floorDepth = (half) => half ? endPlate : 2 * endPlate;
+
 export function crate(model, m, spec, random) {
   if (!frames.has(spec.half)) frames.set(spec.half, plasticFrame(m, spec.half));
   const shell = spec.half ? model.child([0, 0, 0], undefined, [1, 1, 0.5]) : model;
   shell.put(frames.get(spec.half), m.bin, [0, 0, 0]);
   for (const side of [-1, 1]) {
-    shell.put(stamp, m.paper, [side * 0.118, 0.061, side * 0.2972],
+    shell.put(stamp, m.paper, [side * 0.118, 0.061, side * endPlate],
       [0.067, 0.016, 1], [0, side > 0 ? 0 : Math.PI, 0], 0xe6dbcb);
   }
   if (!spec.sign) return;
@@ -77,7 +87,34 @@ export function crate(model, m, spec, random) {
   model.box(m.lip, [x, 0.131, z], [0.037, 0.027, 0.012]);
   model.box(m.lip, [x, (0.131 + y) / 2, z], [0.013, y - 0.131, 0.007]);
   model.box(m.lip, [x, y - 0.016, z + 0.009], [0.02, 0.014, 0.029]);
-  card(model, m, spec.type, [x, y, z + 0.021], [-0.835 + 0.057 * random(), 0.116 * (random() - 0.5), 0.078 * (random() - 0.5)]);
+  const frame = card(model, m, spec.type, [x, y, z + 0.021], [-0.835 + 0.057 * random(), 0.116 * (random() - 0.5), 0.078 * (random() - 0.5)]);
+  return -frame.min.z;
+}
+
+// Cover the rail and any upper card turned towards the aisle, even after a swap.
+// Elevated parts must not occupy the floor below the rack.
+export function rackOverhangs(stand) {
+  const boxes = [{ w: 2.4, d: 0.064, z: stand.d / 2 + 0.032, base: 0.485, height: 0.79 }];
+  for (const mount of rollMounts(stand)) boxes.push(...dispenserExtents(mount));
+  // The screw heads stand 0.8 mm proud of the oak cheeks.
+  for (const side of [-1, 1]) {
+    for (const z of [-0.43, 0.38]) {
+      boxes.push({ x: side * stand.w / 2, z, w: 0.002, d: 0.01, base: 0.341, height: 0.351 });
+    }
+  }
+  return boxes;
+}
+
+// Clearance envelopes include empty space. Only solid hardware and visible rail cards
+// block a pointer ray. The loose film has its own interaction.
+export function rackDistance(group, caster) {
+  let distance = dispenserDistance(group, caster);
+  for (const node of group.children) {
+    if (!node.visible || (node.name !== chassisName && !node.name.startsWith('Prix du bas •'))) continue;
+    const hit = caster.intersectObject(node, true)[0];
+    if (hit) distance = Math.min(distance, hit.distance);
+  }
+  return distance;
 }
 
 // Upper clips carry the price of the row *under* them. Keep them out of
@@ -112,6 +149,7 @@ function guard(deck, m, x, z) {
   }
 }
 
+const chassisName = 'Deux chariots à trois caisses';
 export function chassis(group, stand, m) {
   const model = new Model();
   const upper = model.child([0, stand.y, 0], [stand.slope, 0, 0]);
@@ -142,5 +180,5 @@ export function chassis(group, stand, m) {
     for (const dx of [-0.125, 0.125]) lower.box(m.steel, [x + dx, 0, 0.3], [0.04, 0.009, 0.57]);
     lower.box(m.lip, [x, 0.018, 0], [crateSize.width, 0.043, 0.012]);
   }
-  group.add(model.finish('Deux chariots à trois caisses'));
+  group.add(model.finish(chassisName));
 }

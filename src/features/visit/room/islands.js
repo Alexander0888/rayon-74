@@ -50,6 +50,7 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
       openBase: ['potatoes', 'mandarins'].includes(id), dispensers: islandRolls[id] };
     if (id === 'mandarins' || id === 'potatoes') {
       stand.lowerShelf = id === 'mandarins' ? lower : bottom;
+      stand.pickStructure = id === 'potatoes';
       stand.cheek = [0.611, 1.063];
     }
     const { group, proxy, overhangs } = makeRack(materials, wood, stand);
@@ -65,10 +66,9 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
       else if (id === 'berries') side = fillBerries(root, stand, proxy, room.bounds, berries);
       else if (id === 'mandarins') side = fillClementines(root, group, stand, proxy, room.bounds, clementines);
       else if (id === 'potatoes') side = fillBulbs(root, group, stand, proxy, room.bounds, bulbs);
-      else if (id === 'citrus') {
-        side = fillCitrus(root, group, stand, proxy, room.bounds, citrus);
-        fixture.overhangDistance = side.overhangDistance;
-      }
+      else if (id === 'citrus') side = fillCitrus(root, group, stand, proxy, room.bounds, citrus);
+      if (side.overhangs) fixture.overhangs.push(...side.overhangs);
+      if (side.overhangDistance) fixture.overhangDistance = side.overhangDistance;
       display = side.editors;
       fixture.copyStock = side.copyStock;
     }
