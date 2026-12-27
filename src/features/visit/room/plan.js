@@ -2,6 +2,7 @@ import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { standColumns } from './tropical/layout.js';
 import { tomatoViews } from './tomates/layout.js';
 import { clementineViews } from './clementines/layout.js';
+import { citrusViews } from './agrumes/layout.js';
 import { orchardViews } from './verger/layout.js';
 import { dairyViews } from './cremerie/layout.js';
 import { exoticViews } from './exotics/layout.js';
@@ -281,6 +282,7 @@ export function roomViews(plan = room) {
     kiwisEtPommes: fruits(.04, 1.18, 1.81, .047, -.559, .983, 43, 1.69),
     ...berryViews(plan, view),
     ...clementineViews(plan, view),
+    ...citrusViews(plan, view),
     ...exitViews(plan, view),
   };
 }
