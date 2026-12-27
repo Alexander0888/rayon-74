@@ -9,9 +9,10 @@ import { defaultDecemberLayout, parseLayout } from '../src/features/visit/layout
 import { randomSource } from '../src/features/visit/model.js';
 import { room, roomPlan, roomViews } from '../src/features/visit/room/plan.js';
 import { fillClementines } from '../src/features/visit/room/clementines/display.js';
-import { fillPile } from '../src/features/visit/room/clementines/fruit.js';
+import { fillPile, seatedPile } from '../src/features/visit/room/clementines/fruit.js';
 import { clementineViews, lower, positions } from '../src/features/visit/room/clementines/layout.js';
 import { clementineMaterials } from '../src/features/visit/room/clementines/materials.js';
+import { offsets } from '../src/features/visit/room/clementines/seating.js';
 import { bagSizes } from '../src/features/visit/room/clementines/net.js';
 
 const stock = {
@@ -19,7 +20,9 @@ const stock = {
   paint: (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness }),
   textures: {},
 };
-const m = clementineMaterials(stock, { skins: new THREE.Texture(), print: new THREE.Texture() });
+const skins = new THREE.Texture(), relief = new THREE.Texture();
+skins.colorSpace = relief.colorSpace = THREE.SRGBColorSpace;
+const m = clementineMaterials(stock, { skins, relief, print: new THREE.Texture() });
 const [x, z, yaw, columns] = room.stands.mandarins;
 const stand = {
   id: 'mandarins', x, z, yaw, columns, w: 2.5, d: 1.25, y: 0.68, slope: 0.35,
@@ -94,10 +97,79 @@ test('the fruit, shells, mesh and pierced cartons stay stocked at both detail le
   assert.ok(stock.textures['clementine-contact'].image.data.some((v) => v > 65));
 });
 
-test('each loose fruit rests on the crate or another fruit, with no detached top layer', () => {
+test('citrus varieties keep their relief, atlas and local contact data at both distances', () => {
+  assert.equal(m.flesh.map, skins);
+  assert.equal(skins.colorSpace, THREE.SRGBColorSpace);
+  assert.equal(m.flesh.normalMap, relief);
+  assert.equal(relief.colorSpace, THREE.NoColorSpace);
+  assert.equal(relief.wrapS, THREE.RepeatWrapping);
+  const bands = { calabria: 2, alixBio: 2, corse: 2, espagne: 4, tacle: 6 };
+  for (const spec of positions) {
+    const levels = nodes[spec.index].children.find((n) => n.isLOD).levels;
+    for (const { object } of levels) {
+      for (const mesh of object.children) {
+        if (mesh.material !== m.flesh) continue;
+        const { attributes, name } = mesh.geometry;
+        for (const key of ['binOrigin', 'adjacent0', 'adjacent1', 'adjacent2', 'adjacent3']) {
+          assert.equal(attributes[key].count, mesh.count);
+        }
+        if (name !== 'Écorce de clémentine') continue;
+        const band = bands[spec.type];
+        assert.equal(attributes.uv.getX(0), band);
+        assert.ok(attributes.adjacent0.getW(0) > 0);
+        const { uv } = attributes;
+        for (let i = 0; i < uv.count; i++) {
+          assert.ok(uv.getX(i) >= band && uv.getX(i) <= band + 1);
+          assert.ok(uv.getY(i) >= 0 && uv.getY(i) <= 1);
+        }
+      }
+    }
+  }
+});
+
+test('each loose leaf starts on a twig and stays clear of neighbouring fruit', () => {
+  const matrix = new THREE.Matrix4(), point = new THREE.Vector3(), nearest = new THREE.Vector3();
+  for (const spec of positions.filter((s) => s.type === 'calabria')) {
+    const fruit = seatedPile(spec, randomSource(spec.seed));
+    const levels = nodes[spec.index].children.find((n) => n.isLOD).levels;
+    for (const { object } of levels) {
+      const stems = object.children.find((m) => m.geometry.name === 'Rameau');
+      const axes = Array.from({ length: stems.count }, (_, i) => {
+        stems.getMatrixAt(i, matrix);
+        return new THREE.Line3(new THREE.Vector3().applyMatrix4(matrix), new THREE.Vector3(0, 1, 0).applyMatrix4(matrix));
+      });
+      for (const leaf of object.children.filter((n) => n.geometry.name === 'Feuille de clémentinier')) {
+        const { position } = leaf.geometry.attributes;
+        for (let i = 0; i < leaf.count; i++) {
+          leaf.getMatrixAt(i, matrix);
+          const root = point.fromBufferAttribute(position, 0).applyMatrix4(matrix);
+          assert.ok(axes.some((a) => a.closestPointToPoint(root, true, nearest).distanceTo(root) < 0.00001));
+          for (let j = 0; j < position.count; j++) {
+            point.fromBufferAttribute(position, j).applyMatrix4(matrix);
+            for (const f of fruit) {
+              const x = point.x - f.x, y = point.y - f.y, z = point.z - f.z;
+              const d2 = x * x + y * y + z * z;
+              if (d2 > f.r * f.r) continue;
+              const h = x * f.axis.x + y * f.axis.y + z * f.axis.z;
+              assert.ok((d2 - h * h) / (f.r * f.r) + h * h / (f.l * f.l) >= 1);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test('the nominal packing has no detached layer and the mesh corrections only move fruit vertically', () => {
   for (const spec of positions.slice(0, 12)) {
     const fruit = fillPile(spec.type, randomSource(spec.seed));
-    for (const a of fruit) {
+    const seated = seatedPile(spec, randomSource(spec.seed));
+    assert.equal(offsets[spec.seed].length, fruit.length);
+    for (const [i, a] of fruit.entries()) {
+      assert.equal(seated[i].x, a.x);
+      assert.equal(seated[i].z, a.z);
+      assert.equal(seated[i].y, a.y + offsets[spec.seed][i] * 0.0001);
+      assert.ok(Math.abs(seated[i].y - a.y) < a.r / 2);
       let gap = a.y - a.ry - 0.0265;
       assert.ok(gap >= -1e-7 && Math.abs(a.x) + a.rx <= 0.17901 && Math.abs(a.z) + a.rz <= 0.27701);
       for (const b of fruit) {

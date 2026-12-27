@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { loadDisplayTextures } from '../../texture.js';
 import { clearFilm, shape } from '../champignons/surface.js';
 import { crateShadows } from '../choux/shelter.js';
+import { clementineSkin } from './rind.js';
 
-// One texture and contact field for all the parts of a pile. The microstructure
-// of the skin and the veins of the leaves also modulate the reflected lights.
+// Shared with the neighbouring oranges and lemons. Keep their atlas coordinates.
 const regions = {
   peel: [0, 0, 1024, 512], shell: [1024, 0, 512, 512],
   leaf: [0, 512, 768, 256], stem: [768, 512, 256, 256], kraft: [1024, 512, 512, 256],
@@ -29,33 +29,6 @@ export function panel(key) {
     }));
   }
   return cards.get(key);
-}
-
-function rind(stock, map) {
-  const mat = stock.material({
-    map, vertexColors: true, toneMapped: false, roughness: 0.56,
-    bumpMap: map, bumpScale: 0.71, side: THREE.DoubleSide,
-  });
-  mat.customProgramCacheKey = () => 'clementine-peel';
-  mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      bool peel = vMapUv.y > .3333 && vMapUv.x < .6667;
-      bool leaf = vMapUv.y < .3333 && vMapUv.x < .5;
-      vec3 eye = normalize(vViewPosition);
-      vec3 ray = reflect(-eye,normal) * mat3(viewMatrix);
-      float spot = max(0.,max(dot(ray,normalize(vec3(-.42,.85,-.25))),
-                              dot(ray,normalize(vec3(.312,.905,.37)))));
-      float edge = pow(1.-clamp(dot(eye,normal),0.,1.),3.);
-      float gloss = peel ? .9 : leaf ? .31 : .115;
-      float lobe = .084*pow(spot,32.) + .62*smoothstep(.987,.9997,spot) + .033*edge;
-      float visibility = min(1.,max(vColor.r,vColor.g));
-      outgoingLight = .173*diffuseColor.rgb + .805*reflectedLight.directDiffuse
-        + .653*reflectedLight.indirectDiffuse + (.1+.39*gloss)*totalSpecular
-        + vec3(1.,.966,.86)*gloss*lobe*visibility;
-      #include <opaque_fragment>
-    `);
-  };
-  return mat;
 }
 
 // Integrate each diagonal over its screen footprint. Subpixel strands fade
@@ -93,8 +66,12 @@ function netting(stock) {
   return mat;
 }
 
-export function clementineMaterials(stock, { skins, print }) {
-  const flesh = rind(stock, skins);
+const contactField = {
+  textureName: 'clementine-contact', columns: 6, rows: 3, width: 100, depth: 148, density: 218, height: 0.529,
+};
+
+export function clementineMaterials(stock, { skins, print, relief = stock.textures['clementines-relief'] }) {
+  const flesh = clementineSkin(stock, skins, relief, contactField);
   const paper = stock.material({ map: print, roughness: 0.79, toneMapped: false,
     vertexColors: true, side: THREE.DoubleSide });
   paper.customProgramCacheKey = () => 'clementines-print';
@@ -106,9 +83,7 @@ export function clementineMaterials(stock, { skins, print }) {
   };
   return {
     flesh, paper, net: netting(stock),
-    shade: crateShadows(stock, flesh, {
-      textureName: 'clementine-contact', columns: 6, rows: 3, width: 100, depth: 148, density: 218, height: 0.529,
-    }),
+    shade: crateShadows(stock, flesh, contactField),
     film: clearFilm(stock, true),
     lip: stock.paint(0x1d2126, 0.38), plastic: stock.paint(0x24252a, 0.52),
     base: stock.paint(0x16181b, 0.64), steel: stock.paint(0x40444a, 0.47, 0.48),

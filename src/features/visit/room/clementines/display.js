@@ -2,6 +2,7 @@ import { Model, cylinder, randomSource } from '../../model.js';
 import { crateShell } from '../../carrot/crates.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { finishDisplay } from '../champignons/surface.js';
+import { contactLight } from '../agrumes/contacts.js';
 import { positions } from './layout.js';
 import { panel } from './materials.js';
 import { looseClementines } from './fruit.js';
@@ -104,7 +105,8 @@ export function clementineCrate(spec, m) {
   else if (spec.type === 'alixBio') alixCrate(model, m, random);
   else peanutCrate(model, m, random, spec.type === 'peanutBio');
   if ([0, 4, 5].includes(spec.index)) slate(model, m, spec.type, -0.123);
-  return finishDisplay(model, spec.productId, m, true, { distance: spec.foot ? 1.34 : 1.68, hysteresis: 0 });
+  const group = finishDisplay(model, spec.productId, m, true, { distance: spec.foot ? 1.34 : 1.68, hysteresis: 0 });
+  return contactLight(group, m.flesh);
 }
 
 export function fillClementines(root, group, stand, proxy, bounds, m) {
