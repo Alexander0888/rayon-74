@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { loadDisplayTextures } from '../../texture.js';
 import { crateShadows } from '../choux/shelter.js';
 
-// Lemons have their own surface data. The other fruit and all stems and
-// leaves still use the neighbouring clementines' atlas.
-function skin(stock, map, zest) {
+// Both peel maps store slopes and pigmentation, not sRGB colours.
+// Only the leaves, stems and dry blossom ends use the clementine atlas.
+function skin(stock, map, zest, flavedo) {
   const mat = stock.material({
     map, vertexColors: true, toneMapped: false, roughness: 0.53,
     bumpMap: map, bumpScale: 0.97, side: THREE.DoubleSide,
@@ -12,6 +12,7 @@ function skin(stock, map, zest) {
   mat.customProgramCacheKey = () => 'agrumes-skin';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.zestMap = { value: zest };
+    shader.uniforms.flavedoMap = { value: flavedo };
     shader.vertexShader = `
       attribute vec4 adjacent0, adjacent1, adjacent2, adjacent3;
       float blocked(vec3 at, vec4 other) {
@@ -31,34 +32,48 @@ function skin(stock, map, zest) {
                       + blocked(at,adjacent2) + blocked(at,adjacent3);
       vColor.rgb /= 1. + 1.45 * occlusion;
     `);
-    shader.fragmentShader = 'uniform sampler2D zestMap;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
-      bool lemon = vMapUv.x > 1.5;
-      float grade = floor(vMapUv.x * .5);
+    shader.fragmentShader = 'uniform sampler2D zestMap, flavedoMap;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      bool rind = vMapUv.x > 1.5;
+      bool lemon = rind && vMapUv.x < 9.5;
+      float grade = floor((vMapUv.x + (lemon ? 0. : .5)) * .5);
+      bool green = grade > 9.5;
+      // Navel, leafy/BIO, blood oranges, Chocolat, grapefruit, lime, bergamot.
+      float relief = grade == 5. ? .88 : grade == 6. ? 1.11 : grade == 7. ? 1.02
+        : grade == 8. ? .86 : grade == 9. ? .76 : grade == 10. ? .98 : 1.26;
+      float wax = grade == 8. || grade == 10. ? 1. : grade == 9. ? .54
+        : grade == 6. ? .66 : .78;
       vec3 peel = vec3(.5,.5,.72);
       if (lemon) {
         peel = texture2D(zestMap, vBumpMapUv).rgb;
         float fleck = smoothstep(.35,.68,peel.b);
         diffuseColor.rgb *= vec3(.74+.33*fleck,.58+.46*fleck,.76+.3*fleck)
           * max(.24,1.+1.4*(peel.b-.72));
+      } else if (rind) {
+        // One hemisphere-height strip per family, with clearance for mipmaps.
+        vec2 st = vec2(vBumpMapUv.x, .488*vBumpMapUv.y + (green ? .006 : .506));
+        peel = texture2D(flavedoMap,st).rgb;
+        float pigment = peel.b - .74;
+        diffuseColor.rgb *= max(vec3(.15), 1. + pigment *
+          (green ? vec3(2.95,1.76,1.25) : vec3(1.09,1.91,1.35)));
       } else {
         #include <map_fragment>
+        // Retain the original atlas response at the antialiased edges
+        // of the leaves next to the old peel tile.
+        if (vMapUv.y > .333) diffuseColor.rgb *= vec3(1.12,1.375,2.36);
       }
-    `).replace('#include <color_fragment>', `
-      #include <color_fragment>
-      bool rind = vMapUv.y > .333;
-      if (rind && !lemon) diffuseColor.rgb *= vec3(1.12,1.375,2.36);
     `).replace('#include <normal_fragment_maps>', `
-      if (lemon) {
+      if (rind) {
         // Surface slopes in the two tangent directions. Mipmaps average
         // subpixel pits into an even finish from across the aisle.
         vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
         vec2 du = dFdx(vBumpMapUv), dv = dFdy(vBumpMapUv);
         vec3 vx = cross(dy,normal), vy = cross(normal,dx);
         vec3 u = vx * du.x + vy * dv.x, v = vx * du.y + vy * dv.y;
-        vec2 slope = (peel.rg-vec2(.502)) * (.68+.105*grade);
+        vec2 slope = (peel.rg-vec2(.502)) * (lemon ? .68+.105*grade : relief);
         normal = normalize(normal + slope.x * u * inversesqrt(max(1.e-18, dot(u,u)))
                                   + slope.y * v * inversesqrt(max(1.e-18, dot(v,v))));
-        roughnessFactor = clamp(.52 + .026*grade + (.72-peel.b)*.36, .43, .91);
+        roughnessFactor = lemon ? clamp(.52 + .026*grade + (.72-peel.b)*.36, .43, .91)
+          : clamp(.76 - .29*wax - .41*(peel.b-.74), .43, .88);
       } else {
         #include <normal_fragment_maps>
       }
@@ -68,17 +83,26 @@ function skin(stock, map, zest) {
       float lamps = max(0., max(dot(r,normalize(vec3(-.42,.85,-.25))),
                                  dot(r,normalize(vec3(.312,.905,.37)))));
       float rim = pow(1.-clamp(dot(normal,eye),0.,1.),3.);
-      float wax = rind ? .93 : .24;
-      float spot = .112*pow(lamps,26.) + .48*smoothstep(.986,.9991,lamps) + .024*rim;
       float exposure = clamp(max(vColor.r,vColor.g)*1.8,0.,1.);
-      outgoingLight = .127*diffuseColor.rgb + .726*reflectedLight.directDiffuse
-        + .539*reflectedLight.indirectDiffuse + (.11+.27*wax)*totalSpecular*exposure
-        + vec3(1.,.969,.881)*wax*spot*exposure;
       if (lemon) {
         float sheen = (.135*pow(lamps,23.) + .185*pow(lamps,112.)) * (1.08-.127*grade);
         outgoingLight = .173*diffuseColor.rgb + .674*reflectedLight.directDiffuse
           + .518*reflectedLight.indirectDiffuse + .29*totalSpecular*exposure
           + vec3(1.,.964,.79)*exposure*(sheen + .012*rim);
+      } else if (rind) {
+        // Dark fruit reflects the ceiling even on a deep green cheek.
+        float visibility = min(1., exposure * (green || grade == 8. ? 2.25 : 1.2));
+        float sheen = wax * (.154*pow(lamps,15.) + .273*pow(lamps,86.));
+        if (green || grade == 8.) sheen += .065*pow(lamps,11.) + .074*pow(lamps,64.);
+        outgoingLight = .156*diffuseColor.rgb + .745*reflectedLight.directDiffuse
+          + .517*reflectedLight.indirectDiffuse + .39*totalSpecular*visibility
+          + vec3(1.,.966,.86)*visibility*(sheen + .016*rim);
+      } else {
+        float glint = vMapUv.y > .333 ? .93 : .24;
+        float spot = .112*pow(lamps,26.) + .48*smoothstep(.986,.9991,lamps) + .024*rim;
+        outgoingLight = .127*diffuseColor.rgb + .726*reflectedLight.directDiffuse
+          + .539*reflectedLight.indirectDiffuse + (.11+.27*glint)*totalSpecular*exposure
+          + vec3(1.,.969,.881)*glint*spot*exposure;
       }
       #include <opaque_fragment>
     `);
@@ -141,12 +165,15 @@ function net(stock) {
   return mat;
 }
 
-export function citrusMaterials(stock, { skins, print, zest = stock.textures['agrumes-zest'] }) {
-  if (zest) {
-    zest.colorSpace = THREE.NoColorSpace;
-    zest.wrapS = THREE.RepeatWrapping;
+export function citrusMaterials(stock, {
+  skins, print, zest = stock.textures['agrumes-zest'], flavedo = stock.textures['agrumes-flavedo'],
+}) {
+  for (const texture of [zest, flavedo]) {
+    if (!texture) continue;
+    texture.colorSpace = THREE.NoColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
   }
-  const flesh = skin(stock, skins, zest);
+  const flesh = skin(stock, skins, zest, flavedo);
   return {
     flesh, card: ink(stock, print, false), ribbon: ink(stock, print, true), net: net(stock),
     casework: stock.material({ vertexColors: true, roughness: 0.48, metalness: 0.055 }),

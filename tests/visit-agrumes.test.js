@@ -12,6 +12,7 @@ import { fillCitrus } from '../src/features/visit/room/agrumes/display.js';
 import { fruitPoses } from '../src/features/visit/room/agrumes/fruit.js';
 import { citrusMaterials } from '../src/features/visit/room/agrumes/materials.js';
 import { lemonBody, lemonProfile } from '../src/features/visit/room/agrumes/lemon.js';
+import { roundBody, roundPoint, roundProfile } from '../src/features/visit/room/agrumes/roundFruit.js';
 import { covered } from '../src/features/visit/room/champignons/surface.js';
 import { bagPattern, placements } from '../src/features/visit/room/agrumes/nets.js';
 import { offsets } from '../src/features/visit/room/agrumes/seating.js';
@@ -21,8 +22,8 @@ const store = {
   material: (params) => new THREE.MeshStandardMaterial(params),
   paint: (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness }),
 };
-const zest = new THREE.Texture();
-const m = citrusMaterials(store, { skins: new THREE.Texture(), print: new THREE.Texture(), zest });
+const zest = new THREE.Texture(), flavedo = new THREE.Texture();
+const m = citrusMaterials(store, { skins: new THREE.Texture(), print: new THREE.Texture(), zest, flavedo });
 const [x, z, yaw, columns] = room.stands.citrus;
 const stand = { id: 'citrus', x, z, yaw, columns, w: 4.9, d: 1.25, y: 0.68, slope: 0.35, dispensers: islandRolls.citrus };
 const { group, proxy, overhangs } = makeRack(store, null, stand);
@@ -38,7 +39,7 @@ function count(node, name) {
   return total;
 }
 
-test('only lemons and cédrats use the seamless data texture, including under the yellow nets', () => {
+test('only lemons and cédrats use the original lemon relief, including under the yellow nets', () => {
   assert.equal(zest.colorSpace, THREE.NoColorSpace);
   assert.equal(zest.wrapS, THREE.RepeatWrapping);
   const bands = { citron: 2, citronFilet: 2, citronFeuilles: 4, citronBio: 6, cedrat: 8 };
@@ -47,12 +48,50 @@ test('only lemons and cédrats use the seamless data texture, including under th
     nodes[index].traverseVisible((o) => {
       if (!o.geometry?.name.startsWith('Écorce')) return;
       const u = o.geometry.attributes.uv.getX(0);
-      if (!bands[type]) return assert.ok(u < 1);
+      if (!bands[type]) return assert.ok(u >= 10);
       assert.equal(u, bands[type]);
       total += o.count;
     });
   }
   assert.equal(total, 58 + 88 + 78 + 87 + 72 + 24);
+});
+
+test('all other citrus use their own peel bands, including the fruit under both nets', () => {
+  assert.equal(flavedo.colorSpace, THREE.NoColorSpace);
+  assert.equal(flavedo.wrapS, THREE.RepeatWrapping);
+  const bands = {
+    navel: 10, orangePremium: 10, orangeFilet: 10, navelBio: 12, navelFeuilles: 12,
+    tarocco: 14, moro: 14, chocolat: 16, grapefruit: 18, lime: 20, limeFilet: 20, bergamote: 22,
+  };
+  let total = 0;
+  for (const { type, index } of positions) {
+    if (!bands[type]) continue;
+    nodes[index].traverseVisible((mesh) => {
+      if (!mesh.geometry?.name.startsWith('Écorce')) return;
+      assert.equal(mesh.geometry.attributes.uv.getX(0), bands[type]);
+      total += mesh.count;
+    });
+  }
+  assert.equal(total, 809 + 38 + 244 + 60);
+});
+
+test('citrus profiles close at the seam and distinguish a recessed navel from a lime tip', () => {
+  for (const type of ['navel', 'moro', 'chocolat', 'grapefruit', 'lime', 'bergamote']) {
+    const profiles = [0.035, 0.03501].map((r) => roundProfile(type, { r }));
+    assert.notEqual(profiles[0].phase, profiles[1].phase);
+    for (const profile of profiles) {
+      for (const t of [0, 0.08, 0.4, 0.7, 0.95, 1]) {
+        roundPoint(profile, 0, t).forEach((c, i) => local(c, roundPoint(profile, 2 * Math.PI, t)[i]));
+      }
+      const near = roundBody(profile, true);
+      for (const mesh of [near, covered(near)]) {
+        const end = mesh.attributes.position.getY(0);
+        if (profile.navel) assert.ok(end > -0.9);
+        if (profile.lime) assert.ok(end < -0.99);
+        assert.ok(mesh.attributes.normal.array.every(Number.isFinite));
+      }
+    }
+  }
 });
 
 test('a projecting tip and narrow collar remain visible on both levels of lemon detail', () => {

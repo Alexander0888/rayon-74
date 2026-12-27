@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { randomSource, tau } from '../../model.js';
-import { covered, shape } from '../champignons/surface.js';
+import { shape } from '../champignons/surface.js';
 import { sprig } from '../clementines/fruit.js';
-import { surface } from '../clementines/materials.js';
+import { roundBody, roundPoint, roundProfile } from './roundFruit.js';
 import { loosePile } from './packing.js';
 import { offsets } from './seating.js';
 import { lemonSprig } from './leaves.js';
 import { lemonBody, lemonPoint, lemonProfile } from './lemon.js';
 
-const { abs, sin, cos, exp, PI } = Math;
+const { abs, sin, cos, PI } = Math;
 const toPole = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), PI / 2);
 const flip = new THREE.Quaternion(1, 0, 0, 0);
 const up = new THREE.Vector3(0, 1, 0);
@@ -17,102 +17,33 @@ const towardShopper = new THREE.Vector3(0, 1, 0.52).normalize();
 // Equator, stem and blossom end vary independently. The last two entries
 // select a sticker from the print sheet and its frequency on exposed fruit.
 const varieties = {
-  navelBio:       ['navel', 0xf77d08, 0xffaa13, 17, 0.13],
-  chocolat:       ['navel', 0x60691a, 0x96761d, 18, 0.21],
-  navelFeuilles:  ['navel', 0xff6f04, 0xff9a0b],
-  grapefruit:     ['pink', 0xff9a45, 0xffbe57, 23, 0.19],
-  navel:          ['navel', 0xff7108, 0xff970b, 20, 0.32],
-  orangePremium:  ['navel', 0xf56b0a, 0xff990e, 19, 0.31],
-  tarocco:        ['round', 0xff8910, 0xffad15, 21, 0.4],
-  moro:           ['moro', 0xf37c04, 0xffac10],
-  citronFeuilles: ['lemon', 0xffc20a, 0xffdb1b, 22, 0.14],
-  lime:           ['lime', 0x3b7906, 0xabca11],
-  citron:         ['lemon', 0xffb900, 0xffcf07],
-  citronBio:      ['lemon', 0xecc50c, 0xffe43c, 17, 0.32],
-  bergamote:      ['bergamot', 0x75a208, 0xe8c515, 22, 0.27],
-  cedrat:         ['cedrat', 0xdab632, 0xffe57d, 22, 0.18],
-  orangeFilet:    ['navel', 0xfc7806, 0xffa615],
-  limeFilet:      ['lime', 0x31701a, 0xa0c921],
-  citronFilet:    ['lemon', 0xffba01, 0xffd70a],
+  navelBio:       [0xf88806, 0xffa60f, 17, 0.13],
+  chocolat:       [0x68720f, 0x9c8419, 18, 0.21],
+  navelFeuilles:  [0xff7803, 0xff9908],
+  grapefruit:     [0xff9e32, 0xffbe4d, 23, 0.19],
+  navel:          [0xf98008, 0xff9e0b, 20, 0.32],
+  orangePremium:  [0xf87804, 0xff970b, 19, 0.31],
+  tarocco:        [0xff9004, 0xffaf10, 21, 0.4],
+  moro:           [0xf28208, 0xffae0a],
+  citronFeuilles: [0xffc20a, 0xffdb1b, 22, 0.14],
+  lime:           [0x28720a, 0xaabb11],
+  citron:         [0xffb900, 0xffcf07],
+  citronBio:      [0xecc50c, 0xffe43c, 17, 0.32],
+  bergamote:      [0x72990b, 0xe8c216, 22, 0.27],
+  cedrat:         [0xdab632, 0xffe57d, 22, 0.18],
+  orangeFilet:    [0xfc7806, 0xffa615],
+  limeFilet:      [0x237411, 0x9abd12],
+  citronFilet:    [0xffba01, 0xffd70a],
 };
 
-function rind(form, a, b) {
-  const r = cos(b), t = sin(b), rr = r * r;
-  const lobes = sin(9 * a + t) + 0.53 * sin(13 * a + b * 2);
-  const uneven = 0.008 * sin(a * 3 + b) + 0.004 * cos(a * 5 - b * 3);
-  const radius = r * (1 + uneven + lobes * (0.0016 + 0.019 * t ** 6));
-  // A navel has a ring of folded rind around the blossom scar.
-  let dip;
-  if (t > 0) dip = 0.078 * exp(-22 * rr);
-  else if (form === 'navel') dip = 0.105 * exp(-84 * rr) - 0.022 * exp(-1300 * (rr - 0.032) ** 2);
-  else dip = 0.049 * exp(-31 * rr);
-  const y = t * (1 - dip + 0.016 * lobes * r * t ** 6);
-  return [radius * sin(a), y, radius * cos(a)];
-}
-
-// The warm side of a grapefruit turns with it under the shop lights.
-function pigment(mesh, form) {
-  const { color, position, uv } = mesh.attributes;
-  for (let i = 0; i < position.count && uv.getY(i) > 1 / 3; i++) {
-    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
-    const cheek = (0.5 + 0.5 * (0.71 * x + 0.63 * z - 0.27 * y)) ** 3;
-    const stem = Math.max(0, y + 0.14 * x) ** 6;
-    const patch = 0.5 + 0.5 * sin(4 * x + 2 * y) * cos(4 * z - y);
-    const value = color.getX(i);
-    let r = 1, g = 1, b = 1;
-    if (form === 'pink' || form === 'moro') {
-      const blush = (form === 'pink' ? 1 : 0.55) * cheek * (0.84 + 0.37 * patch);
-      g -= 0.57 * blush;
-      b += 0.68 * blush;
-    } else if (form === 'lime' || form === 'bergamot') {
-      r += 0.71 * cheek - 0.37 * patch;
-      g += 0.23 * cheek - 0.095 * stem;
-    } else {
-      r -= 0.056 * stem;
-      g += 0.24 * cheek - 0.13 * patch;
-    }
-    color.setXYZ(i, r * value, g * value, b * value);
-  }
-}
-
-const bodies = new Map();
-function body(form, full) {
-  const key = form + full;
-  if (bodies.has(key)) return bodies.get(key);
-  const mesh = shape('Écorce • ' + form, (add, far) => {
-    const [cols, rows] = full ? (far ? [12, 8] : [26, 20]) : (far ? [7, 4] : [13, 9]);
-    add(null, cols, rows, (u, v) => {
-      const a = tau * u, b = PI * (v - 0.5), t = sin(b);
-      const light = 1.036 - 0.21 * abs(t) ** 20 + 0.018 * sin(3 * a + 2 * b);
-      return [...rind(form, a, b), ...surface('peel', u, 1 - v, light)];
-    }, false, true);
-    if (!full) return;
-    // Five pointed sepals and a small dry cross section of the stalk.
-    add(null, far ? 6 : 25, far ? 1 : 4, (u, v) => {
-      const a = u * tau, r = (1 - v) * (0.117 + 0.037 * cos(5 * a));
-      const y = 0.929 + v * 0.034 + r * r * 0.94;
-      return [r * sin(a), y, r * cos(a), ...surface('stem', u, v, 0.61 + 0.37 * v)];
-    }, false, true);
-    if (!far) add(null, 12, 2, (u, v) => {
-      const r = v === 1 ? 0 : 0.048 - 0.018 * v;
-      return [r * sin(tau * u), v === 0 ? 0.939 : 0.992, r * cos(tau * u),
-        ...surface(v === 1 ? 'kraft' : 'stem', u, v, 0.73)];
-    }, false, true);
-  });
-  pigment(mesh, form);
-  pigment(covered(mesh), form);
-  bodies.set(key, mesh);
-  return mesh;
-}
-
 const labels = new Map();
-function sticker(form, tile, profile) {
-  const key = (profile?.key ?? form) + tile;
+function sticker(profile, tile, pointAt) {
+  const key = profile.key + '-' + tile;
   if (!labels.has(key)) labels.set(key, shape('Pastille • ' + tile, (add, far) => {
     add(tile, far ? 9 : 24, far ? 2 : 5, (u, v) => {
       const x = v * sin(tau * u), y = v * cos(tau * u);
       const latitude = 0.516 - 0.176 * y;
-      const point = profile ? lemonPoint(profile, 0.267 * x, 0.5 + latitude / PI) : rind(form, 0.267 * x, latitude);
+      const point = pointAt(profile, 0.267 * x, 0.5 + latitude / PI);
       return [...point.map((c) => c * 1.009), 0.5 + x * 0.49, 0.5 + y * 0.49];
     }, true, true);
   }, 8));
@@ -120,12 +51,13 @@ function sticker(form, tile, profile) {
 }
 
 export function fruit(model, m, type, p, random, full, badge = false) {
-  const [form, a, b, tile] = varieties[type];
+  const [a, b, tile] = varieties[type];
   const tint = new THREE.Color(a).lerp(new THREE.Color(b), random()).multiplyScalar(0.906 + 0.195 * random());
   const obj = model.child([p.x, p.y, p.z], p.rotation, [p.r, p.l, p.r]);
-  const profile = form === 'lemon' || form === 'cedrat' ? lemonProfile(type, p) : null;
-  obj.put(profile ? lemonBody(profile, full) : body(form, full), m.flesh, [0, 0, 0], undefined, undefined, tint);
-  if (badge) obj.put(sticker(form, tile, profile), m.ribbon, [0, 0, 0]);
+  const lemon = type.startsWith('citron') || type === 'cedrat';
+  const profile = lemon ? lemonProfile(type, p) : roundProfile(type, p);
+  obj.put(lemon ? lemonBody(profile, full) : roundBody(profile, full), m.flesh, [0, 0, 0], undefined, undefined, tint);
+  if (badge) obj.put(sticker(profile, tile, lemon ? lemonPoint : roundPoint), m.ribbon, [0, 0, 0]);
 }
 
 // Only put a label on an accessible face. Roll the fruit about its own
@@ -144,7 +76,7 @@ export function fruitPoses({ type, seed }, trim = offsets[seed]) {
   const items = loosePile(type, seed);
   const random = randomSource(seed + 4723);
   const rate = type === 'citronFeuilles' ? 0.96 : type === 'navelFeuilles' ? 0.62 : 0;
-  const badgeRate = varieties[type][4] ?? 0;
+  const badgeRate = varieties[type][3] ?? 0;
   for (const p of items) {
     const top = p.y + p.ry;
     p.full = top > 0.104;
