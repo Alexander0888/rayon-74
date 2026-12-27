@@ -6,6 +6,7 @@ import { pieceTemplate, stockMeshes } from './stockMeshes.js';
 
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const one = new THREE.Vector3(1, 1, 1);
+const up = new THREE.Vector3(0, 1, 0);
 
 export function createProductEditor({ root, initial, proxy, slots, pieces: basePieces, sizesByType, templates, bounds, kind,
   stacking = false, allowFloor = stacking, shelfStep = stacking ? 90 : 45, seatFits,
@@ -17,6 +18,7 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
   let pieces = basePieces, sizes = basePieces.map(({ type }) => sizesByType[type]), ids = baseIds;
   let copies = [];
   const position = new THREE.Vector3(), euler = new THREE.Euler(), quaternion = new THREE.Quaternion();
+  const spin = new THREE.Quaternion();
   const matrix = new THREE.Matrix4(), standInverse = new THREE.Matrix4();
   const localRay = new THREE.Ray(), point = new THREE.Vector3();
   const caster = new THREE.Raycaster();
@@ -37,9 +39,21 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
   let locations = originalProducts(pieces);
   const previewLift = stacking ? 0.027 : 0.046;
 
+  function setTransform(pose, lift, origin, rotation) {
+    origin.set(pose.x, pose.y, pose.z);
+    // A bunch turns and lifts along the axis of its sloping socket.
+    if (pose.slope) {
+      rotation.setFromEuler(euler.set(pose.slope, stand.yaw, 0, 'YXZ'));
+      rotation.multiply(spin.setFromAxisAngle(up, pose.yaw - stand.yaw));
+      if (lift) origin.addScaledVector(point.copy(up).applyQuaternion(rotation), lift);
+    } else {
+      rotation.setFromAxisAngle(up, pose.yaw);
+      origin.y += lift;
+    }
+  }
+
   function objectMatrix(pose, lift, target) {
-    position.set(pose.x, pose.y + lift, pose.z);
-    quaternion.setFromEuler(euler.set(pose.slope, pose.yaw, 0, 'YXZ'));
+    setTransform(pose, lift, position, quaternion);
     return target.compose(position, quaternion, one);
   }
 
@@ -174,8 +188,7 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
       outlinedSize = sizes[index];
     }
     const pose = previewPose(index, target);
-    outline.position.set(pose.x, pose.y + (target ? previewLift : 0.002), pose.z);
-    outline.rotation.set(pose.slope, pose.yaw, 0, 'YXZ');
+    setTransform(pose, target ? previewLift : 0.002, outline.position, outline.quaternion);
     outlineMaterial.color.setHex(moving ? 0xd9f6b5 : 0xffd079);
   }
 

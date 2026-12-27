@@ -85,6 +85,20 @@ export function makeHerbStand(m, wood, textures) {
   const texture = linerTexture();
   m.textures.herbLiner = texture;
   const cup = m.material({ color: 0xd3cbbf, map: texture, metalness: 0.49, roughness: 0.39, side: THREE.DoubleSide });
+  // The cut stems meet the floor of the cup, outside the reach of the
+  // room lights. Fade the reflection into shadow down the perforated wall.
+  cup.onBeforeCompile = (shader) => {
+    const field = 'varying float cupLight;\n';
+    shader.vertexShader = field + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      cupLight = .12 + .38 * smoothstep(.008,.045,length(position.xz))
+        + .57 * smoothstep(-.092,-.006,position.y);
+    `);
+    shader.fragmentShader = field + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight *= cupLight;
+      #include <opaque_fragment>
+    `);
+  };
   const lip = lathe([[0.0559, -0.013], [0.0567, 0], [0.058, 0.0026], [0.061, 0.0032], [0.063, 0.0017], [0.0628, -0.002]], 28);
   const liner = lathe([[0, -0.094], [0.037, -0.094], [0.044, -0.087], [0.047, -0.065], [0.051, -0.039], [0.0567, -0.007]], 28);
   plate.box(frame, [0, -0.109, 0], [width - 0.004, 0.016, depth]);
