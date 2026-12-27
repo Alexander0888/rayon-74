@@ -5,7 +5,7 @@ import { specialIndex } from '../src/features/visit/room/verger/galaxy/orbits.js
 // control needs to be exposed in the production tour.
 function observePlanet(id) {
   const devtools = window.__THREE_DEVTOOLS__ = new EventTarget();
-  const probe = window.planetProbe = { frames: 0 };
+  const probe = window.planetProbe = { frames: 0, roomFrames: 0 };
   devtools.addEventListener('observe', ({ detail: scene }) => {
     if (!scene.isScene) return;
     scene.onAfterRender = (renderer, world, camera) => {
@@ -23,6 +23,9 @@ function observePlanet(id) {
       }
       if (scene.children.some((node) => node.name === 'Rayon 74 • Décembre')) {
         const sign = crate.children.find((mesh) => mesh.geometry?.name === 'Prix • goldenLocal');
+        probe.apple = probe.leaf = null;
+        probe.roomFrames++;
+        probe.eye = camera.matrixWorld.toArray();
         probe.sign = () => project(position(sign, 0));
         return;
       }
@@ -133,5 +136,83 @@ test('Golden planet respects occlusion, restores the paused orbit and offers sti
   await expect(tools).not.toHaveAttribute('data-galaxy');
   await button('Fermer l’inspection').click();
   await expect(tools).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('December links and history wait for Golden to close and apply only the last requested view', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(observePlanet, specialIndex);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const link = (id) => '/#/visit/decembre?vue=' + id;
+  const golden = 'pommesJaunesEtVertes';
+  await page.goto(link(golden));
+  const canvas = page.locator('.noel-canvas[data-ready=true]');
+  await expect(canvas).toBeVisible({ timeout: 90_000 });
+  const original = await canvas.elementHandle();
+  const views = page.locator('.room-views select');
+  const tools = page.locator('.focus-tools');
+  const button = (name) => tools.getByRole('button', { name, exact: true });
+  const tap = ([x, y]) => info.project.use.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  const room = () => page.evaluate(() => window.planetProbe.eye);
+  await page.waitForFunction(() => Boolean(window.planetProbe.sign));
+  const initial = await room();
+  const returnToGolden = async () => {
+    const frame = await page.evaluate(() => window.planetProbe.roomFrames);
+    await views.selectOption(golden);
+    await page.waitForFunction((frame) => window.planetProbe.roomFrames > frame, frame);
+    expect(await room()).toEqual(initial);
+  };
+  const inspect = async () => {
+    await tap(await page.evaluate(() => window.planetProbe.sign()));
+    await expect(page.locator('.noel-page')).toHaveAttribute('data-focus', 'inspect');
+    await page.waitForFunction(() => Boolean(window.planetProbe.apple));
+  };
+  const closeAt = async (id) => {
+    await button('Fermer l’inspection').click();
+    await expect(tools).toHaveCount(0);
+    await expect(views).toHaveValue(id);
+    expect(await room()).not.toEqual(initial);
+    expect(await original.evaluate((el) => el === document.querySelector('.noel-canvas[data-ready=true]'))).toBe(true);
+  };
+
+  await inspect();
+  await page.goto(link('door'));
+  await page.goto(link('clementines'));
+  await page.goBack();
+  await expect(page).toHaveURL(/vue=door$/);
+  await expect(views).toHaveValue(golden);
+  await closeAt('door');
+
+  // Selecting a view manually does not rewrite the address. Returning to
+  // the same URL with Back must still apply it after the inspection.
+  await returnToGolden();
+  await inspect();
+  await tap(await page.evaluate(() => window.planetProbe.apple()));
+  await expect(tools).toHaveAttribute('data-galaxy', 'orbit');
+  await page.goForward();
+  await expect(page).toHaveURL(/vue=clementines$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/vue=door$/);
+  await expect(tools).toHaveAttribute('data-galaxy', 'orbit');
+  await closeAt('door');
+
+  await returnToGolden();
+  await inspect();
+  await tap(await page.evaluate(() => window.planetProbe.apple()));
+  await expect(tools).toHaveAttribute('data-galaxy', 'orbit');
+  // The orbit controls mount before the first frame with the leaf.
+  await page.waitForFunction(() => Boolean(window.planetProbe.leaf));
+  await tap(await page.evaluate(() => window.planetProbe.leaf()));
+  await expect(tools).toHaveAttribute('data-planet', 'stills', { timeout: 20_000 });
+  await button('Lancer le vol').click();
+  await page.goForward();
+  await expect(page).toHaveURL(/vue=clementines$/);
+  await expect(tools).toHaveAttribute('data-planet', 'flight');
+  await button('Retour à la galaxie').click();
+  await expect(tools).toHaveAttribute('data-galaxy', 'orbit');
+  await expect(views).toHaveValue(golden);
+  await closeAt('clementines');
   expect(errors).toEqual([]);
 });

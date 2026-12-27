@@ -188,6 +188,7 @@ export async function openChristmasViewer(canvas, {
   }
 
   let pendingSize = null;
+  let pendingSpot = null;
   function applySize() {
     // Resizing clears the WebGL canvas. Apply the new size in the frame
     // that paints it, so fullscreen and rotation keep the previous image.
@@ -215,10 +216,16 @@ export async function openChristmasViewer(canvas, {
     if (focus?.active) {
       applySize();
       if (focus.draw(time)) requestDraw();
-      if (!focus.active) renderScene();
-      last = time;
-      frameMeter?.record(renderer.info.render, Boolean(frame));
-      return;
+      if (focus.active) {
+        last = time;
+        frameMeter?.record(renderer.info.render, Boolean(frame));
+        return;
+      }
+      // Resume the normal scene (including gates and HUD) on this frame.
+      if (pendingSpot !== null) {
+        goTo(pendingSpot);
+        pendingSpot = null;
+      }
     }
     if (held.size) moveCamera(dt);
     if (mode === 'walk') navigation.faceWalkingDirection();
@@ -300,7 +307,13 @@ export async function openChristmasViewer(canvas, {
     cameraPose(preset);
   }
   function goTo(spot) {
-    if (!department || focus?.active) return;
+    if (!department) return;
+    // Links and browser history can change while inspection owns the camera.
+    // Keep only the latest destination until the crate is back in the room.
+    if (focus?.active) {
+      pendingSpot = spot;
+      return;
+    }
     location = spot;
     adjusted = false;
     cancelGesture();
