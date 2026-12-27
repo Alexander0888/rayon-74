@@ -1,8 +1,10 @@
+import { Box3, Vector3 } from 'three';
 import { Model, cylinder, randomSource } from '../../model.js';
 import { crateShell } from '../../carrot/crates.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { finishDisplay } from '../champignons/surface.js';
 import { contactLight } from '../agrumes/contacts.js';
+import { addRackPart, rackDistance, rackOverhangs } from '../openRack.js';
 import { positions } from './layout.js';
 import { panel } from './materials.js';
 import { looseClementines } from './fruit.js';
@@ -46,7 +48,7 @@ function frames(group, m, stand) {
     for (const dx of [-0.128, 0.128]) lower.box(m.steel, [x + dx, -0.001, 0.3], [0.043, 0.01, 0.567]);
     lower.box(m.lip, [x, 0.012, 0], [0.384, 0.034, 0.012]);
   }
-  group.add(model.finish('Châssis et deux socles à roulettes'));
+  addRackPart(group, model.finish('Châssis et deux socles à roulettes'));
 }
 
 // Rear signs are part of the crates. The three clips on the front rail
@@ -59,9 +61,12 @@ function slate(model, m, type, x, front = false) {
   else model.box(m.lip, [x, 0.192, z - 0.003], [0.015, 0.119, 0.009]);
   const tag = model.child([x, front ? 0.112 : 0.252, front ? 0.352 : z + 0.009],
     [front ? -0.738 : -0.826, type === 'espagne' ? -0.075 : 0.016, type === 'calabria' ? -0.035 : 0.019]);
-  tag.box(m.base, [0, 0, 0], [w, h, 0.005]);
+  const size = [w, h, 0.005];
+  tag.box(m.base, [0, 0, 0], size);
   tag.put(panel(type), m.paper, [0, 0, 0.0027], [w - 0.003, h - 0.003, 1]);
   tag.box(m.lip, [0, -0.007, -0.008], [0.022, 0.042, 0.012]);
+  // Each rear frame has its own tilt. Extend only that end of the floor footprint.
+  if (!front) return -new Box3().setFromCenterAndSize(new Vector3(), new Vector3(...size)).applyMatrix4(tag.matrix).min.z;
 }
 
 function lowerPrices(group, m, stand, slots) {
@@ -70,7 +75,7 @@ function lowerPrices(group, m, stand, slots) {
     const edge = model.child([0, stand.y, 0], [stand.slope, 0, 0]).child([0, 0.004, 0.3]);
     slate(edge, m, type, 0, true);
     const node = model.finish('Prix • ' + type);
-    group.add(node);
+    addRackPart(group, node);
     return { node, type, offset };
   });
   return (locations, types) => {
@@ -104,8 +109,9 @@ export function clementineCrate(spec, m) {
   else if (spec.type === 'corse') corseCrate(model, m, random);
   else if (spec.type === 'alixBio') alixCrate(model, m, random);
   else peanutCrate(model, m, random, spec.type === 'peanutBio');
-  if ([0, 4, 5].includes(spec.index)) slate(model, m, spec.type, -0.123);
+  const rear = [0, 4, 5].includes(spec.index) ? slate(model, m, spec.type, -0.123) : 0;
   const group = finishDisplay(model, spec.productId, m, true, { distance: spec.foot ? 1.34 : 1.68, hysteresis: 0 });
+  if (rear) group.userData.rearExtent = rear;
   return contactLight(group, m.flesh);
 }
 
@@ -120,8 +126,9 @@ export function fillClementines(root, group, stand, proxy, bounds, m) {
     return createRackCrateEditor({
       root, stand: { ...stand, y: deck.y + 0.0045, slope: deck.slope }, proxy, slots, models, bounds,
       kind: foot ? 'clementine-lower-crate' : 'clementine-crate',
-      // The upper row is in front of the oranges when looking from Fnac.
-      pickHeight: 0.195, pickSurfaces: foot ? false : 'opaque',
+      // The corner ribs and handle bars project beyond the nominal shell.
+      floorDimensions: { width: 0.393, depth: 0.588 },
+      pickSurfaces: 'opaque', overhangDistance: rackDistance,
       onArrange: foot ? lowerPrices(group, m, stand, slots) : undefined,
       types: slots.map((p) => p.type), ids: slots.map((p) => p.productId),
     });
@@ -146,5 +153,6 @@ export function fillClementines(root, group, stand, proxy, bounds, m) {
       copy.add(node);
     });
   }
-  return { editors, copyStock };
+  // A rail card moved to the leftmost bay can reach 1.203 m from the centre.
+  return { editors, copyStock, overhangs: rackOverhangs(stand, 2.406), overhangDistance: rackDistance };
 }

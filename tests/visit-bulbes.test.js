@@ -28,7 +28,7 @@ const map = new THREE.Texture();
 const m = bulbMaterials(stock, { skins: map, packs: map, slates: map, onions: new THREE.Texture() });
 const [x, z, yaw, columns] = room.stands.potatoes;
 const stand = { id: 'potatoes', x, z, yaw, columns, w: 2.5, d: 1.25, y: 0.68, slope: 0.35,
-  openBase: true, pickStructure: true, lowerShelf: bottom, cheek: [0.611, 1.063], dispensers: islandRolls.potatoes };
+  openBase: true, lowerShelf: bottom, cheek: [0.611, 1.063], dispensers: islandRolls.potatoes };
 const { group, proxy, overhangs } = makeRack(stock, null, stand);
 const root = new THREE.Group();
 root.add(group);

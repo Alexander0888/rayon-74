@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { decemberVisit, departmentVisit } from '../src/content/fr.js';
 import { makeRack } from '../src/features/visit/carrot/fixtures.js';
+import { createCameraNavigation } from '../src/features/visit/christmas/cameraNavigation.js';
 import { islandRolls } from '../src/features/visit/equipment/layout.js';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
 import { defaultDecemberLayout, parseLayout } from '../src/features/visit/layoutStorage.js';
@@ -31,7 +33,8 @@ const stand = {
 const { group, proxy, overhangs } = makeRack(stock, null, stand);
 const root = new THREE.Group();
 root.add(group);
-const { editors, copyStock } = fillClementines(root, group, stand, proxy, room.bounds, m);
+const { editors, copyStock, overhangs: extra = [], overhangDistance } = fillClementines(root, group, stand, proxy, room.bounds, m);
+const rack = { ...stand, node: group, proxy, height: 1.23, copyStock, overhangs: [...overhangs, ...extra], overhangDistance };
 const nodes = positions.map((p) => root.getObjectByName(p.productId));
 const camera = new THREE.PerspectiveCamera();
 function detail(distance) {
@@ -214,6 +217,75 @@ test('top and lower crates can be selected, swapped, turned and reloaded on thei
   }
 });
 
+test('clicks and swaps reach the visible clementine crate at seams and through the open rack', (t) => {
+  const fixtures = createFixtureEditor(root, [rack], room.bounds, {});
+  t.after(() => fixtures.dispose());
+  const orbit = new OrbitControls(camera), caster = new THREE.Raycaster();
+  const nav = createCameraNavigation({ camera, orbit, fixtures, bounds: room.bounds, showDepartment: true, views: roomViews() });
+  nav.resize(1440, 1000);
+  for (const [view, x, y, number] of [
+    ['filetsBio', 1200, 264, 17], ['clementinesCorse', 192, 408, 16], ['arachidesSachets', 528, 456, 13],
+    ['clementinesCorse', 1008, 312, 18], ['clementinesEtAgrumes', 912, 456, 6], ['clementinesEtAgrumes', 768, 504, 12],
+  ]) {
+    nav.setPose('free', view, 1440);
+    camera.updateMatrixWorld();
+    root.traverse((node) => { if (node.isLOD) node.update(camera); });
+    caster.setFromCamera({ x: x / 720 - 1, y: 1 - y / 500 }, camera);
+    const { ray } = caster;
+    const id = positions[number - 1].productId;
+    const editor = editors.find((e) => e.ids.includes(id));
+    const target = editor.ids.indexOf(id), source = target === 0 ? 1 : 0;
+    const hits = [fixtures.pick(ray), ...editors.map((e) => e.pick(ray))].filter(Boolean);
+    assert.deepEqual(hits.sort((a, b) => a.distance - b.distance)[0]?.item, editor.itemById(id), view);
+    const swap = editor.destination(ray, source, () => false, []);
+    assert.equal(swap?.locations[source].slot, target, view);
+    assert.equal(swap.locations[target].slot, source, view);
+  }
+});
+
+test('the clementine rim and each rear price frame stay clear of walls after moves, copies and swaps', (t) => {
+  t.after(() => editors.forEach((e) => e.load({})));
+  const wall = { x: 0.48, z: -0.09, w: 1.6, d: 0.18 };
+  const pose = { x: 0.48, z: 0.96, yaw: 0 };
+  const at = (z) => new THREE.Ray(new THREE.Vector3(pose.x, 3, z), new THREE.Vector3(0, -1, 0));
+  for (const { productId, foot, index } of positions) {
+    const editor = editors[foot ? 1 : 0];
+    const drop = (z, id = productId) => editor.destination(at(z), editor.ids.indexOf(id), () => false, [wall]);
+    editor.load({ [productId]: pose });
+    assert.equal(drop(0.2924), null, productId);
+    assert.ok(drop(0.324), productId);
+    if ([0, 4, 5].includes(index)) {
+      assert.equal(drop(0.305), null);
+      editor.load({ [productId]: { ...pose, yaw: Math.PI } });
+      assert.ok(drop(0.305));
+      editor.load({ 'copy-1': pose }, { 'copy-1': productId });
+      assert.equal(drop(0.305, 'copy-1'), null);
+    } else assert.ok(drop(0.305));
+    editor.load({});
+  }
+  // A plain crate fits here. Exchanging it for the Spanish crate would put the frame in the wall.
+  const upper = editors[0];
+  upper.load({ [upper.ids[1]]: { ...pose, z: 0.305 } });
+  assert.equal(upper.destination(at(0.305), 4, () => false, [wall]), null);
+  assert.ok(upper.destination(at(0.305), 2, () => false, [wall])?.swapping);
+});
+
+test('moving the clementine rack checks the rail and both loose sheets above the floor', (t) => {
+  const fixtures = createFixtureEditor(root, [rack], room.bounds, {});
+  t.after(() => fixtures.dispose());
+  const z = -1.894;
+  const fits = (x, offset) => fixtures.fitsAmong(fixtures.entries.get(stand.id), { x, z, yaw: -Math.PI / 2 },
+    [{ x: 0.03, z: z + offset, w: 0.06, d: 0.35 }]);
+  assert.equal(fits(0.7146, 0), false);
+  // At 70 cm from the wall the rail clears it, but the film still catches on either end.
+  assert.equal(fits(0.76, 0), true);
+  for (const side of [-1, 1]) {
+    assert.equal(fits(0.76, side * 1.268), false);
+    assert.equal(fits(0.7786, side * 1.268), true);
+  }
+  assert.equal(fixtures.floorObstacles().length, 1);
+});
+
 test('the rail follows the packaged product and floor copies keep their contents', () => {
   const lowerEditor = editors[1];
   const card = group.getObjectByName('Prix • alixBio');
@@ -235,8 +307,7 @@ test('the rail follows the packaged product and floor copies keep their contents
 
 test('an older whole-stand copy keeps its full stock, independent of edits to the original', () => {
   const follow = (pose) => editors.forEach((e) => e.setStandPose(pose));
-  const spec = { ...stand, proxy, overhangs, node: group, copyStock, follow, height: 1.23 };
-  const fixture = createFixtureEditor(root, [spec], room.bounds, {});
+  const fixture = createFixtureEditor(root, [{ ...rack, follow }], room.bounds, {});
   const copy = { x: 1.5, z: 2, yaw: -Math.PI / 3 };
   const lowerEditor = editors[1], net = lowerEditor.ids[3];
   lowerEditor.load({ [net]: { x: 2, z: 4, yaw: 0 } });

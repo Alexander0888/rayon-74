@@ -3,7 +3,8 @@ import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { finishDisplay } from '../champignons/surface.js';
 import { crateSize } from '../../carrot/layout.js';
 import { halfSize, positions } from './layout.js';
-import { chassis, crate, floorDepth, rackDistance, rackOverhangs, railLabels } from './rack.js';
+import { rackDistance, rackOverhangs } from '../openRack.js';
+import { chassis, crate, floorDepth, railLabels } from './rack.js';
 import { looseSkins } from './recipe.js';
 import { looseCrate } from './loose.js';
 import { fillPacks, paperTypes } from './packs.js';
@@ -63,5 +64,5 @@ export function fillBulbs(root, group, stand, proxy, bounds, m) {
       copy.add(clone);
     });
   }
-  return { editors, copyStock, overhangs: rackOverhangs(stand), overhangDistance: rackDistance };
+  return { editors, copyStock, overhangs: rackOverhangs(stand, 2.4), overhangDistance: rackDistance };
 }

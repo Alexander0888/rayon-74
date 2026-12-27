@@ -50,7 +50,6 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
       openBase: ['potatoes', 'mandarins'].includes(id), dispensers: islandRolls[id] };
     if (id === 'mandarins' || id === 'potatoes') {
       stand.lowerShelf = id === 'mandarins' ? lower : bottom;
-      stand.pickStructure = id === 'potatoes';
       stand.cheek = [0.611, 1.063];
     }
     const { group, proxy, overhangs } = makeRack(materials, wood, stand);

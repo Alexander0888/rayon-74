@@ -109,24 +109,11 @@ export function makeRack(m, wood, stand) {
   const frame = structure.finish('Chêne et acier');
   group.add(frame);
   // A solid approximation would close the gaps above the lower crates.
-  if (!stand.pickStructure) addBedProxy(proxy, invisible, stand);
-  return { group, proxy: stand.pickStructure ? frame : proxy, overhangs: attachDispensers(group, m, stand) };
+  if (!stand.lowerShelf) addBedProxy(proxy, invisible, stand);
+  return { group, proxy: stand.lowerShelf ? frame : proxy, overhangs: attachDispensers(group, m, stand) };
 }
 
-export function addBedProxy(proxy, material, { w, d, y, slope, lowerShelf }) {
-  if (lowerShelf) {
-    // A solid wedge would intercept clicks on the crates under the slope.
-    for (const deck of [{ y, slope }, lowerShelf]) {
-      const bed = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * sideThickness, 0.049, 1.2), material);
-      bed.rotation.x = deck.slope;
-      bed.position.y = deck.y - 0.031;
-      proxy.add(bed);
-    }
-    const back = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * sideThickness, 0.85, 0.035), material);
-    back.position.set(0, 0.44, -d / 2 + 0.042);
-    proxy.add(back);
-    return;
-  }
+function addBedProxy(proxy, material, { w, d, y, slope }) {
   const rise = Math.tan(slope) * d / 2;
   const core = wedge(w - 2 * sideThickness, y - rise - 0.003, y + rise - 0.003, d, w / 2 - sideThickness);
   proxy.add(new THREE.Mesh(core, material));

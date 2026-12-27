@@ -1,7 +1,6 @@
 import { Box3, Vector3 } from 'three';
 import { Model, cylinder } from '../../model.js';
-import { rollMounts } from '../../equipment/layout.js';
-import { dispenserDistance, dispenserExtents } from '../../equipment/dispenser.js';
+import { addRackPart } from '../openRack.js';
 import { assembly } from '../../equipment/geometry.js';
 import { crateSize } from '../../carrot/layout.js';
 import { crateShell } from '../../carrot/crates.js';
@@ -91,32 +90,6 @@ export function crate(model, m, spec, random) {
   return -frame.min.z;
 }
 
-// Cover the rail and any upper card turned towards the aisle, even after a swap.
-// Elevated parts must not occupy the floor below the rack.
-export function rackOverhangs(stand) {
-  const boxes = [{ w: 2.4, d: 0.064, z: stand.d / 2 + 0.032, base: 0.485, height: 0.79 }];
-  for (const mount of rollMounts(stand)) boxes.push(...dispenserExtents(mount));
-  // The screw heads stand 0.8 mm proud of the oak cheeks.
-  for (const side of [-1, 1]) {
-    for (const z of [-0.43, 0.38]) {
-      boxes.push({ x: side * stand.w / 2, z, w: 0.002, d: 0.01, base: 0.341, height: 0.351 });
-    }
-  }
-  return boxes;
-}
-
-// Clearance envelopes include empty space. Only solid hardware and visible rail cards
-// block a pointer ray. The loose film has its own interaction.
-export function rackDistance(group, caster) {
-  let distance = dispenserDistance(group, caster);
-  for (const node of group.children) {
-    if (!node.visible || (node.name !== chassisName && !node.name.startsWith('Prix du bas •'))) continue;
-    const hit = caster.intersectObject(node, true)[0];
-    if (hit) distance = Math.min(distance, hit.distance);
-  }
-  return distance;
-}
-
 // Upper clips carry the price of the row *under* them. Keep them out of
 // the pick volume of the upper crates and follow the stock on the trolleys.
 export function railLabels(group, stand, m, slots) {
@@ -127,7 +100,7 @@ export function railLabels(group, stand, m, slots) {
     edge.rod(m.base, [0, 0.043, 0.633], [0, 0.103, 0.658], 0.005);
     card(edge, m, type, [0, 0.11, 0.666], [-0.737, 0, 0]);
     const node = model.finish('Prix du bas • ' + type);
-    group.add(node);
+    addRackPart(group, node);
     return { node, type };
   });
   return (locations, types) => {
@@ -180,5 +153,5 @@ export function chassis(group, stand, m) {
     for (const dx of [-0.125, 0.125]) lower.box(m.steel, [x + dx, 0, 0.3], [0.04, 0.009, 0.57]);
     lower.box(m.lip, [x, 0.018, 0], [crateSize.width, 0.043, 0.012]);
   }
-  group.add(model.finish(chassisName));
+  addRackPart(group, model.finish(chassisName));
 }
