@@ -204,6 +204,81 @@ test('full and half crates swap, rotate, reload and copy independently', () => {
   }
 });
 
+test('tilted signs clear the wall on drops, turns, swaps and reloaded copies', (t) => {
+  t.after(() => editors.forEach(editor => editor.load({})));
+  const wall = { x: 0.5, z: -0.09, w: 1, d: 0.18 };
+  const ray = (z) => new THREE.Ray(new THREE.Vector3(0.5, 2, z), new THREE.Vector3(0, -1, 0));
+  for (const [editor, close, turn] of [[editors[0], 0.300, 0.337], [editors[1], 0.154, 0.195]]) {
+    const id = editor.ids[0];
+    const drop = (z) => editor.destination(ray(z), 0, () => false, [wall]);
+    const floor = (z) => ({ x: 0.5, z, yaw: 0 });
+    // A shelf-to-floor drop defaults to PI: the sign faces away from this wall.
+    assert.ok(drop(close));
+    editor.load({ [id]: floor(turn) });
+    assert.equal(drop(close), null);
+    assert.equal(editor.rotate(0, -1, [wall]), null);
+    assert.deepEqual(editor.record()[id], floor(turn));
+    editor.commit(drop(turn + 0.05).locations);
+    assert.ok(editor.rotate(0, -1, [wall]));
+
+    // The closest copy position fits the plastic, but not the tilted sign.
+    editor.load({ [id]: floor(1.5) });
+    const first = editor.copyDestination(0, []);
+    const obstacle = { x: first.x, z: first.z - close - 0.01, w: 0.38, d: 0.02 };
+    const copy = editor.copyDestination(0, [obstacle]);
+    assert.ok(copy);
+    assert.notDeepEqual(copy, first);
+    editor.load({ ...editor.record(), 'copy-test': copy }, { 'copy-test': id });
+    const [source, duplicate] = editor.floorCrates();
+    assert.equal(duplicate.d, source.d);
+    assert.ok(duplicate.z - duplicate.d / 2 < copy.z - close);
+    const index = editor.ids.indexOf('copy-test');
+    assert.equal(editor.destination(ray(close), index, () => false, [wall]), null);
+    editor.load({});
+  }
+  const full = editors[0];
+  const plain = 'baies-kakiPack-1:9';
+  for (const z of [0.30, 0.35]) {
+    full.load({ [plain]: { x: 0.5, z, yaw: 0 } });
+    assert.equal(full.floorCrates()[0].d, 0.584);
+    assert.equal(Boolean(full.destination(ray(z), 0, () => false, [wall])), z === 0.35);
+  }
+});
+
+test('the quince clears the price clip at both levels of detail', () => {
+  const node = nodes[positions.findIndex(p => p.type === 'quince')];
+  const matrix = new THREE.Matrix4(), triangle = new THREE.Triangle();
+  for (const distance of [0, 8]) {
+    setDetail(distance);
+    const clip = new THREE.Box3();
+    let fruit;
+    node.traverseVisible(mesh => {
+      if (mesh.geometry?.name === 'Coing') fruit = mesh;
+      if (mesh.material !== m.lip) return;
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix);
+        if (Math.abs(matrix.elements[13] - 0.13) < 1e-6) {
+          clip.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1)).applyMatrix4(matrix);
+        }
+      }
+    });
+    assert.ok(!clip.isEmpty() && fruit);
+    clip.expandByScalar(0.0002);
+    const { index, attributes: { position } } = fruit.geometry;
+    const point = (v, i) => v.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(matrix);
+    for (let i = 0; i < fruit.count; i++) {
+      fruit.getMatrixAt(i, matrix);
+      for (let j = 0; j < (index?.count ?? position.count); j += 3) {
+        point(triangle.a, j);
+        point(triangle.b, j + 1);
+        point(triangle.c, j + 2);
+        assert.equal(clip.intersectsTriangle(triangle), false);
+      }
+    }
+  }
+  setDetail(0);
+});
+
 test('older copies of the entire stand stay stocked and never move the original crates', () => {
   const follow = (pose) => editors.forEach((editor) => editor.setStandPose(pose));
   const fixture = createFixtureEditor(root,

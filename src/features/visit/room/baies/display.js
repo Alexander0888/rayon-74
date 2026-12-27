@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Box3, Group, Vector3 } from 'three';
 import { Model, randomSource } from '../../model.js';
 import { crateShell } from '../../carrot/crates.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
@@ -19,14 +19,20 @@ function slate(model, m, { type, half }) {
   const index = signs.indexOf(type);
   const h = [0, 1, 4, 7].includes(index) ? 0.116 : 0.093;
   const y = type === 'currant' ? 0.213 : 0.247;
-  const clip = model.child([-0.108, 0, half ? -0.14 : -0.284]);
+  // Leave room for the quince beside the left edge of the clip.
+  const clip = model.child([type === 'quince' ? -0.100 : -0.108, 0, half ? -0.14 : -0.284]);
   clip.box(m.lip, [0, 0.13, 0], [0.034, 0.022, 0.017]);
   clip.box(m.base, [0, (y + 0.13) / 2, -0.002], [0.012, y - 0.13, 0.009]);
   const tilt = (index % 5 - 2) * 0.024;
   const plate = clip.child([0, y, 0.006], [-0.792 + tilt, -tilt, tilt]);
-  plate.box(m.base, [0, 0, 0], [0.145, h, 0.005]);
+  const size = [0.145, h, 0.005];
+  plate.box(m.base, [0, 0, 0], size);
   plate.box(m.lip, [0, -0.012, -0.005], [0.023, 0.039, 0.008]);
   plate.put(label(index), m.print, [0, 0, 0.0027], [0.143, h - 0.002, 1]);
+
+  // The back of the tilted plate determines the rear limit on the floor.
+  const bounds = new Box3().setFromCenterAndSize(new Vector3(), new Vector3(...size));
+  return -bounds.applyMatrix4(plate.matrix).min.z;
 }
 
 export function berryCrate(spec, m) {
@@ -45,11 +51,13 @@ export function berryCrate(spec, m) {
   const floor = padHeight(type);
   if (floor > 0.0265) bin.box(m.base, [0, (floor + 0.0265) / 2, 0], [0.355, floor - 0.0265, 0.549]);
 
-  if (spec.sign) slate(model, m, spec);
+  const rear = spec.sign ? slate(model, m, spec) : 0;
   if (traySizes[type]) packs(model, m, spec, random);
   else if (['cherry', 'aledo', 'napoleon'].includes(type)) clusters(model, m, type, random);
   else looseFruit(model, m, spec, random);
-  return finishDisplay(model, productId, m, true, { distance: 1.23, hysteresis: 0 });
+  const crate = finishDisplay(model, productId, m, true, { distance: 1.23, hysteresis: 0 });
+  if (rear) crate.userData.rearExtent = rear;
+  return crate;
 }
 
 export function fillBerries(root, stand, proxy, bounds, m) {

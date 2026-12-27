@@ -1,5 +1,5 @@
 import { cartColumn, cartObstacles, departmentBounds } from '../departmentLayout.js';
-import { containsFootprint, overlapsBox, overlapsCircle, overlapsFootprint } from '../floorGeometry.js';
+import { containsFootprint, overlapsBox, overlapsCircle, overlapsFootprint, worldOffset } from '../floorGeometry.js';
 export { coversFloor } from '../floorGeometry.js';
 import { bagRail, rack, tables, treePosition } from '../christmas/layout.js';
 import { carrotStand, crateSize, crateTypes, partitionFootprint, partitionFootprints, partitions } from './layout.js';
@@ -32,13 +32,22 @@ export function crateClearance(box) {
   return { ...box, w: box.w + 0.008, d: box.d + 0.008 };
 }
 
-function floorOpen(position, locations, excluded, obstacles, bounds, { width, depth } = crateSize) {
-  const box = { ...position, w: width, d: depth };
+// Floor poses are anchored at the crate centre. Only extend the back edge
+// when an attached sign projects past it, keeping the opposite edge fixed.
+export function crateFootprint(position, index, { width, depth, rearExtents } = crateSize) {
+  const yaw = position.yaw ?? Math.PI;
+  const extra = Math.max(0, (rearExtents?.[index] ?? 0) - depth / 2);
+  const center = extra ? worldOffset({ ...position, yaw }, 0, -extra / 2) : position;
+  return { x: center.x, z: center.z, yaw, w: width, d: depth + extra };
+}
+
+function floorOpen(position, locations, excluded, obstacles, bounds, dimensions) {
+  const box = crateFootprint(position, excluded, dimensions);
   if (bounds ? (!containsFootprint(bounds, box) || obstacles.some((other) => overlapsFootprint(box, other))) :
     !fitsOnFloor(box, 0.016, obstacles)) return false;
   const clearance = crateClearance(box);
   return locations.every((location, index) => !location || index === excluded || location.slot !== undefined ||
-    !overlapsBox(clearance, { ...location, w: width, d: depth }));
+    !overlapsBox(clearance, crateFootprint(location, index, dimensions)));
 }
 
 function validLocation(location, count) {
@@ -57,21 +66,26 @@ function validLocation(location, count) {
 export function moveCrate(locations, index, destination, floorItems = partitionFootprints, bounds, dimensions) {
   const target = validLocation(destination, locations.length);
   if (!target || !locations[index]) return null;
-  if (target.slot === undefined && !floorOpen(target, locations, index, floorItems, bounds, dimensions)) return null;
 
   const occupied = target.slot === undefined ? -1 : locations.findIndex((location) => location.slot === target.slot);
-  return moveTo(locations, index, target, occupied);
+  return moveTo(locations, index, target, occupied, floorItems, bounds, dimensions);
 }
 
-export function swapCrates(locations, index, other) {
+export function swapCrates(locations, index, other, floorItems, bounds, dimensions) {
   if (!locations[index] || !locations[other] || index === other) return null;
-  return moveTo(locations, index, locations[other], other);
+  return moveTo(locations, index, locations[other], other, floorItems, bounds, dimensions);
 }
 
-function moveTo(locations, index, target, occupied) {
+function moveTo(locations, index, target, occupied, floorItems, bounds, dimensions) {
   const next = locations.slice();
   if (occupied >= 0) next[occupied] = locations[index];
   next[index] = target;
+  // Swapping equal-sized crates can put a different sign in either floor position.
+  if (occupied < 0 || dimensions?.rearExtents) {
+    for (const i of occupied < 0 ? [index] : [index, occupied]) {
+      if (next[i].slot === undefined && !floorOpen(next[i], next, i, floorItems, bounds, dimensions)) return null;
+    }
+  }
   return next;
 }
 
@@ -130,10 +144,12 @@ export function loadCrateRecord(record, ids, slots) {
 export function loadCrateCopies(record, copies, slots, locations, bounds, dimensions) {
   const occupied = new Set(locations.map(({ slot }) => slot));
   const next = locations.slice();
+  const sizes = dimensions?.rearExtents ? { ...dimensions, rearExtents: dimensions.rearExtents.slice() } : dimensions;
   return copies.flatMap((copy) => {
     const saved = record[copy.id];
     if (saved.slot === undefined) {
-      if (!floorOpen(saved, next, -1, [], bounds, dimensions)) return [];
+      if (sizes?.rearExtents) sizes.rearExtents[next.length] = dimensions.rearExtents[copy.index];
+      if (!floorOpen(saved, next, next.length, [], bounds, sizes)) return [];
       next.push(saved);
       return [{ ...copy, location: saved }];
     }

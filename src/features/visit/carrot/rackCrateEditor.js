@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { crateRecord, loadCrateCopies, loadCrateRecord, moveCrate, originalCrates, swapCrates } from './arrangement.js';
+import { crateFootprint, crateRecord, loadCrateCopies, loadCrateRecord, moveCrate, originalCrates, swapCrates } from './arrangement.js';
 import { crateSize, rackCellAt, rackCratePose } from './layout.js';
 import { copyRequests, nearbyPose, syncCopyNodes } from '../sceneCopies.js';
 
@@ -16,6 +16,9 @@ export function rackCrateHitBox({ width, depth }, type, pickHeight) {
 export function createRackCrateEditor({ root, stand: initial, slots, types: baseTypes, models: baseModels, proxy, ids: baseIds, bounds,
   kind = 'crate', dimensions = crateSize, pickHeight, onArrange }) {
   const { width, depth, height } = dimensions;
+  const floorSize = baseModels.some(model => model.userData.rearExtent)
+    ? { ...dimensions, rearExtents: baseModels.map(model => model.userData.rearExtent) }
+    : dimensions;
   const stand = { ...initial };
   const rows = slots.length / stand.columns;
   const copyNodes = new Map();
@@ -103,20 +106,22 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
     const hit = pick(ray, index, solid);
     if (hit) {
       if (blocked(hit.distance)) return null;
-      return { swapping: true, locations: swapCrates(locations, index, hit.item.id) };
+      const next = swapCrates(locations, index, hit.item.id, floorItems, bounds, floorSize);
+      return next ? { swapping: true, locations: next } : null;
     }
     if (ray.intersectPlane(bed, point)) {
       const slot = rackCellAt(stand, slots, point.x, point.z, dimensions);
       const distance = point.distanceTo(ray.origin);
       if (slot >= 0 && distance < solid && !blocked(distance)) {
-        return { locations: moveCrate(locations, index, { slot }) };
+        const next = moveCrate(locations, index, { slot }, floorItems, bounds, floorSize);
+        return next ? { locations: next } : null;
       }
     }
     if (!ray.intersectPlane(ground, point)) return null;
     const distance = point.distanceTo(ray.origin);
     if (distance >= solid || blocked(distance)) return null;
     const yaw = locations[index].slot !== undefined ? Math.PI : locations[index].yaw ?? Math.PI;
-    const next = moveCrate(locations, index, { x: point.x, z: point.z, yaw }, floorItems, bounds, dimensions);
+    const next = moveCrate(locations, index, { x: point.x, z: point.z, yaw }, floorItems, bounds, floorSize);
     return next ? { locations: next } : null;
   }
 
@@ -132,7 +137,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
   function load(record, definitions = {}) {
     const base = loadCrateRecord(record, baseIds, slots);
     const requests = copyRequests(baseIds, definitions, record);
-    const copies = loadCrateCopies(record, requests, slots, base, bounds, dimensions);
+    const copies = loadCrateCopies(record, requests, slots, base, bounds, floorSize);
     const extra = syncCopyNodes(root, copyNodes, copies, (index, id) => {
       const base = baseModels[index];
       const node = base.clone();
@@ -144,6 +149,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
       return node;
     });
     models = [...baseModels, ...extra];
+    if (floorSize.rearExtents) floorSize.rearExtents = models.map(model => model.userData.rearExtent);
     types = [...baseTypes, ...copies.map(({ index }) => baseTypes[index])];
     ids = [...baseIds, ...copies.map(({ id }) => id)];
     pickBoxes = types.map(pickBox);
@@ -153,7 +159,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
   function copyDestination(index, obstacles) {
     const origin = rackCratePose(stand, slots, locations[index]);
     return nearbyPose(origin, { w: width, d: depth },
-      (pose) => moveCrate(locations, index, pose, obstacles, bounds, dimensions));
+      (pose) => moveCrate(locations, index, pose, obstacles, bounds, floorSize));
   }
 
   refresh();
@@ -173,10 +179,10 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
       const onFloor = location.slot === undefined;
       const yaw = onFloor ? (location.yaw ?? Math.PI) + direction * Math.PI / 12 :
         Math.cos(location.yaw ?? 0) < 0 ? 0 : Math.PI;
-      return moveCrate(locations, index, { ...location, yaw }, obstacles, bounds, dimensions);
+      return moveCrate(locations, index, { ...location, yaw }, obstacles, bounds, floorSize);
     },
-    floorCrates: () => locations.flatMap(({ slot, x, z, yaw = Math.PI }, index) => slot === undefined
-      ? [{ id: ids[index], x, z, yaw, w: width, d: depth }] : []),
+    floorCrates: () => locations.flatMap((location, index) => location.slot === undefined
+      ? [{ id: ids[index], ...crateFootprint(location, index, floorSize) }] : []),
     dispose: () => outlineMaterial.dispose(),
   };
 }
