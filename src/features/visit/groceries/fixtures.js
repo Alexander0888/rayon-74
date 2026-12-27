@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lathe, plane, rounded } from '../model.js';
-import { addBedProxy, makeCabinet } from '../carrot/fixtures.js';
+import { makeCabinet } from '../carrot/fixtures.js';
 import { paintedTexture } from '../texture.js';
 import { herbHoleRadius, herbSlots, herbStand, oliveStand, oliveTiers } from './layout.js';
 
@@ -74,7 +74,7 @@ function linerTexture() {
 }
 
 export function makeHerbStand(m, wood, textures) {
-  const { group, structure, proxy, invisible } = makeCabinet(m, wood, herbStand);
+  const { group, structure, proxy } = makeCabinet(m, wood, herbStand);
   const plate = structure.child([0, herbStand.y, 0], [herbStand.slope, 0, 0]);
   const width = herbStand.w - 0.071, depth = 1.381;
   const brushed = textures['brushed-steel'];
@@ -113,7 +113,10 @@ export function makeHerbStand(m, wood, textures) {
   }
   const engraved = m.material({ map: textures['herbes-fraiches'], transparent: true, opacity: 0.76, depthWrite: false, roughness: 0.48 });
   plate.put(plane, engraved, [0, 0.0021, 0.605], [0.275, 0.0611, 1], [-Math.PI / 2, 0, 0]);
-  addBedProxy(proxy, invisible, herbStand);
-  group.add(structure.finish('Inox brossé et godets perforés'));
-  return { group, proxy };
+  // The stems are visible through the holes in the plate. Use the actual
+  // cabinet and cups as the occluder for both the stand and the bunches.
+  const cabinet = structure.finish('Inox brossé et godets perforés');
+  group.remove(proxy);
+  group.add(cabinet);
+  return { group, proxy: cabinet };
 }

@@ -21,6 +21,14 @@ export const herbStand = {
   id: 'herb-stand', name: 'Présentoir d’herbes fraîches',
   x: backX - herbDepth / 2, z: startZ + oliveWidth + seam + herbWidth / 2,
   w: herbWidth, d: herbDepth, yaw, y: 0.895, slope: 0.415, cheek: [0.57, 1.22],
+  // Only the tilted frame (4.06 mm at the back) and screw heads (0.8 mm)
+  // project past the wood. Keep the floor and the front edge unchanged.
+  overhangs: [
+    { z: -herbDepth / 2, w: herbWidth - 0.075, d: 0.010, base: 1.064, height: 1.076 },
+    ...[-1, 1].flatMap((side) => [-0.43, 0.38].map((z) => ({
+      x: side * herbWidth / 2, z, w: 0.002, d: 0.010, base: 0.341, height: 0.351,
+    }))),
+  ],
 };
 
 const radius = 0.29;

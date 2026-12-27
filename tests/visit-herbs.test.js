@@ -5,6 +5,7 @@ import { herbById } from '../src/features/herbs/data/herbs.js';
 import { createProductEditor } from '../src/features/visit/groceries/editor.js';
 import { herbPieces, herbSlots, herbStand } from '../src/features/visit/groceries/layout.js';
 import { herbSizes, makeHerbTemplates } from '../src/features/visit/groceries/herbs.js';
+import { Model, plane } from '../src/features/visit/model.js';
 import { pieceTemplate } from '../src/features/visit/groceries/stockMeshes.js';
 import { defaultDecemberLayout, parseLayout } from '../src/features/visit/layoutStorage.js';
 import { noelHerbs } from '../src/features/visit/room/herbs.js';
@@ -150,7 +151,63 @@ test('the older tour still allows a copy in a free socket, including its sleeve'
   editor.load({ 'copy-bunch': copy }, { 'copy-bunch': herbPieces[0].id });
   assert.equal(editor.itemById('copy-bunch').type, herbPieces[0].type);
   assert.equal(root.getObjectByName('copy-bunch').children.length, 2);
+  const seat = herbSlots.find(({ id }) => id === copy.slot);
+  const stand = inRoom(herbStand);
+  const normal = new THREE.Vector3(0, Math.cos(seat.slope), Math.sin(seat.slope));
+  const origin = new THREE.Vector3(stand.x + seat.x, seat.y, stand.z + seat.z).addScaledVector(normal, .4);
+  const ray = new THREE.Ray(origin, normal.negate());
+  assert.deepEqual(editor.pick(ray)?.item, editor.itemById('copy-bunch'));
   editor.load({});
+  assert.equal(editor.pick(ray), null);
   assert.equal(root.getObjectByName('copy-bunch'), undefined);
+  editor.dispose();
+});
+
+test('clicking and dropping on visible leaves ignore the empty corners of neighbouring bunches', () => {
+  const { editor } = editorFor(december);
+  const { eye, target, fov, frameWidth } = roomViews().coteHerbes;
+  const distance = Math.hypot(...eye.map((v, i) => v - target[i]));
+  const fit = 2 * Math.atan(frameWidth / (2 * distance * 1.44));
+  const camera = new THREE.PerspectiveCamera(Math.max(fov, THREE.MathUtils.radToDeg(fit)), 1.44, .023, 68);
+  camera.position.set(...eye);
+  camera.lookAt(...target);
+  camera.updateMatrixWorld();
+  const caster = new THREE.Raycaster();
+  for (const [x, y, id] of [[324, 360, 6], [276, 312, 0], [300, 312, 0]]) {
+    caster.setFromCamera({ x: x / 720 - 1, y: 1 - y / 500 }, camera);
+    assert.equal(editor.pick(caster.ray)?.item.id, id, 'leaf at ' + [x, y]);
+    assert.equal(editor.pick(caster.ray, undefined, .01), null);
+    assert.notEqual(editor.pick(caster.ray, id)?.item.id, id);
+  }
+  const swap = editor.destination(caster.ray, 31, () => false, []);
+  assert.equal(swap.locations[31].slot, 0);
+  assert.equal(swap.locations[0].slot, 31);
+  assert.equal(swap.locations[6].slot, 6);
+  assert.equal(editor.destination(caster.ray, 31, () => true, []), null);
+  editor.dispose();
+});
+
+test('leaf cutouts reveal the plant behind the wrap, with the wrap itself as a fallback', () => {
+  // A two-pixel leaf with an opaque top and a transparent bottom.
+  const map = new THREE.Texture({ width: 1, height: 2, data: new Uint8Array([0, 0, 0, 255, 0, 0, 0, 0]) });
+  const front = new Model(), rear = new Model();
+  front.put(plane, new THREE.MeshBasicMaterial({ transparent: true }), [0, .5, .1]);
+  front.put(plane, new THREE.MeshBasicMaterial({ map, alphaTest: .31 }), [0, .5, 0]);
+  rear.put(plane, new THREE.MeshBasicMaterial(), [0, .5, 0]);
+  const size = { width: 1, height: 1, depth: .4 };
+  const editor = createProductEditor({
+    root: new THREE.Group(), initial: { x: 0, z: 0, yaw: 0 }, proxy: new THREE.Group(), kind: 'herb-bunch',
+    slots: [0, -1].map((z) => ({ x: 0, y: 0, z, slope: 0, radius: .2 })),
+    pieces: ['front', 'rear'].map((type, slot) => ({ type, slot, id: type, layer: 0 })),
+    sizesByType: { front: size, rear: size }, templates: { front, rear },
+  });
+  const ray = new THREE.Ray(new THREE.Vector3(0, .75, 1), new THREE.Vector3(0, 0, -1));
+  assert.equal(editor.pick(ray).item.type, 'front');
+  ray.origin.y = .25;
+  assert.equal(editor.pick(ray).item.type, 'rear');
+  assert.equal(editor.pick(ray, 1).item.type, 'front');
+  assert.equal(editor.pick(ray, undefined, .8), null);
+  ray.origin.x = .6;
+  assert.equal(editor.pick(ray), null);
   editor.dispose();
 });

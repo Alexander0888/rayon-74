@@ -72,6 +72,16 @@ export function stockMeshes(root, pieces, templates) {
   }
 
   return {
+    raycast(index, caster, hits) {
+      // Test just this product's instances, using the current draw range.
+      for (const { batch, slot } of refs[index]) {
+        const { mesh } = batch;
+        const part = batch.picker ??= new THREE.Mesh(mesh.geometry, mesh.material);
+        mesh.getMatrixAt(slot, part.matrixWorld);
+        part.matrixWorld.premultiply(mesh.matrixWorld);
+        part.raycast(caster, hits);
+      }
+    },
     set(index, pose, preview = false) {
       for (const { batch, slot, matrix } of refs[index]) {
         const { mesh } = batch;

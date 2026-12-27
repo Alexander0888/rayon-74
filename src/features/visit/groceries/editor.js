@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { containsFootprint, overlapsFootprint, worldOffset } from '../floorGeometry.js';
 import { copyRequests, nearbyPose, syncCopyNodes } from '../sceneCopies.js';
 import { loadProducts, moveProduct, originalProducts, productPoses, productRecord } from './arrangement.js';
+import { visibleLeaf } from './herbPicking.js';
 import { pieceTemplate, stockMeshes } from './stockMeshes.js';
 
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -88,8 +89,43 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
     return caster.intersectObject(proxy, true)[0]?.distance ?? Infinity;
   }
 
+  const hits = [];
+  function pickBunch(ray, except, limit) {
+    caster.ray.copy(ray);
+    let leaf = null, film = null;
+    for (let index = 0; index < boxes.length; index++) {
+      if (index === except) continue;
+      localRay.copy(ray).applyMatrix4(inverses[index]);
+      if (!localRay.intersectsBox(boxes[index])) continue;
+      hits.length = 0;
+      if (index < basePieces.length) stock.raycast(index, caster, hits);
+      else caster.intersectObject(copies[index - basePieces.length], true, hits);
+      for (const hit of hits) {
+        const { distance } = hit;
+        if (distance >= limit) continue;
+        if (hit.object.material.transparent) {
+          if (!film || distance < film.distance) film = { item: itemAt(index), distance };
+        } else if (visibleLeaf(hit)) {
+          limit = distance;
+          leaf = { item: itemAt(index), distance };
+        }
+      }
+    }
+    // See through a neighbour's wrap, but allow grabbing the wrap itself
+    // when no plant is visible. A full socket remains a drop target.
+    if (leaf || film) return leaf ?? film;
+    const seat = seatAt(ray, limit);
+    if (!seat) return null;
+    const id = locations.findIndex(({ slot }) => slot === seat.slot);
+    return id < 0 || id === except ? null : { item: itemAt(id), distance: seat.distance };
+  }
+
   function pick(ray, except, limit = Infinity) {
-    limit = Math.min(limit, solidDistance(ray));
+    return pickProduct(ray, except, Math.min(limit, solidDistance(ray)));
+  }
+
+  function pickProduct(ray, except, limit) {
+    if (kind === 'herb-bunch') return pickBunch(ray, except, limit);
     let best = null;
     for (let index = 0; index < boxes.length; index++) {
       if (index === except) continue;
@@ -148,9 +184,10 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
 
   function destination(ray, index, blocked, obstacles) {
     const solid = solidDistance(ray);
-    const hit = pick(ray, index, solid);
+    const hit = pickProduct(ray, index, solid);
     if (hit && locations[hit.item.id].slot === undefined) return null;
-    const seat = hit ? { slot: locations[hit.item.id].slot, distance: hit.distance } : seatAt(ray, solid + 0.014);
+    const seat = hit ? { slot: locations[hit.item.id].slot, distance: hit.distance } :
+      seatAt(ray, kind === 'herb-bunch' ? solid : solid + 0.014);
     if (seat) {
       if (blocked(seat.distance)) return null;
       const from = locations[index];
