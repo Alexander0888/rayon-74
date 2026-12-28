@@ -205,8 +205,9 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
         Math.cos(location.yaw ?? 0) < 0 ? 0 : Math.PI;
       return moveCrate(locations, index, { ...location, yaw }, obstacles, bounds, floorSize);
     },
-    floorCrates: () => locations.flatMap((location, index) => location.slot === undefined
-      ? [{ id: ids[index], ...crateFootprint(location, index, floorSize) }] : []),
+    floorCrates: (withHeight = false) => locations.flatMap((location, index) => location.slot === undefined
+      ? [{ id: ids[index], ...crateFootprint(location, index, floorSize),
+        ...(withHeight && { height: Math.max(height, pickBoxes[index].max.y) }) }] : []),
     dispose: () => outlineMaterial.dispose(),
   };
 }

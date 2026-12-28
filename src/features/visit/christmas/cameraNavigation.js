@@ -260,15 +260,15 @@ export function createCameraNavigation({ camera, orbit, bounds, fixtures, showDe
     pitch = clamp(Math.atan2(point.y - camera.position.y, Math.hypot(dx, dz)), -1.49, 1.42);
   }
 
-  function keepAboveFloor() {
-    if (camera.position.y >= flightFloor) return;
-    orbit.target.y += flightFloor - camera.position.y;
-    camera.position.y = flightFloor;
+  function keepAboveFloor(minimum = flightFloor) {
+    if (camera.position.y >= minimum) return;
+    orbit.target.y += minimum - camera.position.y;
+    camera.position.y = minimum;
     camera.updateMatrixWorld();
   }
 
   return {
     setPose, resize, zoom, fly, walk, look, faceWalkingDirection, aimOnFoot,
-    keepAboveFloor, landmarkOffset, closestLandmark,
+    keepAboveFloor, landmarkOffset, closestLandmark, landmarkPoint, fieldOfView, walkStart,
   };
 }

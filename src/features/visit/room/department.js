@@ -139,7 +139,7 @@ export async function createDepartment(materials, renderer, signal) {
     place(filets.id, bags, basketPose(room), 2 * filets.radius, 2 * filets.radius, filets.height, { radius: filets.radius });
     const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets, fruit);
     return {
-      room, reserve, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
+      room, reserve, overhead, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
       focusObjects: decemberFocusObjects(corner),
       editors: sections.flatMap((section) => section.editors ?? [section.crates]), fixtures,
       get hudSources() {

@@ -316,6 +316,19 @@ export const visitFocus = {
   keyboard: 'Flèches pour tourner, + et − pour zoomer, Échap pour fermer.',
 };
 
+export const mobileVisit = {
+  fly: 'Vol', move: 'Se déplacer', look: 'Regarder autour de soi', up: 'Monter', down: 'Descendre',
+  settings: 'Réglages des commandes', close: 'Fermer les réglages', reset: 'Réinitialiser',
+  size: 'Taille des joysticks', opacity: 'Opacité au repos', sensitivity: 'Sensibilité de la caméra',
+  speed: 'Vitesse de déplacement', inset: 'Distance des bords', auto: 'Auto',
+  rotate: 'Pour une vue plus large, tournez votre téléphone.',
+  showPage: 'Afficher la page',
+  fullscreenUnavailable: 'Plein écran indisponible. La visite reste ouverte dans cet onglet.',
+  blocked: 'Approchez-vous d’une allée dégagée pour passer à pied.',
+  help: 'Utilisez le joystick gauche pour vous déplacer et le droit pour regarder autour de vous.',
+  height: 'Maintenez les flèches pour monter ou descendre.',
+};
+
 export const decemberVisit = {
   title: 'Rayon • Décembre',
   draft: 'Brouillon local',
