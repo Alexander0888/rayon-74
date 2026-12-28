@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CakeSlice, Carrot, ChevronDown, ChevronLeft, ChevronRight, Construction, Copy, Crosshair, Download, Footprints, Grid2X2,
-  Leaf, Maximize, Minimize, Minus, MoreHorizontal, Move, MoveDown, MoveUp, Orbit, Plus, Redo2, RotateCcw, RotateCw, Save, Search, ShoppingBasket, Sprout, Trash2, TreePine, Undo2, Upload, X,
+  Leaf, Maximize, Minimize, Minus, MoreHorizontal, Move, MoveDown, MoveUp, Orbit, Plus, Redo2, RotateCcw, RotateCw, Save, Search, Settings, ShoppingBasket, Sprout, Trash2, TreePine, Undo2, Upload, X,
 } from 'lucide-react';
 import { useBlocker, useNavigate, useSearchParams } from 'react-router';
 import { AppHeader } from '../../../app/AppHeader.jsx';
 import { PlanDialog } from '../../../components/PlanDialog.jsx';
-import { christmas as copy, decemberVisit, departmentVisit, fr, pageTitle, productHud, visit, visitFocus, visitPublication } from '../../../content/fr.js';
+import { christmas as copy, decemberVisit, departmentVisit, fr, mobileVisit, pageTitle, productHud, visit, visitFocus, visitPublication } from '../../../content/fr.js';
 import { herbById } from '../../herbs/data/herbs.js';
 import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
 import { PerformancePanel } from '../performance/PerformancePanel.jsx';
@@ -14,6 +14,9 @@ import { FocusLayer } from '../focus/FocusLayer.jsx';
 import { useVisitPublication } from '../useVisitPublication.js';
 import { types } from './layout.js';
 import './christmas.css';
+import { hasTouchNavigation } from '../mobile/views.js';
+import { readSettings } from '../mobile/settings.js';
+import { Joysticks, TouchSettings, touchViews } from '../mobile/TouchControls.jsx';
 
 const thumbnails = import.meta.glob(['./assets/*.webp', '../assets/department-preview.webp'], {
   eager: true, query: '?url', import: 'default',
@@ -189,6 +192,16 @@ function RoomViews({ active, goTo }) {
 
 export function ChristmasStage({ back, showDepartment = false, december = false, account }) {
   const navigate = useNavigate();
+  // Review the touch layout with a mouse on the local Vite server. A normal
+  // production build never enables controls through the address bar.
+  const [touchNavigation] = useState(() => december && (
+    hasTouchNavigation(navigator, matchMedia('(pointer: coarse)').matches) ||
+    (import.meta.env.DEV && new URLSearchParams(window.location.search).get('commandes') === 'tactiles')
+  ));
+  const [settings, setSettings] = useState(() => touchNavigation && readSettings());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [blocked, setBlocked] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   const canvas=useRef(null), viewer=useRef(null), addTrigger=useRef(null), operations=useRef(null);
   const page = useRef(null), importFile = useRef(null);
   const frameMeter = useRef(null);
@@ -200,7 +213,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const [params] = useSearchParams();
   const requestedView = december && params.get('vue');
   const startSpot = Object.hasOwn(decemberVisit.views, requestedView) ? requestedView : 'aisle';
-  const urlSpot = useRef(startSpot);
+  const urlSpot = useRef({ key: startSpot, requestedView });
   const [activeSpot, setActiveSpot] = useState(startSpot);
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState({ undo: false, redo: false });
@@ -212,7 +225,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const [showCatalog,setShowCatalog]=useState(false);
   const [confirmation,setConfirmation]=useState(null);
   const [shakes,setShakes]=useState(0);
-  const [fullscreen, setFullscreen] = useState(null);
+  const [fullscreen, setFullscreen] = useState(touchNavigation ? 'viewport' : null);
   const [focus, setFocus] = useState(null);
   const [draftDismissed, setDraftDismissed] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -232,6 +245,8 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     leaveBlocked && currentLocation.pathname !== nextLocation.pathname);
   const leavingPage = blocker.state === 'blocked';
   const leaveDialog = leavingPage || confirmSignOut;
+  const travelling = mode === 'walk' || mode === 'fly';
+  const showSticks = touchNavigation && ready && travelling && !editing && !focus;
 
   useEffect(() => { document.title = pageTitle(scene.title); }, [scene.title]);
   // Changing accounts in another tab must not carry over a draft or its undo history.
@@ -294,10 +309,10 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   // Following a second December link in the same tab only moves the camera.
   // Reopening the viewer here would dispose the WebGL context and edit history.
   useEffect(() => {
-    if (!december || !ready || urlSpot.current === startSpot) return;
-    urlSpot.current = startSpot;
-    viewer.current?.goTo(startSpot);
-  }, [december, ready, startSpot]);
+    if (!december || !ready || urlSpot.current.requestedView === requestedView) return;
+    urlSpot.current = { key: startSpot, requestedView };
+    viewer.current?.goTo(startSpot, true);
+  }, [december, ready, requestedView, startSpot]);
   useEffect(()=>{
     const controller=new AbortController();
     function fail() {
@@ -317,11 +332,12 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
         const [{ openChristmasViewer }, initialLayout] = await Promise.all([import('./viewer.js'), openLayout(controller.signal)]);
         if (controller.signal.aborted) return;
         const active=await openChristmasViewer(canvas.current,{
+          touchNavigation, onBlocked: () => setBlocked(value => value + 1),
           frameMeter: frameMeter.current, onFocusChange: (state) => {
             if (state) operations.current?.removeAttribute('open');
             setFocus(state);
           },
-          signal:controller.signal, showDepartment, december, startSpot: urlSpot.current, initialLayout, onLayoutChange:changeLayout,
+          signal:controller.signal, showDepartment, december, startSpot: urlSpot.current.key, initialLayout, onLayoutChange:changeLayout,
           onFailure:fail, onView:setMode, onSpot:setActiveSpot, onSelection:setSelection, onCount:setCount,
           onShake:()=>setShakes((n)=>n+1),
           hudLayer: hudLayer.current, onHudChange: setHudSelection, onSaveFailure: setStorageBlocked, onHistoryChange: setHistory,
@@ -336,7 +352,16 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     }
     start();
     return ()=>{ controller.abort(); viewer.current=null; };
-  },[attempt, showDepartment, december, hudLayer, setHudSelection, openLayout, changeLayout]);
+  },[attempt, showDepartment, december, hudLayer, setHudSelection, openLayout, changeLayout, touchNavigation]);
+
+  useEffect(() => {
+    if (!touchNavigation || !menuOpen) return;
+    function outside(event) {
+      if (!operations.current?.contains(event.target)) closeOperations();
+    }
+    document.addEventListener('pointerdown', outside, true);
+    return () => document.removeEventListener('pointerdown', outside, true);
+  }, [touchNavigation, menuOpen]);
 
   function closeCatalog() {
     setShowCatalog(false);
@@ -430,8 +455,8 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   async function toggleFullscreen() {
     const element = page.current;
     if (!element || fullscreenPending.current) return;
-    if (fullscreen === 'viewport') {
-      setFullscreen(null);
+    if (touchNavigation || fullscreen === 'viewport') {
+      setFullscreen(fullscreen ? null : 'viewport');
       return;
     }
 
@@ -470,11 +495,16 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     </AppHeader>
     <main ref={page} className="noel-page" id="main-content" tabIndex={-1}
       data-december={december || undefined} data-fullscreen={fullscreen ?? undefined} data-hud-mode={hud.mode ?? undefined}
-      data-focus={focus?.phase}>
+      data-focus={focus?.phase} data-touch-tour={touchNavigation || undefined}
+      data-touch-editor={touchNavigation && editing || undefined}>
       {back}
       <header className="noel-heading">
         <h1>{scene.title}</h1>
         <div className="noel-heading-actions" inert={Boolean(focus)}>
+          {touchNavigation && (
+            <IconAction icon={Settings} label={mobileVisit.settings} disabled={!ready} aria-haspopup="dialog"
+              onClick={() => { closeOperations(); viewer.current?.clearMovement(); setSettingsOpen(true); }} />
+          )}
           {dirty && canPublish && (
             <button type="button" className="noel-add noel-publish-layout" aria-label={visitPublication.save}
               title={visitPublication.save} aria-busy={saving} disabled={saving || selection?.moving}
@@ -484,8 +514,9 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           )}
           {editable && (
             <button type="button" className="hud-toggle noel-layout-toggle" aria-pressed={editing}
+              aria-label={touchNavigation ? copy.editMode : undefined} title={touchNavigation ? copy.editMode : undefined}
               disabled={!ready} onClick={() => changeEditing(!editing)}>
-              <Move size={17} aria-hidden="true" />{copy.editMode}
+              <Move size={17} aria-hidden="true" />{!touchNavigation && copy.editMode}
             </button>
           )}
           {editing && (
@@ -500,7 +531,13 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             if (editing) changeEditing(false);
             hud.toggle(next);
           }} />}
-          <details ref={operations} className="noel-scene-actions">
+          {touchNavigation && <IconAction icon={fullscreen ? Minimize : Maximize}
+            label={fullscreen ? copy.exitFullscreen : copy.fullscreen} onClick={toggleFullscreen} />}
+          <details ref={operations} className="noel-scene-actions" onToggle={touchNavigation ? event => {
+            const open = event.currentTarget.open;
+            if (open) viewer.current?.clearMovement();
+            setMenuOpen(open);
+          } : undefined}>
             <summary aria-label={copy.sceneActions} title={copy.sceneActions} tabIndex={ready ? 0 : -1}>
               <MoreHorizontal size={20} aria-hidden="true" />
             </summary>
@@ -571,7 +608,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             <FocusLayer focus={viewer.current.focus} state={focus}
               fullscreen={fullscreen} toggleFullscreen={toggleFullscreen} />
           )}
-          {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared} inspecting={Boolean(focus)} />}
+          {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared && !touchNavigation} inspecting={Boolean(focus)} />}
           {!ready && (
             <div className="noel-loading" role="status">
               {preview && <img src={preview} alt={status==='error' ? scene.preview : ''} />}
@@ -588,15 +625,22 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           {ready && (
             <>
               <div className="noel-views" role="group" aria-label={visit.views}>
-                {views.map(([id,Icon,label])=>(
-                  <button key={id} type="button" aria-label={label} aria-pressed={mode===id} onClick={()=>{
+                {(touchNavigation ? touchViews : views).map(([id,Icon,label])=>(
+                  <button key={id} type="button" aria-label={label} aria-pressed={mode===id}
+                    title={touchNavigation ? label : undefined} disabled={touchNavigation && editing && (id === 'walk' || id === 'fly')} onClick={()=>{
                     viewer.current?.view(id);
-                    if (id==='walk') canvas.current?.focus({ preventScroll:true });
+                    if (id==='walk' || id==='fly') canvas.current?.focus({ preventScroll:true });
                   }}>
-                    <Icon size={16} aria-hidden="true" /><span>{label}</span>
+                    <Icon size={touchNavigation ? 22 : 16} aria-hidden="true" />{!touchNavigation && <span>{label}</span>}
                   </button>
                 ))}
               </div>
+              {touchNavigation && !focus && !editing && <>
+                <span key={mode} className="touch-mode" role="status">{touchViews.find(([id]) => id === mode)?.[2]}</span>
+                <span className="touch-orientation">{mobileVisit.rotate}</span>
+                {blocked > 0 && <span className="touch-blocked" role="status" key={blocked}
+                  onAnimationEnd={() => setBlocked(0)}>{mobileVisit.blocked}</span>}
+              </>}
               {december && <RoomViews active={activeSpot} goTo={(id) => {
                 viewer.current?.goTo(id);
                 if (mode === 'walk') canvas.current?.focus({ preventScroll: true });
@@ -618,8 +662,9 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
               </span>
             </>
           )}
+          {showSticks && <Joysticks viewer={viewer.current} canvas={canvas.current} mode={mode} settings={settings} />}
           <div className="noel-stage-bottom" inert={Boolean(focus)}>
-            {ready && mode === 'walk' && (
+            {ready && !touchNavigation && mode === 'walk' && (
               <div className="noel-directions" data-hud-motion role="group" aria-label={visit.walkControls}>
                 {directions.map(([action, Icon, label]) => (
                   <IconAction key={action} icon={Icon} label={label} data-action={action}
@@ -644,7 +689,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                 {layoutNotice && <div className="noel-placement-note" role={publication.notice?.error ? 'alert' : 'status'}>{layoutNotice}</div>}
               </div>
             )}
-            {(ready || fullscreen) && (
+            {(touchNavigation ? ready && !travelling : ready || fullscreen) && (
               <div className="noel-camera-actions" role="group" aria-label={visit.views}>
                 {ready && mode !== 'walk' && (
                   <>
@@ -653,14 +698,17 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                   </>
                 )}
                 {ready && <IconAction icon={Crosshair} label={visit.reset} onClick={() => viewer.current?.view('free')} />}
-                <IconAction icon={fullscreen ? Minimize : Maximize} label={fullscreen ? copy.exitFullscreen : copy.fullscreen} onClick={toggleFullscreen} />
+                {!touchNavigation && <IconAction icon={fullscreen ? Minimize : Maximize}
+                  label={fullscreen ? copy.exitFullscreen : copy.fullscreen} onClick={toggleFullscreen} />}
               </div>
             )}
           </div>
         </div>
         <figcaption className="noel-caption">
           <span id="noel-help">
-            {ready && (focus ? <span className="noel-desktop-help">{focus.action?.planet ? visitFocus.planetKeyboard : visitFocus.keyboard}</span> : mode==='walk' ? (
+            {ready && (focus ? <span className="noel-desktop-help">{focus.action?.planet ? visitFocus.planetKeyboard : visitFocus.keyboard}</span> : showSticks ? (
+              <>{mobileVisit.help} {mode === 'fly' && mobileVisit.height}</>
+            ) : mode==='walk' ? (
               <>{copy.walkHelp} <span className="noel-desktop-help">{copy.keyboardWalkHelp}</span></>
             ) : (
               <><span className="noel-desktop-help">{copy.desktopHelp}{mode === 'free' && ' ' + copy.keyboardFlightHelp}</span><span className="noel-touch-help">{copy.touchHelp}</span></>
@@ -677,6 +725,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           )}
         </figcaption>
       </figure>
+      {ready && settingsOpen && <TouchSettings value={settings} setValue={setSettings} close={() => setSettingsOpen(false)} />}
       {showDepartment && !december && account.isDemo && !draftDismissed && !leaveDialog && <DraftNotice onClose={() => setDraftDismissed(true)} />}
       {ready && showCatalog && !leaveDialog && <Catalog onChoose={choose} onClose={closeCatalog} />}
       {ready && confirmation && !leaveDialog && (

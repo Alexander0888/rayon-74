@@ -1,0 +1,324 @@
+import { expect, test } from '@playwright/test';
+import { roomViews } from '../src/features/visit/room/plan.js';
+import { noOverflow } from './helpers.js';
+
+async function observe(page) {
+  const failures = [];
+  page.on('pageerror', error => failures.push(error.message));
+  await page.addInitScript(() => {
+    const inspector = window.__THREE_DEVTOOLS__ ??= new EventTarget();
+    inspector.addEventListener('observe', ({ detail: scene }) => {
+      if (!scene.isScene) return;
+      const previous = scene.onAfterRender;
+      scene.onAfterRender = function (renderer, world, camera) {
+        previous.call(scene, renderer, world, camera);
+        if (!scene.getObjectByName('Rayon 74 • Décembre')) return;
+        window.navigationSample = {
+          eye: camera.position.toArray(), rotation: camera.quaternion.toArray(), fov: camera.fov,
+          frame: (window.navigationSample?.frame ?? 0) + 1,
+        };
+        window.hubPixel = () => {
+          const point = scene.getObjectByName('charrette').localToWorld(camera.position.clone().set(.498,.398,.469));
+          point.project(camera);
+          return [Math.round((1+point.x)*innerWidth/2), Math.round((1-point.y)*innerHeight/2)];
+        };
+      };
+    });
+  });
+  await page.goto('/#/visit/decembre');
+  await expect(page.locator('.noel-canvas')).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  await page.waitForFunction(() => window.navigationSample);
+  return failures;
+}
+
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const sample = page => page.evaluate(() => window.navigationSample);
+const height = async page => (await sample(page)).eye[1];
+const selected = (page, name) => expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
+
+async function center(locator, id) {
+  const { x, y, width, height } = await locator.boundingBox();
+  return { x: x + width / 2, y: y + height / 2, id };
+}
+
+async function checkLayout(page) {
+  const errors = await page.evaluate(() => {
+    const elements = Array.from(document.querySelectorAll(
+      '.noel-views button, .room-views button, .room-views select, .noel-heading-actions > button, ' +
+      '.noel-scene-actions summary, .touch-lift button, .touch-stick, .visit-performance button'));
+    const problems = [];
+    const visible = elements.filter(el => el.getBoundingClientRect().width);
+    for (const [i, el] of visible.entries()) {
+      const r = el.getBoundingClientRect();
+      const name = el.ariaLabel || el.className;
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth + .1 || r.bottom > innerHeight + .1 ||
+          r.height < 43.9 || r.width < 43.9) problems.push([name, r.x, r.y, r.width, r.height]);
+      for (const other of visible.slice(i + 1)) {
+        const b = other.getBoundingClientRect();
+        if (r.left < b.right - .1 && b.left < r.right - .1 && r.top < b.bottom - .1 && b.top < r.bottom - .1) {
+          problems.push(name + ' overlaps ' + (other.ariaLabel || other.className));
+        }
+      }
+    }
+    return problems;
+  });
+  expect(errors).toEqual([]);
+  await noOverflow(page);
+}
+
+test('December controls respect the device, preserve the lens and distinguish bookmarks from new links', async ({ page }, info) => {
+  test.setTimeout(160_000);
+  const errors = await observe(page);
+  const stage = page.locator('.noel-page');
+  if (!info.project.use.hasTouch) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await selected(page, 'Vue libre');
+    await expect(button(page, 'Vol')).toHaveCount(0);
+    await expect(stage).not.toHaveAttribute('data-fullscreen');
+    await button(page, 'À pied').click();
+    await expect(page.locator('.noel-directions button')).toHaveCount(4);
+    await expect(page.locator('.touch-controls')).toHaveCount(0);
+    expect(errors).toEqual([]);
+    return;
+  }
+  const chooser = page.locator('.room-views select');
+  await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
+  await selected(page, 'Vol');
+  await checkLayout(page);
+  await expect(page.locator('.touch-stick')).toHaveCount(2);
+  await expect(page.locator('[data-lift]')).toHaveCount(2);
+  expect(await height(page)).toBe(2.1);
+  const before = await sample(page);
+  await button(page, 'À pied').tap();
+  await selected(page, 'À pied');
+  await expect.poll(() => height(page)).toBe(1.57);
+  await expect(page.locator('[data-lift]')).toHaveCount(0);
+  await button(page, 'Vol').tap();
+  await expect.poll(() => height(page)).toBe(2.1);
+
+  const from = await sample(page);
+  expect(from.eye).toEqual(before.eye);
+  await button(page, 'Vue libre').tap();
+  await expect.poll(async () => (await sample(page)).frame).toBeGreaterThan(from.frame);
+  const free = await sample(page);
+  free.eye.forEach((v,i) => expect(v).toBeCloseTo(from.eye[i],6));
+  free.rotation.forEach((v,i) => expect(v).toBeCloseTo(from.rotation[i],6));
+  expect(free.fov).toBeCloseTo(from.fov,6);
+  await expect(page.locator('.touch-stick')).toHaveCount(0);
+  await button(page, 'Rapprocher').tap();
+  await expect.poll(async () => (await sample(page)).eye).not.toEqual(free.eye);
+  await button(page, 'Vol').tap();
+  await expect.poll(async () => (await sample(page)).eye).toEqual(from.eye);
+
+  await button(page,'Vue libre').tap();
+  await chooser.selectOption('bakery');
+  await button(page,'Vol').tap();
+  await expect.poll(async () => (await sample(page)).eye[0]).toBeCloseTo(roomViews().bakery.eye[0], 5);
+  await page.goto('/#/visit/decembre?vue=ecranBalance');
+  await selected(page,'Vue libre');
+  await expect.poll(async () => (await sample(page)).eye[1]).toBeCloseTo(roomViews().ecranBalance.eye[1],5);
+  await page.goto('/#/visit/decembre?vue=aisle');
+  await selected(page, 'Vol');
+  await expect.poll(() => height(page)).toBe(2.1);
+  await page.goBack();
+  await selected(page,'Vue libre');
+  await expect(chooser).toHaveValue('ecranBalance');
+  await page.goForward();
+  await selected(page, 'Vol');
+
+  const start = await center(page.locator('[data-stick=move]'));
+  const forward = async () => (await sample(page)).eye[2];
+  const old = await forward();
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y - 85);
+  await expect.poll(forward).toBeLessThan(old - .1);
+  await page.mouse.up();
+  await expect(page.locator('[data-active]')).toHaveCount(0);
+  await page.waitForTimeout(600);
+  const stopped = await sample(page);
+  await page.waitForTimeout(250);
+  expect(await sample(page)).toEqual(stopped);
+  await page.setViewportSize({ width: info.project.use.viewport.height, height: info.project.use.viewport.width });
+  await expect.poll(async () => (await sample(page)).frame).toBeGreaterThan(stopped.frame);
+  expect((await sample(page)).eye).toEqual(stopped.eye);
+  expect((await sample(page)).rotation).toEqual(stopped.rotation);
+  await checkLayout(page);
+
+  // A tap and a drag at the very same wheel hub have different results.
+  // Turn the camera so the real trigger is in the pad's extended hit area.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await chooser.selectOption('exotiques');
+  await expect.poll(async () => (await sample(page)).eye[0]).toBeCloseTo(roomViews().exotiques.eye[0], 5);
+  const pose = await sample(page);
+  await page.mouse.move(512,390);
+  await page.mouse.down();
+  await page.mouse.move(650,361);
+  await page.mouse.up();
+  await expect.poll(async () => (await sample(page)).rotation).not.toEqual(pose.rotation);
+  const [x,y] = await page.evaluate(() => window.hubPixel());
+  const joystick = await center(page.locator('[data-stick=move]'));
+  const offset = Math.hypot(x - joystick.x, y - joystick.y);
+  expect(offset).toBeGreaterThan(64);
+  expect(offset).toBeLessThan(64 * 1.62);
+  await page.touchscreen.tap(x,y);
+  await expect(stage).toHaveAttribute('data-focus','inspect');
+  await expect(page.locator('.touch-controls')).toHaveCount(0);
+  await button(page,'Fermer l’inspection').click();
+  await expect(stage).not.toHaveAttribute('data-focus');
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+40,y-12);
+  await expect(page.locator('[data-stick=move]')).toHaveAttribute('data-active', 'moving');
+  await expect.poll(async () => (await sample(page)).eye).not.toEqual(pose.eye);
+  await page.mouse.up();
+  await expect(stage).not.toHaveAttribute('data-focus');
+
+  // Fly over the actual orchard, then make sure the walking body lands
+  // on clear tiles on the near side, not inside the fruit or the wood.
+  await chooser.selectOption('apples');
+  await expect.poll(async () => (await sample(page)).eye[2]).toBeCloseTo(roomViews().apples.eye[2], 5);
+  await page.mouse.move(joystick.x,joystick.y);
+  await page.mouse.down();
+  await page.mouse.move(joystick.x,joystick.y-56);
+  await page.waitForFunction(() => window.navigationSample.eye[2] < 13.5);
+  await page.mouse.up();
+  expect(await height(page)).toBe(2.1);
+  await button(page,'À pied').tap();
+  await expect.poll(() => height(page)).toBe(1.57);
+  expect((await sample(page)).eye[2]).toBeGreaterThan(13.736);
+  await selected(page,'À pied');
+  expect(errors).toEqual([]);
+});
+
+test('touch controls calibrate locally, reset and stay reachable at the shortest supported sizes', async ({page}, info) => {
+  test.skip(!info.project.use.hasTouch, 'Touch controls are exclusive to the mobile tour');
+  test.setTimeout(160_000);
+  const errors = await observe(page);
+  const open = button(page, 'Réglages des commandes');
+  const dialog = page.getByRole('dialog', { name: 'Réglages des commandes' });
+  const stick = page.locator('[data-stick=move]');
+  const size = page.getByRole('slider', { name: 'Taille des joysticks' });
+  const before = await stick.boundingBox();
+  await open.tap();
+  await expect(dialog.getByRole('slider')).toHaveCount(5);
+  await size.fill('0.75');
+  await page.getByRole('slider', { name: 'Opacité au repos' }).fill('0.7');
+  await page.getByRole('slider', { name: 'Sensibilité de la caméra' }).fill('1.25');
+  await page.getByRole('slider', { name: 'Vitesse de déplacement' }).fill('1.4');
+  await page.getByRole('slider', { name: 'Distance des bords' }).fill('56');
+  await button(page, 'Fermer les réglages').tap();
+  const adjusted = await stick.boundingBox();
+  expect(adjusted.width).toBeLessThan(before.width);
+  await page.reload();
+  await expect(stick).toBeVisible({ timeout: 90_000 });
+  expect(await stick.boundingBox()).toEqual(adjusted);
+  await expect(stick.locator('.touch-ring')).toHaveCSS('opacity', '0.7');
+  await open.tap();
+  const values = () => dialog.locator('input').evaluateAll(inputs => inputs.map(input => input.valueAsNumber));
+  expect(await values()).toEqual([.75, .7, 1.25, 1.4, 56]);
+  await size.fill('1.35');
+  await button(page, 'Fermer les réglages').tap();
+  for (const [width,height] of [[320,568], [568,320], [375,667], [667,375], [844,390], [768,1024]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+    await checkLayout(page);
+  }
+  await open.tap();
+  await dialog.getByRole('button',{name:'Réinitialiser'}).tap();
+  expect(await values()).toEqual([1,.25,1,1,0]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.noel-page')).toHaveAttribute('data-fullscreen', 'viewport');
+  expect(errors).toEqual([]);
+});
+
+test('two fingers steer independently, fly at level pitch, lift on the move and cancel without drift', async ({page},info) => {
+  test.skip(info.project.name !== 'tablet-large', 'Needs actual multi-pointer events over CDP');
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const errors = await observe(page);
+  const first = await center(page.locator('[data-stick=move]'),1);
+  const second = await center(page.locator('[data-stick=look]'),2);
+  const lift = await center(page.locator('[data-lift=up]'),2);
+  const forward = { ...first, y:first.y-80 };
+  const turn = { ...second, x:second.x+24, y:second.y+24 };
+  const cdp = await page.context().newCDPSession(page);
+  const dispatch = (type,...touchPoints) => cdp.send('Input.dispatchTouchEvent', {type,touchPoints});
+  const held = page.locator('.touch-stick[data-active]');
+  const z = async () => (await sample(page)).eye[2];
+  try {
+    const origin = await sample(page);
+    await dispatch('touchStart',first,second);
+    await dispatch('touchMove',forward,turn);
+    await expect(held).toHaveCount(2);
+    await expect.poll(z).toBeLessThan(origin.eye[2]-.1);
+    const turning = await sample(page);
+    expect(turning.rotation).not.toEqual(origin.rotation);
+    expect(turning.fov).toBe(origin.fov);
+    expect(turning.eye[1]).toBe(origin.eye[1]);
+    await dispatch('touchEnd',turn);
+    await expect(held).toHaveCount(1);
+    await expect.poll(z).toBeLessThan(turning.eye[2]-.1);
+    await dispatch('touchEnd');
+    await expect(held).toHaveCount(0);
+    await page.waitForTimeout(520);
+    const level = await sample(page);
+    expect(level.eye[1]).toBe(origin.eye[1]);
+    await dispatch('touchStart',first,lift);
+    await dispatch('touchMove',forward,lift);
+    await expect.poll(() => height(page)).toBeGreaterThan(level.eye[1]+.04);
+    expect(await z()).toBeLessThan(level.eye[2]);
+    await dispatch('touchCancel');
+    await expect(page.locator('[data-active],[data-held]')).toHaveCount(0);
+    await page.waitForTimeout(210);
+    const stopped = await sample(page);
+    await page.waitForTimeout(350);
+    expect(await sample(page)).toEqual(stopped);
+
+    // A drag beginning just beyond the visual ring anchors the base at
+    // contact. It must not rotate the view or become a product tap.
+    const adjacent = { ...first, x: first.x + 67 };
+    await dispatch('touchStart',adjacent);
+    await expect(held).toHaveCount(0);
+    await dispatch('touchMove',{ ...adjacent, x:adjacent.x+40 });
+    await expect(held).toHaveAttribute('data-stick','move');
+    await expect.poll(async () => (await sample(page)).eye).not.toEqual(stopped.eye);
+    await dispatch('touchCancel');
+    expect((await sample(page)).rotation).toEqual(stopped.rotation);
+    await expect(page.locator('.noel-page')).not.toHaveAttribute('data-focus');
+    const swipe = { x:430, y:195, id:1 };
+    await dispatch('touchStart',swipe);
+    await dispatch('touchMove',{ ...swipe,x:470,y:232 });
+    await dispatch('touchEnd');
+    await expect.poll(async () => (await sample(page)).rotation).not.toEqual(stopped.rotation);
+    await dispatch('touchStart',first);
+    await dispatch('touchMove',forward);
+    await expect(held).toHaveCount(1);
+    await page.setViewportSize({width:390,height:844});
+    await expect(held).toHaveCount(0);
+    await dispatch('touchEnd');
+    await selected(page,'Vol');
+    expect(errors).toEqual([]);
+  } finally { await cdp.detach(); }
+});
+
+test('the two older visits retain the original camera controls, even on a touch device', async ({ page }) => {
+  test.setTimeout(150_000);
+  for (const route of ['visit/noel', 'visit']) {
+    await page.goto('/#/' + route);
+    if (route === 'visit') {
+      await page.getByRole('dialog', { name: 'Visite virtuelle en développement' }).getByRole('button').click();
+    }
+    await expect(page.locator('canvas.noel-canvas')).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+    await expect(page.locator('.noel-page')).not.toHaveAttribute('data-touch-tour');
+    await expect(page.locator('.noel-page')).not.toHaveAttribute('data-fullscreen');
+    await expect(page.locator('.noel-views button')).toHaveCount(3);
+    await selected(page, 'Vue libre');
+    await button(page, 'À pied').click();
+    await expect(page.locator('.noel-directions button')).toHaveCount(4);
+    await expect(page.locator('.touch-controls')).toHaveCount(0);
+    await expect(button(page, 'Réglages des commandes')).toHaveCount(0);
+  }
+});

@@ -432,11 +432,12 @@ test('December Golden inspection opens only from the price sign and preserves or
     await page.getByRole('button', { name: 'À pied', exact: true }).click();
     await page.keyboard.press('ArrowDown');
   } else if (info.project.name === 'tablet-large') {
-    // A second touch on the heading never reaches the WebGL canvas.
+    // The mobile tour opens in viewport mode. A second touch on its
+    // toolbar never reaches the WebGL canvas.
     const cdp = await page.context().newCDPSession(page);
-    const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+    const heading = await page.locator('.noel-heading-actions').boundingBox();
     const first = { x, y, id: 1 };
-    const second = { x: heading.x + 8, y: heading.y + 8, id: 2 };
+    const second = { x: heading.x + 2, y: heading.y + heading.height / 2, id: 2 };
     try {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first, second] });
@@ -475,14 +476,22 @@ test('December Golden inspection opens only from the price sign and preserves or
   await settings.getByRole('button', { name: 'Réinitialiser' }).click();
   await expect(settings.getByRole('slider', { name: 'Désaturation' })).toHaveValue('0.85');
   await page.getByRole('button', { name: 'Réglages de l’effet' }).click();
-  await page.locator('.focus-actions button').nth(1).click();
+  if (info.project.use.hasTouch) {
+    await page.locator('.focus-tools').getByRole('button', { name: 'Quitter le plein écran' }).click();
+    await expect(stage).not.toHaveAttribute('data-fullscreen');
+  }
+  await page.locator('.focus-tools').getByRole('button', { name: 'Plein écran', exact: true }).click();
   await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
   await noOverflow(page);
   await page.getByRole('button', { name: 'Fermer l’inspection' }).click();
   await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 30_000 });
   await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
-  await page.locator('.noel-camera-actions button').last().click();
+  await page.getByRole('button', { name: 'Quitter le plein écran' }).click();
   await expect(stage).not.toHaveAttribute('data-fullscreen');
+  if (info.project.use.hasTouch) {
+    await page.getByRole('button', { name: 'Plein écran', exact: true }).click();
+    await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
+  }
   // Restoring the walking lens in free mode moves the sign by many pixels.
   await expect.poll(async () => {
     const [px, py] = await point();
@@ -555,6 +564,9 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   const canvas = page.locator('canvas.noel-canvas');
   await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
   const views = page.getByRole('combobox', { name: 'Se placer dans le rayon' });
+  if (info.project.use.hasTouch) {
+    await expect(page.getByRole('button', { name: 'Vol', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  }
   if (info.project.name === 'ipad-mini') {
     await expect(views).toHaveValue('door');
     for (const spot of ['baies', 'muresEtGroseilles', 'raisinRose', 'kakis']) {
@@ -592,15 +604,25 @@ test('December navigation preserves the previous layout', async ({ page }, info)
       await expect(canvas).toHaveAttribute('data-ready', 'true');
     }
     await views.selectOption('aisle');
+    // Choosing a location inside Vue libre clears the bookmark, but keeps
+    // the inspection mode until the user explicitly resumes navigation.
+    await expect(page.getByRole('button', { name: 'Vue libre', exact: true })).toHaveAttribute('aria-pressed', 'true');
   }
   await expect(views).toHaveValue('aisle');
   const selectorBox = await views.boundingBox();
-  expect(selectorBox.y + selectorBox.height).toBeLessThanOrEqual((await canvas.boundingBox()).y);
-  await expect(page.getByText('Brouillon local')).toBeVisible();
+  if (info.project.use.hasTouch) {
+    await expect(page.locator('.noel-page')).toHaveAttribute('data-fullscreen', 'viewport');
+    expect(selectorBox.y + selectorBox.height).toBeLessThan((await canvas.boundingBox()).height / 2);
+    await expect(page.getByText('Brouillon local')).toBeHidden();
+  } else {
+    expect(selectorBox.y + selectorBox.height).toBeLessThanOrEqual((await canvas.boundingBox()).y);
+    await expect(page.getByText('Brouillon local')).toBeVisible();
+  }
   await expect(page.getByRole('button', { name: 'Mode HUD', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Point de vue suivant' }).click();
   await expect(views).toHaveValue('cross');
   await page.getByRole('button', { name: 'À pied', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'À pied', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await views.selectOption('door');
   await page.keyboard.press('ArrowUp');
   await page.getByRole('button', { name: 'Vue de dessus' }).click();
@@ -1564,6 +1586,10 @@ test('keyboard focus on the fullscreen cart slider keeps the canvas in place', a
   else await page.mouse.click(x,y);
   const stage = page.locator('.noel-page');
   await expect(stage).toHaveAttribute('data-focus','inspect');
+  if (info.project.use.hasTouch) {
+    await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
+    await page.locator('.focus-tools').getByRole('button', { name: 'Quitter le plein écran' }).click();
+  }
   await page.locator('.focus-tools').getByRole('button',{name:'Plein écran',exact:true}).click();
   await expect(stage).toHaveAttribute('data-fullscreen',/.+/);
   await canvas.press('Enter');

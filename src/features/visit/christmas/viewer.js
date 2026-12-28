@@ -30,6 +30,7 @@ const editingFields = 'dialog, input, textarea, select, [contenteditable]';
 
 export async function openChristmasViewer(canvas, {
   signal, showDepartment, december = false, startSpot = 'aisle', initialLayout, onLayoutChange, onFailure, onView, onSpot, onSelection, onCount, onShake,
+  touchNavigation = false, onBlocked,
   hudLayer, onHudChange, onSaveFailure, onHistoryChange, frameMeter, onFocusChange,
 }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -59,6 +60,7 @@ export async function openChristmasViewer(canvas, {
   const storage = openLayoutStorage(initialLayout, december);
   const history = createLayoutHistory();
   let materials, tree, inventory, department, film, fixtures, hud, navigation, focus;
+  let mobile, resumeAfterEdit;
   const rackEditors = new Map();
   let editing = false;
   let location = december ? startSpot : showDepartment ? 'cart' : 'noel';
@@ -100,6 +102,7 @@ export async function openChristmasViewer(canvas, {
   function persistLayout(next, remember = true) {
     if (remember && !history.record(storage.state, next)) return;
     storage.replace(next);
+    mobile?.layoutChanged();
     hud?.layoutChanged();
     onLayoutChange?.(storage.state);
     onSaveFailure?.(!storage.persisted);
@@ -223,19 +226,20 @@ export async function openChristmasViewer(canvas, {
       }
       // Resume the normal scene (including gates and HUD) on this frame.
       if (pendingSpot !== null) {
-        goTo(pendingSpot);
+        goTo(pendingSpot.key, pendingSpot.link);
         pendingSpot = null;
       }
     }
-    if (held.size) moveCamera(dt);
-    if (mode === 'walk') navigation.faceWalkingDirection();
+    if (held.size && !mobile?.active) moveCamera(dt);
+    const travelling = mobile?.tick(time);
+    if (mode === 'walk' && !mobile) navigation.faceWalkingDirection();
     const shaking = tree.update(time);
     const settling = film?.update(time);
     const opening = department?.reserve?.update(time);
     const animatingHud = hud?.draw(time);
     renderScene();
     last=time;
-    if (held.size || shaking || settling || opening || animatingHud) requestDraw();
+    if (held.size || travelling || shaking || settling || opening || animatingHud) requestDraw();
     frameMeter?.record(renderer.info.render, Boolean(frame));
   }
 
@@ -244,16 +248,19 @@ export async function openChristmasViewer(canvas, {
     return { x, z, w, d, yaw: rotation };
   }
 
-  function fixedPath(x, z, moving = true) {
-    if (!moving && department?.reserve && !department.reserve.canStart(x, z)) return false;
-    if (moving) department?.reserve?.bump(camera.position, x, z, performance.now());
+  function stepEffects(x, z) {
+    department?.reserve?.bump(camera.position, x, z, performance.now());
     const treePose = fixtures.location('noel-tree');
     const { radius } = fixtures.entries.get('noel-tree');
     const atTree = Math.hypot(x - treePose.x, z - treePose.z) < radius + .135;
-    if (moving && atTree && performance.now() - bumpTime > 3200) {
+    if (atTree && performance.now() - bumpTime > 3200) {
       bumpTime = performance.now();
       shake();
     }
+  }
+  function fixedPath(x, z, moving = true) {
+    if (!moving && department?.reserve && !department.reserve.canStart(x, z)) return false;
+    if (moving) stepEffects(x, z);
     if (!containsFootprint(bounds, { x, z, w: 0, d: 0 }) || !fixtures.pathOpen(x, z) ||
         floorCrates().some((crate) => coversFloor(crate, x, z, .135))) return false;
     return !items.some((item) => item.y < .12 && types[item.type].size[1] > .08 &&
@@ -264,7 +271,10 @@ export async function openChristmasViewer(canvas, {
     const actions = new Set(held.values());
     const forward = Number(actions.has('forward')) - Number(actions.has('back'));
     const strafe = Number(actions.has('strafeRight')) - Number(actions.has('strafeLeft'));
-    if (mode === 'walk') {
+    if (mobile?.active) {
+      mobile.input('move', strafe, -forward);
+      mobile.input('look', Number(actions.has('right')) - Number(actions.has('left')), 0);
+    } else if (mode === 'walk') {
       const turn = Number(actions.has('left')) - Number(actions.has('right'));
       navigation.walk(forward, strafe, turn, seconds);
     } else if (mode === 'free' && (forward || strafe)) {
@@ -277,6 +287,7 @@ export async function openChristmasViewer(canvas, {
     if (focus?.active || held.has(input) || mode === 'top') return;
     const idle = held.size === 0;
     held.set(input, action);
+    if (mobile?.active) { moveCamera(0); return; }
     if (idle) {
       hud?.cancelFocus();
       moveCamera(0.055);
@@ -285,7 +296,9 @@ export async function openChristmasViewer(canvas, {
     requestDraw();
   }
 
-  function stop(input) { held.delete(input); }
+  function stop(input) {
+    if (held.delete(input) && mobile?.active) moveCamera(0);
+  }
 
   function cameraPose(view, framing) {
     mode = view;
@@ -301,22 +314,32 @@ export async function openChristmasViewer(canvas, {
   }
   function view(preset) {
     if (focus?.active) return;
+    if (mobile) {
+      cancelGesture();
+      mobile.view(preset);
+      return;
+    }
     if (department && mode === 'walk') location = navigation.closestLandmark();
     adjusted = false;
     cancelGesture();
     cameraPose(preset);
   }
-  function goTo(spot) {
+  function goTo(spot, link = false) {
     if (!department) return;
     // Links and browser history can change while inspection owns the camera.
     // Keep only the latest destination until the crate is back in the room.
     if (focus?.active) {
-      pendingSpot = spot;
+      pendingSpot = { key: spot, link };
       return;
     }
     location = spot;
     adjusted = false;
     cancelGesture();
+    if (mobile) {
+      resumeAfterEdit = null;
+      mobile.goTo(spot, link, editing);
+      return;
+    }
     cameraPose(mode === 'top' ? 'free' : mode);
   }
   function resize() {
@@ -325,11 +348,19 @@ export async function openChristmasViewer(canvas, {
     hud?.resize(width, height);
     navigation.resize(width, height);
     focus?.resize(width, height);
-    if (!focus?.active && !adjusted && mode !== 'walk') cameraPose(mode);
+    if (mobile) {
+      if (!ready) {
+        mobile.goTo(location, true);
+      } else if (!focus?.active) {
+        mobile.stop();
+        held.clear();
+        mobile.resize();
+      }
+    } else if (!focus?.active && !adjusted && mode !== 'walk') cameraPose(mode);
     requestDraw();
   }
   function zoom(multiplier) {
-    if (mode === 'walk' || focus?.active) return;
+    if (mode === 'walk' || mobile?.active || focus?.active) return;
     adjusted = true;
     navigation.zoom(multiplier);
     requestDraw();
@@ -710,7 +741,7 @@ export async function openChristmasViewer(canvas, {
     requestDraw();
   }
   function pointerDown(e) {
-    if (e.button !== 0 || disposed || focus?.active) return;
+    if (e.button !== 0 || disposed || focus?.active || mobile?.active) return;
     if (gesture) { gesture.moved = true; return; }
     // On touch devices the editor toolbar may have just disappeared.
     // Sync the lens before picking, even if ResizeObserver hasn't run yet.
@@ -777,7 +808,7 @@ export async function openChristmasViewer(canvas, {
     if (!gesture || e.pointerId !== gesture.id) return;
     const { drag, hit, grip, moved, placement, film: grabbedFilm, inspect, pressedAt, sx, sy } = gesture;
     gesture = null;
-    orbit.enabled = mode !== 'walk';
+    orbit.enabled = mode !== 'walk' && mode !== 'fly';
     // An immediately released capture can skip lostpointercapture entirely.
     if (inspect && !moved && e.button === 0 && e.timeStamp - pressedAt < 480 &&
         canvas.hasPointerCapture(e.pointerId) &&
@@ -815,7 +846,7 @@ export async function openChristmasViewer(canvas, {
     if (gesture?.film) film.release(performance.now());
     gesture = null;
     if (pointer !== undefined && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
-    orbit.enabled = mode !== 'walk';
+    orbit.enabled = mode !== 'walk' && mode !== 'fly';
     clearPreview();
     if (dragged) sendSelection();
     else {
@@ -849,12 +880,13 @@ export async function openChristmasViewer(canvas, {
 
   function isMovementTarget(target) {
     // Hiding a HUD hotspot or face can return focus to the document during a walk.
-    if (mode === 'walk' && (!target || target === document.body)) return true;
+    if ((mode === 'walk' || mode === 'fly') && (!target || target === document.body)) return true;
     return controls.contains(target) && !target.closest(editingFields);
   }
 
   function walkKeyAction(event) {
-    if (focus?.active || mode === 'top' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (focus?.active || mode === 'top' || (mobile && editing) ||
+        event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const { target } = event;
     const key = event.key.length === 1 ? `Key${event.key.toUpperCase()}` : event.key;
     const action = walkingKeys[event.code] ?? walkingKeys[key];
@@ -871,6 +903,7 @@ export async function openChristmasViewer(canvas, {
   function dispose() {
     if(disposed) return;
     disposed=true;
+    mobile?.stop();
     cancelAnimationFrame(frame);
     frameMeter?.dispose();
     focus?.dispose();
@@ -897,8 +930,11 @@ export async function openChristmasViewer(canvas, {
   listen(signal,'abort',dispose,{once:true});
   if (signal.aborted) { dispose(); return; }
   try {
-    const departmentModule = december ? await import('../room/department.js') :
-      showDepartment ? await import('../department.js') : null;
+    const [departmentModule, touchCamera, touchObstacles] = await Promise.all([
+      december ? import('../room/department.js') : showDepartment ? import('../department.js') : null,
+      december && touchNavigation ? import('../mobile/camera.js') : null,
+      december && touchNavigation ? import('../mobile/obstacles.js') : null,
+    ]);
     if (disposed) return;
     const loaded = await makeMaterials(renderer, { includeFloor: !showDepartment });
     if (disposed) { loaded.dispose(); return; }
@@ -965,7 +1001,8 @@ export async function openChristmasViewer(canvas, {
         onChange(state) {
           held.clear();
           gesture = null;
-          orbit.enabled = !state && mode !== 'walk';
+          mobile?.stop();
+          orbit.enabled = !state && mode !== 'walk' && mode !== 'fly';
           adjusted = true;
           onFocusChange?.(state);
         },
@@ -977,14 +1014,34 @@ export async function openChristmasViewer(canvas, {
       }, true);
       listen(document, 'wheel', () => { if (gesture) gesture.inspect = false; }, { capture: true, passive: true });
     }
+    if (december && touchNavigation) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const makeSpace = touchObstacles.roomSpaceFactory(department, fixtures, rackEditors, () => items.map(item => ({
+        ...itemFootprint(item), base: item.y, height: item.y + types[item.type].size[1],
+      })));
+      orbit.maxPolarAngle = Math.PI - .009;
+      mobile = touchCamera.createMobileCamera({
+        camera, orbit, scene, navigation, room, views: department.views, makeSpace,
+        canStart: department.reserve.canStart, onStep: stepEffects, reducedMotion: () => reduce.matches,
+        blocked: onBlocked, redraw: requestDraw,
+        modeChanged(next) {
+          held.clear();
+          focus?.resetLens();
+          mode = next;
+          onView(next);
+          onSpot?.(location);
+        },
+      });
+    }
     orbit.addEventListener('change', () => {
-      if (mode === 'free') navigation.keepAboveFloor();
+      if (mode === 'free') navigation.keepAboveFloor(mobile?.matchedLens ? .10 : undefined);
       requestDraw();
     });
     orbit.addEventListener('start',()=>{
       hud?.cancelFocus();
       adjusted=true;
-      if (mode==='top') { mode='free'; onView(mode); }
+      if (mobile) mobile.orbitStarted();
+      else if (mode==='top') { mode='free'; onView(mode); }
     });
     listen(canvas,'pointerdown',pointerDown,true);
     listen(canvas,'pointermove',pointerMove);
@@ -996,21 +1053,25 @@ export async function openChristmasViewer(canvas, {
     listen(controls, 'keydown', editKeyAction);
     listen(document, 'keydown', walkKeyAction);
     listen(window, 'keyup', (event) => stop(event.code || (event.key.length === 1 ? `Key${event.key.toUpperCase()}` : event.key)));
+    function clearMovement() {
+      held.clear();
+      mobile?.stop();
+    }
     listen(controls, 'focusout', (event) => {
-      if (!isMovementTarget(event.relatedTarget)) held.clear();
+      if (!isMovementTarget(event.relatedTarget)) clearMovement();
     });
     listen(document, 'focusin', (event) => {
-      if (!isMovementTarget(event.target)) held.clear();
+      if (!isMovementTarget(event.target)) clearMovement();
     });
     listen(document, 'visibilitychange', () => {
       if (document.hidden) {
-        held.clear();
+        clearMovement();
         if (gesture) gesture.inspect = false;
       }
       // Loading can finish in a background tab before the first animation frame.
       frameMeter?.pause();
     });
-    listen(window,'blur',()=>{ held.clear(); cancelGesture(); });
+    listen(window,'blur',()=>{ clearMovement(); cancelGesture(); });
     listen(canvas,'webglcontextlost',(e)=>{
       e.preventDefault();
       dispose();
@@ -1027,6 +1088,17 @@ export async function openChristmasViewer(canvas, {
     frameMeter?.record(renderer.info.render, Boolean(frame));
     return {
       view,goTo,zoom,start,stop,add,remove,turn,lift,nudge,inspect,aimForPlacement,cancelMove,duplicate,focus,
+      mobile, clearMovement,
+      touchTarget(event) {
+        if (!mobile?.active || editing || focus?.active) return;
+        const ray = pointerRay(event);
+        return focus?.pick(ray) ?? (fixtures.pick(ray)?.item?.id === 'noel-tree' ? 'tree' : null);
+      },
+      activateTarget(target) {
+        if (!target || !mobile?.active || editing || focus?.active) return;
+        if (target === 'tree') shake();
+        else focus?.open(target);
+      },
       undo: () => historyStep('undo'),
       redo: () => historyStep('redo'),
       clearSelection: () => select(null),
@@ -1035,6 +1107,16 @@ export async function openChristmasViewer(canvas, {
         cancelGesture();
         editing = value;
         select(null);
+        if (mobile) {
+          clearMovement();
+          if (value && mobile.active) {
+            resumeAfterEdit = mode;
+            mobile.view('free');
+          } else if (!value && resumeAfterEdit) {
+            mobile.view(resumeAfterEdit);
+            resumeAfterEdit = null;
+          }
+        }
         if (value) hud?.setMode(null);
       },
       setHudMode(value) {
