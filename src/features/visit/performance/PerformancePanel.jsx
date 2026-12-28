@@ -1,5 +1,5 @@
 import { useImperativeHandle, useState } from 'react';
-import { ChevronUp, Plus } from 'lucide-react';
+import { ChevronUp, Gauge, Plus } from 'lucide-react';
 import { createFrameMeter } from './frameMeter.js';
 import './performance.css';
 
@@ -22,7 +22,7 @@ function formatFps(frameTime) {
   return fps.toFixed(fps < 10 ? 1 : 0);
 }
 
-export function PerformancePanel({ ref, ready, defaultExpanded = true, inspecting = false }) {
+export function PerformancePanel({ ref, ready, defaultExpanded = true, inspecting = false, onTest }) {
   const [inTour, setExpanded] = useState(() => initiallyExpanded(defaultExpanded));
   const [inFocus, setInFocus] = useState(false);
   const expanded = inspecting ? inFocus : inTour;
@@ -62,6 +62,11 @@ export function PerformancePanel({ ref, ready, defaultExpanded = true, inspectin
       <button type="button" aria-label="Statistiques de performance" aria-expanded={expanded} onClick={toggle}>
         <Icon size={12} aria-hidden="true" />
       </button>
+      {onTest && !inspecting && (
+        <button type="button" className="visit-test-trigger" onClick={onTest} title="Test de performance 3D">
+          <Gauge size={14} aria-hidden="true" /> Test 3D
+        </button>
+      )}
     </div>
   );
 }

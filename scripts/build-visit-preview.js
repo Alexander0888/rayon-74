@@ -8,7 +8,8 @@ import { sessionlessClient } from './localSupabase.js';
 
 const [outputFile, ...extraProducts] = process.argv.slice(2);
 if (!outputFile) throw new Error('Specify an output HTML file for the tour preview.');
-const december = extraProducts[0] === '--decembre';
+const benchmark = extraProducts[0] === '--benchmark';
+const december = benchmark || extraProducts[0] === '--decembre';
 const startView = december && extraProducts[1]?.startsWith('--vue=') ? extraProducts[1].slice(6) : null;
 if (startView !== null && !Object.hasOwn(decemberVisit.views, startView)) throw new Error('Unknown December viewpoint.');
 
@@ -48,7 +49,8 @@ async function previewData() {
 }
 
 const preview = december ? null : await previewData();
-const route = december ? '/visit/decembre' + (startView ? '?vue=' + startView : '') : '/visit/rayon';
+const route = benchmark ? '/visit/performance' :
+  december ? '/visit/decembre' + (startView ? '?vue=' + startView : '') : '/visit/rayon';
 const bundle = await build({
   mode: 'visit-preview',
   envDir: false,
@@ -56,6 +58,10 @@ const bundle = await build({
     __RAYON_HUD_PREVIEW__: JSON.stringify(preview),
     'import.meta.env.VITE_SUPABASE_URL': 'undefined',
     'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': 'undefined',
+    'import.meta.env.VITE_BENCHMARK_URL': 'undefined',
+    'import.meta.env.VITE_BENCHMARK_PUBLISHABLE_KEY': 'undefined',
+    'import.meta.env.VITE_BENCHMARK_CONTACT': 'undefined',
+    'import.meta.env.VITE_BENCHMARK_RECIPIENTS': 'undefined',
   },
   build: {
     write: false,

@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "test": "node --test",
     "test:ui": "playwright test",
+    "test:benchmark": "playwright test --config playwright.benchmark.config.js",
     "test:ui:shared": "HERBES_E2E_SHARED=1 playwright test",
     "db:start": "SUPABASE_TELEMETRY_DISABLED=1 supabase start --eager -x storage,functions,studio,mail,analytics,pooler",
     "db:stop": "SUPABASE_TELEMETRY_DISABLED=1 supabase stop",

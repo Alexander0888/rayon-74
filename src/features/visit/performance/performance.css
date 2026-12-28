@@ -57,6 +57,29 @@
 .visit-performance button[aria-expanded="false"] svg { background: var(--stats-bg); }
 .visit-performance button:is(:hover, :focus-visible) svg { opacity: 1; background: #0006; }
 
+.visit-performance .visit-test-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: max-content;
+  height: 30px;
+  padding: 0 10px;
+  top: -3px;
+  right: 26px;
+  font: 600 12px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+  background: rgb(16 37 29 / 86%);
+  color: #fff;
+  border-radius: 7px;
+  box-shadow: 0 1px 4px #0002;
+}
+.visit-performance dl ~ .visit-test-trigger { top: calc(100% + 6px); right: 0; }
+.visit-performance .visit-test-trigger svg { padding: 0; opacity: 1; }
+.visit-performance .visit-test-trigger:is(:hover,:focus-visible) { background: #183c2c; }
+@media (any-pointer: coarse) {
+  .visit-performance .visit-test-trigger { min-height: 38px; right: 36px; }
+}
+
 @media (any-pointer: coarse) {
   .visit-performance button { width: 44px; height: 44px; padding: 7px 7px 19px 19px; }
 }

@@ -30,7 +30,7 @@ const editingFields = 'dialog, input, textarea, select, [contenteditable]';
 
 export async function openChristmasViewer(canvas, {
   signal, showDepartment, december = false, startSpot = 'aisle', initialLayout, onLayoutChange, onFailure, onView, onSpot, onSelection, onCount, onShake,
-  hudLayer, onHudChange, onSaveFailure, onHistoryChange, frameMeter, onFocusChange,
+  hudLayer, onHudChange, onSaveFailure, onHistoryChange, frameMeter, onFocusChange, benchmarkOnly = false,
 }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const density = Math.min(window.devicePixelRatio || 1, window.innerWidth < 720 ? 1.60 : 1.65);
@@ -190,6 +190,7 @@ export async function openChristmasViewer(canvas, {
   let pendingSize = null;
   let pendingSpot = null;
   let hasInput = false;
+  let borrowed = false;
   function recordFrame() {
     frameMeter?.record(renderer.info.render, Boolean(frame), hasInput);
   }
@@ -208,7 +209,7 @@ export async function openChristmasViewer(canvas, {
   }
 
   function requestDraw() {
-    if (ready && !disposed && !frame) {
+    if (ready && !disposed && !borrowed && !frame) {
       frameMeter?.requested();
       frame = requestAnimationFrame(draw);
     }
@@ -324,6 +325,7 @@ export async function openChristmasViewer(canvas, {
     cameraPose(mode === 'top' ? 'free' : mode);
   }
   function resize() {
+    if (borrowed || disposed) return;
     const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
     pendingSize = { width, height };
     hud?.resize(width, height);
@@ -813,7 +815,7 @@ export async function openChristmasViewer(canvas, {
   }
 
   function cancelGesture() {
-    if (focus?.active) return;
+    if (focus?.active || borrowed) return;
     const pointer = gesture?.id;
     const dragged = gesture?.drag && gesture.moved;
     if (gesture?.film) film.release(performance.now());
@@ -829,7 +831,7 @@ export async function openChristmasViewer(canvas, {
   }
 
   function editKeyAction(event) {
-    if (!editing || event.defaultPrevented || event.target.closest?.(editingFields)) return;
+    if (borrowed || !editing || event.defaultPrevented || event.target.closest?.(editingFields)) return;
     const key = event.key.toLowerCase();
     if ((event.metaKey || event.ctrlKey) && !event.altKey) {
       const direction = key === 'z' ? (event.shiftKey ? 'redo' : 'undo') : key === 'y' && !event.metaKey ? 'redo' : null;
@@ -858,7 +860,7 @@ export async function openChristmasViewer(canvas, {
   }
 
   function walkKeyAction(event) {
-    if (focus?.active || mode === 'top' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (borrowed || focus?.active || mode === 'top' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const { target } = event;
     const key = event.key.length === 1 ? `Key${event.key.toUpperCase()}` : event.key;
     const action = walkingKeys[event.code] ?? walkingKeys[key];
@@ -871,6 +873,45 @@ export async function openChristmasViewer(canvas, {
   function listen(target,type,handler,options) {
     target.addEventListener(type,handler,options);
     cleanup.push(()=>target.removeEventListener(type,handler,options));
+  }
+  // Lend the existing GPU resources, never the user's camera or storage.
+  // loadPositions is deliberately below applyLayout's persistence / undo layer.
+  function borrowForBenchmark() {
+    if (!december || borrowed || disposed || focus?.active) return;
+    const key = selectionKey();
+    cancelGesture();
+    held.clear();
+    borrowed = true;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    frameMeter?.pause();
+    orbit.enabled = false;
+    let prepared = false, restoreGate;
+    return {
+      canvas, scene, renderer, department,
+      prepare() {
+        if (prepared) return;
+        prepared = true;
+        select(null);
+        loadPositions(defaultDecemberLayout());
+        tree.update(performance.now() + 60000);
+        restoreGate = department.reserve?.park();
+        renderer.shadowMap.needsUpdate = true;
+      },
+      release() {
+        if (!borrowed || disposed) return;
+        if (prepared) {
+          restoreGate?.();
+          loadPositions(storage.state);
+          select(resolveSelection(key));
+          renderer.shadowMap.needsUpdate = true;
+        }
+        borrowed = false;
+        orbit.enabled = mode !== 'walk';
+        frameMeter?.pause();
+        resize();
+      },
+    };
   }
   function dispose() {
     if(disposed) return;
@@ -954,6 +995,12 @@ export async function openChristmasViewer(canvas, {
     }
     inventory=createInventory(scene,materials);
     inventory.show(items);
+    // Direct benchmark links don't install navigation, editing or tour RAFs.
+    // The caller owns resizing, context loss handling and the abort signal.
+    if (benchmarkOnly) {
+      orbit.enabled = false;
+      return { canvas, scene, renderer, department };
+    }
     onCount(items.length);
     if (department?.focusObjects?.length) {
       focus = departmentModule.createFocusMode({
@@ -1038,6 +1085,7 @@ export async function openChristmasViewer(canvas, {
     recordFrame();
     return {
       view,goTo,zoom,start,stop,add,remove,turn,lift,nudge,inspect,aimForPlacement,cancelMove,duplicate,focus,
+      borrowForBenchmark,
       undo: () => historyStep('undo'),
       redo: () => historyStep('redo'),
       clearSelection: () => select(null),

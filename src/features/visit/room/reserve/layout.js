@@ -24,6 +24,11 @@ export function gateMotion(setLift, setPress) {
   let open = false;
   return {
     isOpen: () => open,
+    park() {
+      setPress(0);
+      setLift(0);
+      return () => setLift(open ? gate.height : 0);
+    },
     bump(from, x, z, time) {
       if (started != null || from.z <= 0 || z >= from.z) return;
       if (Math.abs(x - button.x) > 0.17 || z > button.z + 0.135) return;
