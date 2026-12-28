@@ -9,7 +9,12 @@ import { bandAt, splitGrid, turnAt } from '../src/features/visit/room/clementine
 import { laminate } from '../src/features/visit/room/clementines/spiral/wall.js';
 import { duration, freeEdge, opening, stripRig } from '../src/features/visit/room/clementines/spiral/rig.js';
 import { wedges, wedgeGrid } from '../src/features/visit/room/clementines/spiral/wedges.js';
-import { openWedge } from '../src/features/visit/room/clementines/spiral/opening.js';
+import { bundle, onPeel, onWedge } from '../src/features/visit/room/clementines/spiral/residue.js';
+import { bridges } from '../src/features/visit/room/clementines/spiral/bonds.js';
+import { separation } from '../src/features/visit/room/clementines/spiral/foley.js';
+import { rewind, stills } from '../src/features/visit/room/clementines/spiral/timeline.js';
+import { shapeNormals } from '../src/features/visit/room/clementines/spiral/gradients.js';
+import { openWedge, relax } from '../src/features/visit/room/clementines/spiral/opening.js';
 
 const bytes = readFileSync(new URL('../src/features/visit/room/clementines/spiral/strip.bin',import.meta.url));
 const rig = stripRig(new Int16Array(bytes.buffer,bytes.byteOffset,bytes.length/2));
@@ -56,6 +61,15 @@ test('one tear with two terminals, four matched longitude crossings and two wate
   assert.ok(largest<.0011);
   const { inside,wall } = laminate(cut);
   const stride = wall.position.length/(position.length-3*vertexCount);
+  // Tear quads are not planar. Even their diagonals must coincide.
+  for (let k=0;k<wall.index.length;k+=12*(stride-1)) {
+    for(let j=0;j<stride-1;j++){
+      const h=k+j*6, high=h+6*(stride-1);
+      for (const [lo,hi] of [[0,0],[1,2],[2,1],[3,3],[4,5],[5,4]]) {
+        assert.equal(wall.index[high+hi]-wall.index[h+lo],stride);
+      }
+    }
+  }
   for (let k=vertexCount;k<position.length/3;k++) {
     const h = v3().fromArray(inside,3*k), j=3*(k-vertexCount)*stride;
     assert.ok(at(k).equals(v3().fromArray(wall.position,j)));
@@ -135,4 +149,84 @@ test('monitor longitudinal strain on the neutral surface at 60 stations per turn
     }
     assert.ok(diff/total<.026 && peak<.19,JSON.stringify({t,mean:diff/total,peak}));
   }
+});
+
+test('two real roots for every filament and the same recoil at the same pose', () => {
+  const core=bundle(), sections=wedges.map(w=>shapeNormals(wedgeGrid(w,radii)));
+  const {inside,wall}=laminate(cut);
+  const bonds=bridges({skin,sections,core,cut,inside,wall},rig);
+  const all=[core,onPeel(skin),...wedges.map((w,i)=>onWedge(w,sections[i]))];
+  for (const data of all) {
+    for (const a of Object.values(data)) assert.ok(a.every(Number.isFinite));
+  }
+  assert.equal(bonds.links.length,47);
+  function frame(t) {
+    rig.setTime(t);
+    bonds.update(t);
+    for (const {a,b,time} of bonds.links) {
+      const gap=a.path.at(-1).point.distanceTo(b.path.at(-1).point);
+      assert.ok(a.path[0].point.distanceTo(a.p)<1e-11 && b.path[0].point.distanceTo(b.p)<1e-11);
+      if(t<=time) assert.ok(gap<1e-11);
+      if(t>time+.3) assert.ok(gap>0);
+    }
+    return bonds.geometry.position.slice();
+  }
+  const times=stills.concat([.529,.535,1.217,2.97,3.015,3.18,6.481,8.86,9.921,10.7,0]);
+  const reference=times.map(frame);
+  for (const i of [11,2,4,7,1,8,12,3,9,13,6,0,10,5]) assert.deepEqual(frame(times[i]),reference[i]);
+  for(let k=times.length-1;k>=0;k--) assert.deepEqual(frame(times[k]),reference[k]);
+  const {position}=bonds.geometry;
+  assert.ok(position.every(Number.isFinite));
+});
+
+test('wet footprints keep the original chart as the carrier turns away', () => {
+  const strip=new Matrix4(),axis=v3();
+  for (const time of moments) {
+    rig.setTime(time);
+    const reference=rig.crownAt(time,new Matrix4());
+    rig.matrixAt(1,strip).premultiply(rig.carrier);
+    assert.ok(strip.elements.every((v,i)=>Math.abs(v-reference.elements[i])<1e-7));
+    for (const [i,d] of drops.entries()) {
+      const s=turnAt(d.u,d.v);
+      rig.matrixAt(s,strip);
+      assert.ok(Math.abs(strip.determinant()-1)<.003);
+      axis.copy(centres[i]).normalize().transformDirection(strip);
+      const local=centres[i].clone().setLength(centres[i].length()+.001);
+      const surfaceAxis=rig.deform(local,s).sub(rig.deform(centres[i].clone(),s)).normalize();
+      assert.ok(axis.angleTo(surfaceAxis)<1e-6);
+      const a=rig.deform(centres[i].clone(),s);
+      assert.ok(a.distanceTo(centres[i].clone().applyMatrix4(strip))<1e-9);
+      for (const sign of [-1,1]) {
+        const u=d.u+sign*d.a/153, v=d.v+sign*d.b/92;
+        assert.ok(Math.abs(turnAt(u,v)-s)<.015);
+      }
+    }
+  }
+});
+
+test('return uses exact endpoints, no step backwards in the clock, and contact pairs unload together', () => {
+  assert.equal(rewind(0),0);
+  assert.equal(rewind(1),1);
+  assert.ok(rewind(.0001)<1e-8 && 1-rewind(.9999)<1e-8);
+  let last=-1;
+  for (let i=0;i<=600;i++) {
+    const f=rewind(i/600);
+    assert.ok(f>last);
+    last=f;
+    for(let j=0;j<10;j++) {
+      const t=opening+(duration-opening)*f;
+      assert.equal(relax(j,0,t),relax((j+9)%10,1,t));
+    }
+  }
+});
+
+test('peel and damp separation have bounded transients and silence at the intact peeled pose', () => {
+  const rate=44100;
+  const a=separation(rate);
+  assert.deepEqual(separation(rate),a);
+  assert.ok(a.every(x=>Math.abs(x)<.035));
+  assert.ok(a.subarray(0,6.96*rate).some(x=>Math.abs(x)>.009));
+  assert.ok(a.subarray(6.96*rate,8.02*rate).every(x=>x===0));
+  assert.ok(a.subarray(8.02*rate).some(x=>Math.abs(x)>.007));
+  assert.ok(a.subarray(11.08*rate).every(x=>x===0));
 });

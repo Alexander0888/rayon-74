@@ -408,7 +408,8 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     renderer.shadowMap.needsUpdate = !onShelf && (relight || animated || s.subject.shadowChanged ||
       ((action?.cart || action?.fruit) ? action.changed : Boolean(action) || wasPeeling) || !s.shadowPose.equals(pivot.matrix));
     s.shadowPose.copy(pivot.matrix);
-    renderer.render(s.scene, s.subject.view);
+    if (action?.fruit && action.lens) action.lens.render(renderer,s.scene,s.subject.view,action.fit);
+    else renderer.render(s.scene, s.subject.view);
     if (blending) s.backdrop.blend(s.subject.view, 1 - detail);
     if (s.wheel) return s.wheel.draw(0);
     if (s.action?.cart) paintDial?.(s.action.gap,s.action.guide,canvas);

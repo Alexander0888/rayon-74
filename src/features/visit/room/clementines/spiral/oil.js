@@ -11,10 +11,10 @@ const liquid = studio + /* glsl */`
     vec3 R=reflect(-V,N);
     vec3 T=refract(-V,N,1./1.47);
     float fresnel=.036+.964*pow(1.-saturate1(dot(N,V)),5.);
-    vec3 oil=vec3(.084,.039,.006)+vec3(.46,.181,.027)*pow(max(0.,-dot(N,L)),3.);
+    vec3 oil=vec3(.129,.073,.009)+vec3(.46,.181,.027)*pow(max(0.,-dot(N,L)),3.);
     oil+=vec3(.27,.14,.038)*pow(max(0.,-T.y),3.);
-    vec3 reflected=.12*warm+intensity*(23.*warm*panel(R,.063)
-      +8.1*vec3(.88,.94,1.)*pow(max(0.,dot(edge,R)),17.));
+    vec3 reflected=.12*warm+intensity*(43.*warm*panel(R,.125)+4.3*warm*pow(max(0.,dot(R,L)),8.)
+      +13.5*vec3(.88,.94,1.)*pow(max(0.,dot(edge,R)),11.));
     gl_FragColor=printColour(mix(oil,reflected,fresnel));
     gl_FragColor.a=focus*(.79+.21*fresnel);
   }
@@ -42,7 +42,7 @@ export function spray(parent,add,skin,rig) {
     const launch=rig.deform(skinPoint(skin,u,v),s,...crease(u,v,s),1);
     const speed=new Vector3(x,y,z).applyAxisAngle(axis,-.899);
     const focus={value:0};
-    const mesh=add(group,'Essence '+i,new SphereGeometry(r*.001,14,10),liquid,{focus},{},false);
+    const mesh=add(group,'Essence '+i,new SphereGeometry(r*.00118,16,12),liquid,{focus},{},false);
     mesh.material.transparent=true;
     mesh.material.depthWrite=false;
     return { mesh,launch,speed,time,duration,focus };

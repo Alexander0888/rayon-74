@@ -29,6 +29,12 @@ export function turnAt(u, v) {
   return s;
 }
 
+export function lipWidth(s) {
+  // Distribute the small compression over a broader patch where the
+  // white layer is yielding and no meniscus is nearby.
+  return .049 + .061*smooth((s-2.89)*4) + .026*smooth((s-1)*6)*smooth((1.85-s)*6);
+}
+
 export function bandAt(s, q) {
   return { u: wrap(peelStart.u - s), v: seam(s - 1) * (1 - q) + seam(s) * q };
 }
@@ -73,7 +79,7 @@ export function splitGrid(skin) {
     band[4*id] = s;
     if (s>0 && s<turns) {
       const d = chart[2*id+1] - seam(s);
-      band[4*id+3] = 1 - smooth(d/.049);
+      band[4*id+3] = 1 - smooth(d/lipWidth(s));
     }
     if (chart[2*id + 1] < .801) return;
     const [lift, dent] = crease(chart[2*id], chart[2*id+1], s);

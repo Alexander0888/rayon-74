@@ -97,9 +97,11 @@ export function movement({ picked, local }, touched) {
   const hinge = new THREE.Matrix4();
   let initialized = false, last = 0, p0 = 0;
   const bends = [0, 0, 0];
-  return ({ pose, dt, progress: p, paused, reduced, phase, zoom = 1 }, detail) => {
+  return ({ pose, dt, progress: p, paused, reduced, phase, zoom = 1, action }, detail) => {
     const frozen = paused && phase === 'inspect';
-    if (!initialized || reduced || p === 0 || frozen) {
+    // The directed peel already includes the physical acceleration of
+    // the crown. Camera travel must not inject a second impulse.
+    if (!initialized || reduced || p === 0 || frozen || action?.directed) {
       initialized = true;
       before.copy(pose);
       previous.setScalar(0);

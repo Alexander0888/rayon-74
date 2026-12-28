@@ -2,12 +2,13 @@ import { Vector3, MathUtils } from 'three';
 import { randomSource } from '../../../model.js';
 import { peelStart } from '../macro/surface.js';
 import { skinPoint } from '../macro/dew.js';
-import { crease, seam, thickness, turns } from './chart.js';
+import { crease, seam, thickness, turns, lipWidth } from './chart.js';
 import { cord, ring, bands } from './wedges.js';
 import { strands } from './strands.js';
 
 const { PI, sin, cos, min, max, floor } = Math;
 const tau = PI*2;
+const smooth = x => MathUtils.smoothstep(x,0,1);
 const arc = (steps,sample) => Array.from({ length:steps+1 },(_,i)=>sample(i/steps));
 
 // Barycentric addresses on an indexed membrane, including its two
@@ -34,7 +35,7 @@ export function onRind(skin, s, q, recess=0) {
   const point=skinPoint(skin,u,v);
   const depth=thickness(point.x*1000,point.y*1000,point.z*1000);
   point.setLength(point.length()-(depth+recess)*.001);
-  const t=min(1,max(0,(v-b)/.049));
+  const t=min(1,max(0,(v-b)/lipWidth(s)));
   return { point,band:[s,...crease(u,v,s),1-t*t*(3-2*t)] };
 }
 
@@ -42,7 +43,7 @@ export function bundle() {
   const rng=randomSource(6824), paths=[];
   for (let j=0;j<20;j++) {
     const a=j*2.4, bend=.46+rng(), main=j===0;
-    const size=main?1:.084+.29*rng();
+    const size=main?1:.075+.235*rng();
     const path=arc(96,t=>{
       const v=.002+.996*t, c=cord(v);
       const angle=a+.62*sin(a+t*6.3)+.54*t+.075*cos(27*t+2.3*j);
@@ -70,10 +71,10 @@ export function bundle() {
   for (let i=0;i<54;i++) {
     const a=tau*rng(), stem=rng(), root=i<27 ? 0 : 1;
     const sign=root?-1:1, s=stem*.062, length=.14+.64*rng();
-    const spread=rng()*1.69,size=.067+.16*rng();
+    const spread=rng()*1.65,size=.039+.131*rng();
     paths.push(arc(12,t=>{
       const v=root+sign*s*(1-t), c=cord(v);
-      const r=.59+spread*t+.072*sin(17*t+a);
+      const r=.49+spread*t+.106*sin(17*t+a);
       return { point:new Vector3(.001*(c.x+r*sin(a+.18*t)),.001*(c.y-sign*t*length),
         .001*(c.z+r*cos(a+.18*t))),width:size*(.012+sin(PI*t)**.45),rough:.22 };
     }));
@@ -87,7 +88,7 @@ export function bundle() {
     const x=data.position[i], y=data.position[i+1], z=data.position[i+2];
     const t=Math.min(1,Math.max(0,.5+y/.051));
     const split=MathUtils.smoothstep(t,.16,.84);
-    const radial=.13+.1*cos(t*21.6+.51)+.52*(1-sin(t*PI))+.156*sin(53.*t+1.66);
+    const radial=.13+.1*cos(t*21.6+.51)+.448*(1-sin(t*PI))+.156*sin(53.*t+1.66);
     const dx=.001*(1.72*sin(5.61*t-.57)+.47*cos(14*t)+.21*sin(21*t))+x*radial;
     const dz=.001*(1.15*cos(5.4*t)+.29*sin(18*t)) + z*radial;
     const dy=-.089*y+.0003*cos(14*t+1.24);
@@ -130,6 +131,22 @@ export function onPeel(skin) {
       return { ...result,width:size*(.02+sin(PI*t)**.52),flat:.54,rough:.25 };
     }));
   }
+  // Clumps of the sponge that split within the albedo. Each root is
+  // embedded in the inside face and the free tips turn back into it.
+  for (let j=0;j<118;j++) {
+    const start=.81+rng()*3.68;
+    const q0=.081+.72*rng(), run=.036+rng()*.099, across=(rng()-.5)*.028;
+    for(let i=0;i<5;i++){
+      const cut=.37+.623*rng(), lean=(rng()-.5)*.0092;
+      const high=.087+.23*rng(), w=.068+.181*rng();
+      paths.push(arc(8,t=>{
+        const u=cut*t;
+        const sample=onRind(skin,start+across*u+lean*(u+.32)+.00047*cos(8*u+i),q0+u*run,
+          high*sin(PI*t)+.049*cos(11*t+j)-.057);
+        return { ...sample,width:w*(.028+sin(PI*t)**.66),rough:.37,flat:.51+.14*cos(i) };
+      }));
+    }
+  }
   return strands(paths).geometry;
 }
 
@@ -137,22 +154,40 @@ export function onWedge(wedge, data) {
   const rng=randomSource(2657+281*wedge.index), paths=[];
   const a=wedge.angle;
   // Raised pith where the segment pulled away from the central cord.
-  for (let i=0;i<7;i++) {
-    const offset=(rng()-.5)*6, phase=rng()*tau;
-    const radius=.066+rng()*.146;
-    paths.push(arc(67,t=>{
-      const sample=onSegment(data,offset+.86*sin(t*23+phase)+.27*sin(t*49+i),.009+t*.982);
-      const r=.058+.112*sin(t*19+phase)+.036*sin(73*t+i);
+  for (let i=0;i<14;i++) {
+    const offset=(rng()-.5)*7.8, phase=rng()*tau;
+    const radius=.048+rng()*.139;
+    const start=i<2?.013:.012+.754*rng();
+    const run=i<2?.962:.106+(.878-start)*rng();
+    paths.push(arc(Math.ceil(run*158),t=>{
+      const v=start+t*run;
+      const sample=onSegment(data,offset+1.16*sin(v*32+phase)+.67*sin(v*51+i)+.19*cos(37*t),v);
+      const r=.014+.112*sin(t*23+phase)+.066*sin(71*t+i);
       sample.point.x-=.001*r*sin(a);
       sample.point.z-=.001*r*cos(a);
-      return { ...sample,width:radius*(.03+sin(PI*t)**.3)*(.91+.18*sin(t*37+phase)),flat:.81,rough:.23 };
+      return { ...sample,width:radius*(.021+sin(PI*t)**.57)*(.90+.24*sin(t*44+phase)),flat:.63,rough:.36 };
+    }));
+  }
+  // At a few torn ends, two thinner strands part from the same thread.
+  for (let j=0;j<45;j++) {
+    const start=.017+.948*rng(), sign=rng()<.5?-1:1, reach=.025*rng();
+    const tall=.05+.54*rng()**1.56, w=.056+.097*rng();
+    const side=sign*(.6+2.7*rng());
+    paths.push(arc(8,t=>{
+      const k=side+t*sign*(1.1+sin(t*5+j));
+      const sample=onSegment(data,k,start+reach*t);
+      const length=.001*(t*tall-.071+.087*sin(8*t+j));
+      sample.point.x-=length*sin(a);
+      sample.point.z-=length*cos(a);
+      sample.point.y+=.000061*cos(9*t+j);
+      return { ...sample,width:w*(1-.76*t)*(.03+sin(PI*t)**.4),rough:.29 };
     }));
   }
   // Irregular longitudinal bundles on the back. Some bifurcate, some
   // end abruptly, with a short curled filament stranded on one face.
-  for (let i=0;i<14;i++) {
+  for (let i=0;i<11;i++) {
     const h=i<2 ? (i?76:40) : 42+rng()*32;
-    const ph=rng()*tau, w=.066+.164*rng()**1.47;
+    const ph=rng()*tau, w=.046+.133*rng()**1.46;
     const low=i<2?.021:.015+rng()*.789;
     const length=i<2?.951:.053+min(.64,.933-low)*rng();
     const bias=rng()*9-4.5;
@@ -160,7 +195,7 @@ export function onWedge(wedge, data) {
       const v=low+t*length;
       const k=h+1.41*sin(13*v+ph)+.52*sin(37*v+2*ph)+.237*cos(74*v+i)+bias*t+fork;
       const result=onSegment(data,k,v);
-      const rise=.041+.069*cos(45*v+ph)+.042*cos(77*v+3*ph);
+      const rise=-.012+.083*cos(45*v+ph)+.056*cos(93*v+3*ph);
       result.point.setLength(result.point.length()+.001*rise);
       return { ...result,width:w*(.044+sin(PI*t)**.41)*(.81+.21*sin(53*v+ph)+.16*cos(108*v+i)),flat:.75,rough:.28 };
     }
@@ -172,16 +207,36 @@ export function onWedge(wedge, data) {
       return pieceOf;
     }));
   }
-  for (let i=0;i<87;i++) {
+  for (let i=0;i<52;i++) {
     const high=i%3===0;
-    const start=i<40?(high?.83:.013)+rng()*.16:.035+rng()*.88;
+    const start=i<28?(high?.83:.013)+rng()*.16:.035+rng()*.88;
     const k=38+40*rng(), sign=rng()<.5?-1:1, h=rng()**3*.612+.17;
-    const w=.038+.117*rng(), length=.006+.021*rng();
+    const w=.036+.094*rng(), length=.007+.016*rng();
     paths.push(arc(7,t=>{
       const result=onSegment(data,k+sign*t*(1.16+.184*sin(t*14+i)),start+length*t);
       result.point.setLength(result.point.length()+.001*(h*t+.061*sin(9*t+i)-.056));
       return { ...result,width:w*(.019+sin(PI*t)**.59)*(1.21-.68*t),flat:.63,rough:.25 };
     }));
+  }
+  // A soft bridge of torn pith over the axial sutures. Each half
+  // stays with its own segment as the two membranes slide apart.
+  for (const end of [0,1]) for (const side of [-1,1]) {
+    for (let i=0;i<6;i++) {
+      const depth=.027+rng()*.116, width=.072+rng()*.154;
+      const k=37.2+6.2*rng(), phase=rng()*tau;
+      paths.push(arc(23,t=>{
+        const v=.007+t*depth;
+        const l=k+1.14*sin(11*t+phase)+(.98+2.4*cos(2*phase))*t;
+        const sample=onSegment(data,l*side,end?1-v:v);
+        const spread=side*(.314+.137*sin(9*t+phase))*(1-smooth(16*v));
+        const height=(end?1:-1)*(.021+.236*(1-smooth(18*v))+.117*sin(17*t+phase));
+        sample.point.x+=.001*spread*cos(a);
+        sample.point.y+=.001*height;
+        sample.point.z-=.001*spread*sin(a);
+        const w=width*(.026+sin(PI*t)**.47)*(1.27-.84*t);
+        return { ...sample,width:w,flat:.89,rough:.38,tone:.76 };
+      }));
+    }
   }
   return strands(paths).geometry;
 }

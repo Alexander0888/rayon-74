@@ -23,10 +23,14 @@ const transport = /* glsl */`
     vec3 d=transpose(next.r)*(f.r*(p+offset)+f.t-next.r*p-next.t);
     vec3 radial=normalize(p);
     vec3 side=normalize(vec3(p.z,0.,-p.x));
-    vec3 b=cross(radial,side);
+    float skew=min(.66,.00313/length(p.xz));
+    vec3 b=normalize(cross(radial,side)-side*skew);
+    side=cross(b,radial);
     float len=length(d), depth=abs(dot(d,radial));
-    float gap=abs(dot(d,side))*.69+depth*.34-dot(d,b);
-    float shift=min(.00129,max(0.,gap)+min(.00026,len*.73))*
+    float gap=abs(dot(d,side))*.592+depth*.266-dot(d,b);
+    float hook=smoothstep(4.01,4.13,band.x)*(1.-smoothstep(4.243,4.334,band.x));
+    float pad=min(.000063,len*1.82)*hook*(1.-smoothstep(.000075,.000226,len));
+    float shift=min(.00113,max(0.,gap)+min(.000216,len*.56)+pad)*
        (1.-smoothstep(.004,.007,len))*(1.-smoothstep(.0024,.0041,depth));
     return b*(shift*band.w);
   }

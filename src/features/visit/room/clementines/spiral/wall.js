@@ -38,8 +38,15 @@ export function laminate({ position, normal, band, edges, vertexCount }) {
       const v = (edges[i+1-bank]+bank-vertexCount)*stride;
       for (let j=0; j<stride-1; j++) {
         const a = u+j, b = v+j;
-        wall.index[k++] = a; wall.index[k++] = a+1; wall.index[k++] = b;
-        wall.index[k++] = b; wall.index[k++] = a+1; wall.index[k++] = b+1;
+        // Match the diagonal of each non-planar quad across the
+        // tear. Flipping the diagonal would leave tiny wedges at rest.
+        if (bank===0) {
+          wall.index[k++] = a; wall.index[k++] = a+1; wall.index[k++] = b;
+          wall.index[k++] = b; wall.index[k++] = a+1; wall.index[k++] = b+1;
+        } else {
+          wall.index[k++] = b; wall.index[k++] = a; wall.index[k++] = b+1;
+          wall.index[k++] = a; wall.index[k++] = a+1; wall.index[k++] = b+1;
+        }
       }
     }
   }

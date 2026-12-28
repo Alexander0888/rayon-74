@@ -1,6 +1,7 @@
 import { Matrix4, Vector3, MathUtils } from 'three';
 import { strands } from './strands.js';
 import { onRind } from './residue.js';
+import { bandAt } from './chart.js';
 import { openWedge, relax, coreRelease } from './opening.js';
 import { bands, ring, wedges } from './wedges.js';
 
@@ -10,12 +11,12 @@ const { sin, cos, PI, exp, min, max } = Math;
 // Grip on one bank and its opposite, followed by contacts with the
 // actual membranes. The third field is time of loss of adhesion.
 const lips = [
-  [.066,.51,.529], [.092,.77,.831], [.109,.69,.974], [.352,.78,1.149],
-  [.893,.55,1.216], [2.029,.88,2.917], [3.084,.76,5.171],
+  [.066,.51,.529], [.092,.77,.831], [.109,.69,1.036], [.352,.78,1.316],
+  [.893,.55,1.326], [2.029,.88,2.917], [3.084,.76,5.171],
 ];
 const pulp = [
-  [.219,.947,1.325],[.658,.917,1.41],[.831,.927,1.579],[.987,.77,1.473],
-  [1.12,.923,1.37],[1.407,.886,1.816],[1.68,.953,2.268],[1.874,.879,2.657],
+  [.219,.947,1.435],[.658,.917,1.481],[.831,.927,1.519],[.987,.77,1.454],
+  [1.12,.923,1.484],[1.407,.886,1.816],[1.68,.953,2.268],[1.874,.879,2.657],
   [1.958,.974,3.015],[1.968,.963,3.146],[2.008,.945,3.363],
   [2.079,.898,3.264],[2.165,.963,3.721],[2.372,.924,4.018],[2.699,.76,4.686],
   [2.956,.148,5.439],[3.041,.286,5.293],[3.28,.261,5.481],[3.639,.619,6.216],
@@ -53,10 +54,19 @@ function contacts({ skin,cut,inside,wall,sections,core }) {
   }
   const rind={ position:inside,band:cut.band };
   const spot = new Vector3();
+  const nx = Math.round(1/skin.uv[2]), stride = nx+1;
+  const ny = skin.position.length/(stride*3)-1;
   for (const [s,q,time] of pulp) {
     const { point }=onRind(skin,s,q);
     let best=Infinity, id=0;
-    for (let i=0;i<inside.length/3;i++) {
+    // The strip retains every source vertex. Restrict the closest
+    // point search to a small patch in the original latitude chart.
+    const {u,v} = bandAt(s,q);
+    let row = 0;
+    while (row<ny && skin.uv[2*row*stride+1]<v) row++;
+    const col = Math.round(u*nx);
+    for(let j=max(0,row-5);j<=min(ny,row+5);j++) for(let k=col-6;k<=col+6;k++){
+      const i=j*stride+(k+nx)%nx;
       if (Math.abs(cut.band[i*4]-s)>.012) continue;
       const dist=spot.fromArray(inside,i*3).distanceToSquared(point);
       if (dist<best) { best=dist; id=i; }

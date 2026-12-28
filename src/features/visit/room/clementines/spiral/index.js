@@ -9,6 +9,8 @@ import { stripDepth, stripVertex } from './deform.js';
 import { pith, flesh } from './materials.js';
 import { fibrous } from './fibrous.js';
 import { bridges } from './bonds.js';
+import { response } from './inertia.js';
+import { aperture } from './aperture.js';
 import { spray } from './oil.js';
 import { openWedge, relax, coreRelease } from './opening.js';
 import { wedges } from './wedges.js';
@@ -36,7 +38,7 @@ function cutSkin({ skin, radii }, signal) {
   });
 }
 
-function geometry({ position, normal, uv, band, flank, index, left, rightSide }) {
+function geometry({ position, normal, uv, band, flank, index, left, rightSide, slopeLeft, slopeRight }) {
   const geo = new THREE.BufferGeometry();
   for (const [key, data, size] of [['position',position,3],['normal',normal,3],['uv',uv,2],
     ['band',band,4],['flank',flank,2]]) {
@@ -47,22 +49,13 @@ function geometry({ position, normal, uv, band, flank, index, left, rightSide })
   if (left && rightSide) {
     geo.morphTargetsRelative = true;
     geo.morphAttributes.position = [left,rightSide].map(d => new THREE.BufferAttribute(d,3));
-    geo.morphAttributes.normal = [left,rightSide].map(delta => {
-      const free = new THREE.BufferGeometry();
-      const positions = position.slice();
-      for (let i=0;i<positions.length;i++) positions[i] += delta[i];
-      free.setAttribute('position',new THREE.BufferAttribute(positions,3)).setIndex(geo.index);
-      free.computeVertexNormals();
-      const normals = free.attributes.normal;
-      for (let i=0;i<normals.array.length;i++) normals.array[i] -= geo.attributes.normal.array[i];
-      return normals;
-    });
+    if (slopeLeft) geo.morphAttributes.normal = [slopeLeft,slopeRight].map(d => new THREE.BufferAttribute(d,3));
   }
   return geo;
 }
 
 function prepareWater(mesh) {
-  const geo = mesh.geometry;
+  const geo = mesh.geometry.clone();
   const uv = geo.attributes.uv, band = new Float32Array(4*uv.count);
   for (let k=0;k<uv.count;k++) band[k*4] = turnAt(uv.getX(k),uv.getY(k));
   geo.setAttribute('band',new THREE.BufferAttribute(band,4));
@@ -78,8 +71,12 @@ export async function developSpiral(detail, signal) {
   return assemble(detail,sections,stripRig(new Int16Array(data)));
 }
 
-function assemble({ model, parts }, { cut, inside, wall, sections, core, floss, veins }, rig) {
-  const { rind, waterMeshes, lenses, crown, scar, add, skin, common, impulses } = parts;
+function assemble(detail, { cut, inside, wall, sections, core, floss, veins }, rig) {
+  const { model,parts } = detail;
+  const { rind, waterMeshes, lenses, crown, scar, add, skin, common, impulses,stem,foliage,base } = parts;
+  const lens = aperture();
+  const bend = response(rig,foliage,base);
+  const rest = new THREE.Matrix4(), zero = [0,0,0];
   const group = new THREE.Group(), carrier = new THREE.Group();
   group.name = 'Clémentine · spirale';
   carrier.name = 'Écorce continue';
@@ -106,7 +103,11 @@ function assemble({ model, parts }, { cut, inside, wall, sections, core, floss, 
     }, { ...material.defines, RIBBON:1 }, !i));
     return { source, sample, material, geo:source.geometry, cast:source.castShadow };
   });
-  const inner = geometry({ ...cut, position:inside });
+  // Both faces share GPU buffers for UVs, frames, normals and indices.
+  const outer = originals[0].sample.geometry;
+  const inner = new THREE.BufferGeometry().setIndex(outer.index);
+  inner.setAttribute('position',new THREE.BufferAttribute(inside,3));
+  for (const key of ['normal','uv','band']) inner.setAttribute(key,outer.attributes[key]);
   const lining = mounted(add(carrier,'Albédo',inner,pith,transport,{ RIBBON:1 }));
   lining.material.side = THREE.BackSide;
   mounted(add(carrier,'Lèvre déchirée',geometry(wall),pith,transport,{ RIBBON:1, WALL:1 }));
@@ -172,14 +173,8 @@ function assemble({ model, parts }, { cut, inside, wall, sections, core, floss, 
       rig.deform(centre.copy(lenses[i].center),mounts[i]).applyMatrix4(carrier.matrix).multiplyScalar(1000);
       beads[i].set(centre.x,centre.y,centre.z,drops[i].a);
     }
-    for (let i=0;i<3;i++) {
-      const kick = (start, strength) => {
-        const dt = Math.max(0,time-start-.017*i);
-        return strength*Math.exp(-3.6*dt)*Math.sin(dt*(13.7-i*1.34));
-      };
-      impulses[i] = (kick(.35,.028)+kick(.94,-.038)+kick(1.72,.023)+kick(2.6,-.017)+
-        kick(6.56,.029)+kick(7.27,-.048)+kick(7.84,.037)+kick(8.84,-.019))*(1-smooth(time,10,12.21));
-    }
+    bend(time,stem,impulses);
+    detail.bend(rest,zero,1);
     opened.value = smooth(time,opening,opening+1.78);
     fruit.forEach((mesh,i) => {
       openWedge(wedges[i],time,mesh.matrix);
@@ -189,16 +184,16 @@ function assemble({ model, parts }, { cut, inside, wall, sections, core, floss, 
     });
   }
   return {
-    group, rig, fruit, setPose, links:bonds.links,
+    group, rig, fruit, setPose, links:bonds.links, lens,
     edge: () => freeEdge(skin,rig),
     dispose() {
       if (bound) setPose(0);
       group.traverse(node => {
         if (!node.isMesh) return;
-        if (!waterMeshes.some(w => w.geometry===node.geometry)) node.geometry.dispose();
+        node.geometry.dispose();
         node.material.dispose();
       });
-      for (const mesh of waterMeshes) mesh.geometry.deleteAttribute('band');
+      lens.dispose();
       charts.dispose();
       depth.dispose();
     },

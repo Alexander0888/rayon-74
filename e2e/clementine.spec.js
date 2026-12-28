@@ -54,6 +54,26 @@ function observeFruit({ id, crate }) {
       const detail = fruit?.getObjectByName('Clémentine de Calabre');
       if (!detail?.visible) return;
       probe.closeups++;
+      probe.part = (name,ratio=.5) => {
+        const m=detail.getObjectByName(name);
+        const points=m.geometry.attributes.position;
+        return project(m.position.clone().fromBufferAttribute(points,Math.floor((points.count-1)*ratio))
+          .applyMatrix4(m.matrixWorld));
+      };
+      probe.stage = () => {
+        const strip=detail.getObjectByName('Clémentine · spirale');
+        if(!strip) return null;
+        const ten = strip.children.filter(m=>m.name.startsWith('Calabre / '));
+        const wires = strip.getObjectByName('Filaments en tension');
+        return {
+          progress:strip.userData.progress, segments:ten.map(m=>m.matrix.toArray()),
+          core:Boolean(strip.getObjectByName('Columelle')),
+          beads:detail.getObjectByName('Écorce de Calabre').material.uniforms.beads.value.map(v=>v.toArray()),
+          flex:detail.getObjectByName('Couronne de Calabre').matrix.toArray(),
+          bonds:Array.from(wires.geometry.attributes.position.array.slice(0,72)),
+          fibres:ten.map(m=>m.morphTargetInfluences),
+        };
+      };
       probe.pose = () => {
         const drop = detail.getObjectByName('Goutte de Calabre');
         return {
@@ -169,5 +189,97 @@ test('Calabrian leaves require a visible tap and return to a single unchanged to
       await close();
     }
   }
+  expect(errors).toEqual([]);
+});
+
+test('peel by the wet cheek, inspect eight reduced-motion poses and gather in mid-air', async ({page},info) => {
+  test.setTimeout(135_000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{ if(m.type()==='error') errors.push(m.text()); });
+  await page.addInitScript(observeFruit,{ id:specimen.id,crate:specimen.crate });
+  await page.goto('/');
+  const canDraw=await page.evaluate(()=>{
+    const gl=document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
+  });
+  test.skip(!canDraw,'The December scene requires WebGL 2');
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await page.goto('/#/visit/decembre?vue=rameaux');
+  const canvas=page.locator('.noel-canvas[data-ready=true]');
+  const buttons=page.locator('.focus-tools');
+  const command=name=>buttons.getByRole('button',{name,exact:true});
+  const inspect=page.locator('.noel-page[data-focus=inspect]');
+  const stage=()=>page.evaluate(()=>window.citrus.stage());
+  const view=()=>page.evaluate(()=>window.citrus.pose());
+  const tap=([x,y])=>info.project.use.hasTouch
+    ?page.touchscreen.tap(Math.round(x),Math.round(y)):page.mouse.click(x,y);
+  await expect(canvas).toBeVisible({timeout:90000});
+  const shelf=await page.evaluate(()=>citrus.home());
+  await tap(await page.evaluate(()=>citrus.aim(1)));
+  await expect(inspect).toBeVisible({timeout:20000});
+  await page.waitForFunction(()=>citrus.closeups>0);
+  const still=await view();
+  const idle=await page.evaluate(()=>citrus.room);
+  await tap(await page.evaluate(()=>citrus.part('Feuille de Calabre 1')));
+  await expect(buttons).not.toHaveAttribute('data-peel');
+  if(info.project.name==='desktop') {
+    for(const why of ['release','cancel','second','wheel']) {
+      await page.evaluate(reason=>document.addEventListener('pointerdown',event=>{
+        if(reason==='release') event.target.releasePointerCapture(event.pointerId);
+        if(reason==='cancel') event.target.dispatchEvent(new PointerEvent('pointercancel',
+          {pointerId:event.pointerId,bubbles:true}));
+        if(reason==='second') document.body.dispatchEvent(new PointerEvent('pointerdown',
+          {pointerId:event.pointerId+1,bubbles:true,pointerType:'touch'}));
+        if(reason==='wheel') event.target.dispatchEvent(new WheelEvent('wheel',
+          {deltaY:-5,bubbles:true,cancelable:true}));
+      },{once:true}),why);
+      await tap(still.drop);
+      await expect(buttons).not.toHaveAttribute('data-peel');
+    }
+    await canvas.press('0');
+    await expect.poll(view).toEqual(still);
+  }
+  await tap(still.drop);
+  await expect(command('Vue suivante')).toBeVisible({timeout:25000});
+  await expect(buttons).not.toHaveAttribute('data-exploded');
+  await expect(buttons).not.toHaveAttribute('data-galaxy');
+  await expect(buttons.locator('.rim-control')).toHaveCount(0);
+  await expect.poll(async()=>(await stage())?.segments.length).toBe(10);
+  const poses=[await stage()];
+  for(let k=1;k<8;k++) {
+    await command('Vue suivante').click();
+    await expect.poll(async()=>(await stage()).progress).toBeGreaterThan(poses.at(-1).progress);
+    poses.push(await stage());
+  }
+  expect(poses.every(p=>p.beads.length===6&&p.core)).toBe(true);
+  expect(poses[1].beads[0]).not.toEqual(poses[0].beads[0]);
+  expect(poses[4].segments).toEqual(poses[0].segments);
+  expect(poses[5].segments).not.toEqual(poses[4].segments);
+  expect(poses.at(-1).progress).toBe(1);
+  await command('Reconstituer').click();
+  await expect(buttons).not.toHaveAttribute('data-peel');
+  await expect.poll(view).toEqual(still);
+  await canvas.press('Enter');
+  await expect.poll(stage).toEqual(poses[0]);
+  await canvas.press('Enter');
+  await expect.poll(stage).toEqual(poses[1]);
+  const closeView=await view();
+  await canvas.press('ArrowRight');
+  await expect.poll(async()=>(await view()).model).not.toEqual(closeView.model);
+  expect(await stage()).toEqual(poses[1]);
+  await command('Retrouver l’angle de départ').click();
+  expect(await stage()).toEqual(poses[1]);
+  await command('Reconstituer').click();
+  await expect(buttons).not.toHaveAttribute('data-peel');
+  await expect(inspect).toBeVisible();
+  expect(await page.evaluate(()=>citrus.room)).toBe(idle);
+  expect(await page.evaluate(()=>citrus.sameRenderer)).toBe(true);
+  await canvas.press('Enter');
+  await expect(buttons).toHaveAttribute('data-peel','peel');
+  await page.keyboard.press('Escape');
+  await expect(buttons).toHaveCount(0,{timeout:15000});
+  expect(await page.evaluate(()=>citrus.home())).toEqual(shelf);
   expect(errors).toEqual([]);
 });

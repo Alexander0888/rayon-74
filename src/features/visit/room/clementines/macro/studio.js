@@ -27,10 +27,12 @@ export const vertex = /* glsl */`
   #ifdef VESICLES
     attribute vec2 flank;
     varying vec2 layer;
+    varying mat3 tissueView;
   #endif
   void main() {
     #ifdef VESICLES
       layer = flank;
+      tissueView = normalMatrix;
     #endif
     st = uv;
     local = position * 1000.;
@@ -116,7 +118,9 @@ export const studio = /* glsl */`
   vec4 printColour(vec3 light) {
     vec3 high = max(light - .73, 0.);
     vec3 tone = min(light, vec3(.73)) + .27 * (1. - exp(-high / .27));
-    return linearToOutputTexel(vec4(max(tone, vec3(0.)), 1.));
+    // The captured room is already display-referred. Match that
+    // encoding both on screen and in the macro lens' colour buffer.
+    return sRGBTransferOETF(vec4(max(tone, vec3(0.)), 1.));
   }
 
   // Deterministic taps in the actual light's depth map. Compensate the

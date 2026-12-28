@@ -1,6 +1,6 @@
 import { surface } from '../macro/surface.js';
 
-const { PI, sin, cos, max, min, exp, hypot } = Math;
+const { PI, sin, cos, max, min, hypot } = Math;
 const smooth = t => (t = min(1, max(0, t))) * t * (3 - 2*t);
 const tau = 2*PI;
 
@@ -107,24 +107,37 @@ export function wedgeGrid(wedge, radii, count = bands) {
       uv[2*j+1] = v;
       flank[2*j] = shape.b;
       flank[2*j+1] = shape.back;
-      if (row>0 && row<count) {
+      {
         const { x, b, back } = shape;
         const yieldAt = (x<0 ? left : rightSide);
         const a = wedge.angle + x*(.5*wedge.span-.033);
         const grain = .097*cos(35*v+7*wedge.seed)+.066*sin(21*b+34*v+13*wedge.seed)
           + .045*cos(49*v+17*b+5*wedge.index);
-        const height = x*.001 * (1-back)*sin(v*PI)**.78*sin(b*PI)**.61*
-          (1.36+.26*cos(wedge.index*4+v*6.3)+.18*sin(13*v+.55*b+wedge.index)+grain);
+        const travel = smooth(20*min(v,1-v));
+        const belly = sin(v*PI)**.72;
+        const height = x*.001 * (1-back)*travel*belly*sin(b*PI)**.61*
+          (1.53+.33*cos(wedge.index*4+v*6.3)+.21*sin(13*v+.55*b+wedge.index)+grain);
         yieldAt[3*j] = height*cos(a);
         yieldAt[3*j+2] = -height*sin(a);
         // Pressure at the vascular bundle eases too. The inner rim
         // retains its white ridge and regains a shallow concavity.
-        const inward = .0005*(3.05+.72*cos(wedge.index*2.54)+.35*sin(11*v+wedge.index))
-          *sin(PI*v)**1.56*(1-b)**2;
+        const f = b*travel;
+        const tip = (1-smooth(6.6*min(v,1-v)));
+        const phase = 5.9*wedge.index+v*4;
+        const inward = .0005*((3.74+.69*cos(wedge.index*2.54)+.63*sin(11*v+wedge.index)
+          +.154*cos(47*v+phase))*belly**2.41*(1-f)**2
+          +tip*(1.51+.73*cos(phase))*(1-.68*f));
+        // Each tip retains a slight curl from the pedicel. Neither
+        // twist nor shortening is applied to a closed membrane.
+        const curl = .0005*(.81*cos(v*8.2+phase)+.46*sin(23*v+7*wedge.seed)+.087*sin(49*v+phase))*(1-.68*f);
+        const end = .0005*tip*(v<.5 ? 1 : -1)*(.97+.53*cos(phase))*(1-.38*f);
         for (const side of [left,rightSide]) {
-          side[3*j] += inward*sin(wedge.angle);
-          side[3*j+2] += inward*cos(wedge.angle);
+          side[3*j] += inward*sin(wedge.angle)+curl*cos(wedge.angle);
+          side[3*j+1] += end;
+          side[3*j+2] += inward*cos(wedge.angle)-curl*sin(wedge.angle);
         }
+      }
+      if (row>0 && row<count) {
         const right = k+1===ring ? j+1-ring : j+1;
         if (row===1) {
           index[n++] = 0; index[n++] = right; index[n++] = j;

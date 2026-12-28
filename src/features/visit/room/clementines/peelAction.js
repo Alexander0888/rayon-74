@@ -23,16 +23,27 @@ export function createPeeling(subject, notify, sound) {
         if (signal.aborted) return;
         driver = api.timeline;
         track ??= api.createTrack(sound);
+        // Compose the existing uncut fruit during the worker pass.
+        // Time on the actual tear starts only after shader preparation.
+        movie = driver(null,detail,subject,controls,shot,notify,track);
+        wake();
+        notify();
         candidate = await api.developSpiral(detail,signal);
         if (!candidate || signal.aborted) return;
         await renderer.compileAsync(candidate.group,subject.view,scene);
         if (signal.aborted) return;
         asset = candidate;
+        movie.attach(asset);
+      } else {
+        movie = driver(asset,detail,subject,controls,shot,notify,track);
       }
-      movie = driver(asset,detail,subject,controls,shot,notify,track);
       wake();
     } catch (error) {
-      if (!signal.aborted) console.error(error);
+      if (!signal.aborted) {
+        movie=null;
+        controls.setHome(subject.angle);
+        console.error(error);
+      }
     } finally {
       if (candidate && candidate!==asset) candidate.dispose();
       if (!signal.aborted) { load=null; notify(); }
@@ -49,14 +60,18 @@ export function createPeeling(subject, notify, sound) {
     update(dt,size,orientation,reduced) {
       if (!movie) return null;
       const action = movie.update(dt,size,reduced);
-      if (!action.finished) return action;
+      if (!action?.finished) return action;
       cancel();
       notify();
       return null;
     },
     gather(fast) {
-      if (load) { cancel(); notify(); }
-      else movie?.gather(fast);
+      if (load) {
+        load.abort();
+        load=null;
+        if (!movie) { notify(); return; }
+      }
+      movie?.gather(fast);
     },
     pause: () => movie?.pause(),
     nextView: () => movie?.nextView(),

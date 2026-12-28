@@ -138,7 +138,7 @@ export async function develop(picked, signal, renderer) {
     return { mesh, flex: flexible(mesh, result.leaves[i].folded), vertices: mesh.geometry.attributes.position };
   });
   const rotation = new THREE.Matrix4();
-  const impulses = [0,0,0];
+  const impulses = [0,0,0], stem = new THREE.Matrix4();
   let touches;
   return {
     model,
@@ -146,7 +146,7 @@ export async function develop(picked, signal, renderer) {
       touches ??= skinPicker({ skin,rind,crown,scar });
       return touches(point,view);
     },
-    parts: { skin, radii, rind, lenses, waterMeshes, foliage, margins, crown, scar, common, impulses, add },
+    parts: { skin, radii, rind, lenses, waterMeshes, foliage, margins, crown, scar, common, impulses, stem, base, sprig, add },
     update({ pose, settings }) {
       common.intensity.value = settings.lighting;
       common.softness.value = settings.softness;
@@ -155,10 +155,10 @@ export async function develop(picked, signal, renderer) {
       bodyView.setFromMatrix4(rotation.makeRotationFromQuaternion(pose));
     },
     bend(hinge, bends, open) {
-      sprig.matrix.copy(hinge);
+      sprig.matrix.multiplyMatrices(hinge,stem);
       sprig.matrixWorldNeedsUpdate = true;
       for (let i = 0; i < 3; i++) {
-        poses[i].multiplyMatrices(hinge, picked['leaf' + i].relative).premultiply(crown.matrix);
+        poses[i].multiplyMatrices(sprig.matrix, picked['leaf' + i].relative).premultiply(crown.matrix);
         const { flex, vertices } = foliage[i];
         flex(bends[i]+impulses[i], open);
         // A small strip per moving leaf for the reflection in the main
