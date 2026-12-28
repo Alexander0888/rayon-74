@@ -338,3 +338,64 @@ test('the two older visits retain the original camera controls, even on a touch 
     await expect(button(page, 'Réglages des commandes')).toHaveCount(0);
   }
 });
+
+test('fullscreen is native on a user tap, preserves the camera and restores the normal viewport', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const errors = await observe(page);
+  const stage = page.locator('.noel-page');
+  const viewport = page.locator('meta[name=viewport]');
+  const touch = info.project.use.hasTouch;
+  if (!touch) {
+    await expect(viewport).not.toHaveAttribute('content', /viewport-fit=cover/);
+    await expect(stage).not.toHaveAttribute('data-fullscreen');
+    await button(page, 'Plein écran').click();
+    await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
+    await button(page, 'Quitter le plein écran').click();
+    await expect(stage).not.toHaveAttribute('data-fullscreen');
+    return;
+  }
+  await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
+  await expect(viewport).toHaveAttribute('content', /viewport-fit=cover/);
+  const before = await sample(page);
+  expect(await page.evaluate(() => document.fullscreenElement === null || !document.fullscreenElement)).toBe(true);
+  const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled && Element.prototype.requestFullscreen));
+  if (supported) {
+    await stage.evaluate(el => {
+      const enter = el.requestFullscreen.bind(el);
+      el.requestFullscreen = options => {
+        window.requestedNavigation = options?.navigationUI;
+        return enter(options);
+      };
+    });
+    await button(page, 'Plein écran').tap();
+    await expect(stage).toHaveAttribute('data-fullscreen', 'native');
+    expect(await stage.evaluate(el => document.fullscreenElement === el)).toBe(true);
+    expect(await page.evaluate(() => window.requestedNavigation)).toBe('hide');
+    await checkLayout(page);
+    await expect(page.locator('.touch-stick')).toHaveCount(2);
+    await button(page, 'Quitter le plein écran').tap();
+    await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
+    await button(page, 'Plein écran').tap();
+    await expect(stage).toHaveAttribute('data-fullscreen', 'native');
+    await page.evaluate(() => document.exitFullscreen());
+    await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
+    await expect(button(page, 'Plein écran')).toBeVisible();
+    expect((await sample(page)).eye).toEqual(before.eye);
+    expect((await sample(page)).rotation).toEqual(before.rotation);
+    // An API rejection must not hide the controls or trap the visitor.
+    await stage.evaluate(el => {
+      el.requestFullscreen = () => Promise.reject(new TypeError('Fullscreen denied'));
+    });
+    await button(page, 'Plein écran').tap();
+    await expect(page.locator('.touch-fullscreen-error')).toBeVisible();
+    await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
+    await page.locator('.noel-scene-actions summary').tap();
+    await button(page, 'Afficher la page').tap();
+  } else {
+    await button(page, 'Quitter le plein écran').tap();
+  }
+  await expect(stage).not.toHaveAttribute('data-fullscreen');
+  await expect(viewport).not.toHaveAttribute('content', /viewport-fit=cover/);
+  await expect(page.locator('.touch-stick')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});

@@ -15,7 +15,7 @@ function Action({ icon: Icon, label, ...props }) {
   </button>;
 }
 
-export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
+export function FocusLayer({ focus, state, fullscreen, exitControl, toggleFullscreen }) {
   const [tuning, setTuning] = useState(false);
   const tools = useRef(null);
   const cart = state?.macro;
@@ -117,7 +117,7 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
         <div className="focus-actions">
           {TuningPanel && !wheel && <Action icon={SlidersHorizontal} label="Réglages de l’effet"
             aria-expanded={tuning} onClick={() => setTuning(!tuning)} />}
-          <Action icon={fullscreen ? Minimize : Maximize} label={fullscreen ? christmas.exitFullscreen : christmas.fullscreen}
+          <Action icon={exitControl ? Minimize : Maximize} label={exitControl ? christmas.exitFullscreen : christmas.fullscreen}
             onClick={toggleFullscreen} />
           <Action className="focus-close" icon={X} disabled={wheel?.leaving}
             label={wheel ? copy.wheelClose : copy.close} onClick={focus.close} aria-keyshortcuts="Escape" />
@@ -152,7 +152,7 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
           label={action.paused ? copy.resume : copy.pause} />}
         <Action icon={action.audible ? Volume2 : VolumeX} disabled={exiting} onClick={focus.toggleSound}
           label={action.audible ? copy.soundOff : copy.soundOn} aria-pressed={action.audible} />
-        {planet && <Action icon={fullscreen ? Minimize : Maximize} label={fullscreen ? christmas.exitFullscreen : christmas.fullscreen}
+        {planet && <Action icon={exitControl ? Minimize : Maximize} label={exitControl ? christmas.exitFullscreen : christmas.fullscreen}
           onClick={toggleFullscreen} />}
       </div>}
       <div className="focus-zoom" inert={Boolean(wheel?.leaving)}>

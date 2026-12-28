@@ -12,6 +12,7 @@ import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud 
 import { PerformancePanel } from '../performance/PerformancePanel.jsx';
 import { FocusLayer } from '../focus/FocusLayer.jsx';
 import { useVisitPublication } from '../useVisitPublication.js';
+import { useVisitFullscreen } from './useVisitFullscreen.js';
 import { types } from './layout.js';
 import './christmas.css';
 import { hasTouchNavigation } from '../mobile/views.js';
@@ -205,7 +206,6 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const canvas=useRef(null), viewer=useRef(null), addTrigger=useRef(null), operations=useRef(null);
   const page = useRef(null), importFile = useRef(null);
   const frameMeter = useRef(null);
-  const fullscreenPending = useRef(false);
   const pointerStartedOnCanvas = useRef(false);
   const [status,setStatus]=useState('loading');
   const [attempt,setAttempt]=useState(0);
@@ -225,7 +225,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const [showCatalog,setShowCatalog]=useState(false);
   const [confirmation,setConfirmation]=useState(null);
   const [shakes,setShakes]=useState(0);
-  const [fullscreen, setFullscreen] = useState(touchNavigation ? 'viewport' : null);
+  const { fullscreen, toggleFullscreen, exitControl, unavailable, showPage } = useVisitFullscreen(page, touchNavigation);
   const [focus, setFocus] = useState(null);
   const [draftDismissed, setDraftDismissed] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -285,27 +285,6 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     setConfirmation(null);
     setImportText(null);
   }, [editable]);
-  useEffect(() => {
-    function syncFullscreen() {
-      setFullscreen((mode) => {
-        if (document.fullscreenElement === page.current && page.current) return 'native';
-        return mode === 'native' ? null : mode;
-      });
-    }
-    document.addEventListener('fullscreenchange', syncFullscreen);
-    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
-  }, []);
-  useEffect(() => {
-    if (fullscreen !== 'viewport') return;
-    function exitOnEscape(event) {
-      if (event.key === 'Escape' && !event.defaultPrevented && !page.current?.querySelector('dialog[open]')) {
-        event.preventDefault();
-        setFullscreen(null);
-      }
-    }
-    document.addEventListener('keydown', exitOnEscape);
-    return () => document.removeEventListener('keydown', exitOnEscape);
-  }, [fullscreen]);
   // Following a second December link in the same tab only moves the camera.
   // Reopening the viewer here would dispose the WebGL context and edit history.
   useEffect(() => {
@@ -452,30 +431,6 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
       setNotice(copy.importError);
     }
   }
-  async function toggleFullscreen() {
-    const element = page.current;
-    if (!element || fullscreenPending.current) return;
-    if (touchNavigation || fullscreen === 'viewport') {
-      setFullscreen(fullscreen ? null : 'viewport');
-      return;
-    }
-
-    const exiting = document.fullscreenElement === element;
-    if (!exiting && (!document.fullscreenEnabled || !element.requestFullscreen)) {
-      setFullscreen('viewport');
-      return;
-    }
-
-    fullscreenPending.current = true;
-    try {
-      if (exiting) await document.exitFullscreen();
-      else await element.requestFullscreen();
-    } catch {
-      if (!exiting && element.isConnected) setFullscreen('viewport');
-    } finally {
-      fullscreenPending.current = false;
-    }
-  }
   const preview = december ? new URL('../room/preview.webp', import.meta.url).href :
     thumbnails[showDepartment ? '../assets/department-preview.webp' : './assets/scene-preview.webp'];
   const kind = selection?.kind;
@@ -531,8 +486,8 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             if (editing) changeEditing(false);
             hud.toggle(next);
           }} />}
-          {touchNavigation && <IconAction icon={fullscreen ? Minimize : Maximize}
-            label={fullscreen ? copy.exitFullscreen : copy.fullscreen} onClick={toggleFullscreen} />}
+          {touchNavigation && <IconAction icon={exitControl ? Minimize : Maximize}
+            label={exitControl ? copy.exitFullscreen : copy.fullscreen} onClick={toggleFullscreen} />}
           <details ref={operations} className="noel-scene-actions" onToggle={touchNavigation ? event => {
             const open = event.currentTarget.open;
             if (open) viewer.current?.clearMovement();
@@ -542,6 +497,9 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
               <MoreHorizontal size={20} aria-hidden="true" />
             </summary>
             <div>
+              {showPage && <button type="button" onClick={() => { closeOperations(); showPage(); }}>
+                <Minimize size={16} aria-hidden="true" />{mobileVisit.showPage}
+              </button>}
               {publication.loadFailed && <button type="button" onClick={retryLayout}>{fr.retry}</button>}
               {showDepartment && (
                 <button type="button" onClick={() => {
@@ -606,9 +564,10 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           {showHud && <ProductHudLayer hud={hud} account={account} />}
           {december && ready && viewer.current?.focus && (
             <FocusLayer focus={viewer.current.focus} state={focus}
-              fullscreen={fullscreen} toggleFullscreen={toggleFullscreen} />
+              fullscreen={fullscreen} exitControl={exitControl} toggleFullscreen={toggleFullscreen} />
           )}
           {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared && !touchNavigation} inspecting={Boolean(focus)} />}
+          {unavailable && <span className="touch-fullscreen-error" role="status">{mobileVisit.fullscreenUnavailable}</span>}
           {!ready && (
             <div className="noel-loading" role="status">
               {preview && <img src={preview} alt={status==='error' ? scene.preview : ''} />}

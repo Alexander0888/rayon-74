@@ -476,20 +476,21 @@ test('December Golden inspection opens only from the price sign and preserves or
   await settings.getByRole('button', { name: 'Réinitialiser' }).click();
   await expect(settings.getByRole('slider', { name: 'Désaturation' })).toHaveValue('0.85');
   await page.getByRole('button', { name: 'Réglages de l’effet' }).click();
-  if (info.project.use.hasTouch) {
+  const viewportOnly = info.project.use.hasTouch && !await page.evaluate(() => document.fullscreenEnabled);
+  if (viewportOnly) {
     await page.locator('.focus-tools').getByRole('button', { name: 'Quitter le plein écran' }).click();
     await expect(stage).not.toHaveAttribute('data-fullscreen');
   }
   await page.locator('.focus-tools').getByRole('button', { name: 'Plein écran', exact: true }).click();
-  await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
+  await expect(stage).toHaveAttribute('data-fullscreen', viewportOnly ? 'viewport' : 'native');
   await noOverflow(page);
   await page.getByRole('button', { name: 'Fermer l’inspection' }).click();
   await expect(stage).not.toHaveAttribute('data-focus', /.+/, { timeout: 30_000 });
   await expect(stage).toHaveAttribute('data-fullscreen', /native|viewport/);
   await page.getByRole('button', { name: 'Quitter le plein écran' }).click();
-  await expect(stage).not.toHaveAttribute('data-fullscreen');
+  if (!info.project.use.hasTouch || viewportOnly) await expect(stage).not.toHaveAttribute('data-fullscreen');
   if (info.project.use.hasTouch) {
-    await page.getByRole('button', { name: 'Plein écran', exact: true }).click();
+    if (viewportOnly) await page.getByRole('button', { name: 'Plein écran', exact: true }).click();
     await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
   }
   // Restoring the walking lens in free mode moves the sign by many pixels.
@@ -1586,12 +1587,13 @@ test('keyboard focus on the fullscreen cart slider keeps the canvas in place', a
   else await page.mouse.click(x,y);
   const stage = page.locator('.noel-page');
   await expect(stage).toHaveAttribute('data-focus','inspect');
-  if (info.project.use.hasTouch) {
+  const viewportOnly = info.project.use.hasTouch && !await page.evaluate(() => document.fullscreenEnabled);
+  if (viewportOnly) {
     await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
     await page.locator('.focus-tools').getByRole('button', { name: 'Quitter le plein écran' }).click();
   }
   await page.locator('.focus-tools').getByRole('button',{name:'Plein écran',exact:true}).click();
-  await expect(stage).toHaveAttribute('data-fullscreen',/.+/);
+  await expect(stage).toHaveAttribute('data-fullscreen',viewportOnly ? 'viewport' : 'native');
   await canvas.press('Enter');
   await expect(slider).toHaveAttribute('aria-valuetext','7,00 sur 7');
   const before = await canvas.boundingBox();
