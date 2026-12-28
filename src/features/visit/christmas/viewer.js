@@ -1103,7 +1103,7 @@ export async function openChristmasViewer(canvas, {
       touchTarget(event) {
         if (!mobile?.active || editing || focus?.active) return;
         const ray = pointerRay(event);
-        return focus?.pick(ray) ?? (fixtures.pick(ray)?.item?.id === 'noel-tree' ? 'tree' : null);
+        return focus?.pick(ray, event.pointerType) ?? (fixtures.pick(ray)?.item?.id === 'noel-tree' ? 'tree' : null);
       },
       activateTarget(target) {
         if (!target || !mobile?.active || editing || focus?.active) return;

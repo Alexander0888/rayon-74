@@ -188,6 +188,24 @@ test('Calabrian leaves require a visible tap and return to a single unchanged to
       expect(await page.evaluate(() => window.citrus.sameRenderer)).toBe(true);
       await close();
     }
+  } else if (info.project.use.hasTouch) {
+    // In flight, a single CSS pixel straddles the folded edge of leaf 0.
+    // Its centre misses with a mouse, but a touch on that pixel hits the leaf.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto('/#/visit/decembre?vue=clementines');
+    await expect(page.getByRole('button', { name: 'Vol', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.touch-stick')).toHaveCount(2);
+    await page.waitForFunction(() => window.citrus.aim?.(0) != null);
+    const [x, y] = (await aim(0)).map(Math.round);
+    const edge = [x - 4, y + 3];
+    await page.mouse.click(...edge);
+    await expect(tools).toHaveCount(0);
+    await tap(edge);
+    await expect(tools).toHaveAttribute('data-fruit', 'true');
+    await expect(page.locator('.touch-stick')).toHaveCount(0);
+    await expect(root).toHaveAttribute('data-focus', 'inspect', { timeout: 18000 });
+    await close();
+    await expect(page.locator('.touch-stick')).toHaveCount(2);
   }
   expect(errors).toEqual([]);
 });
