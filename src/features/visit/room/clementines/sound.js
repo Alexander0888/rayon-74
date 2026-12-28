@@ -39,7 +39,10 @@ export function rustle(rate, landing) {
 // single media element unlocked by the tap and let the browser decode it.
 export function contactClip(landing) {
   const rate = 44100;
-  const samples = rustle(rate, landing);
+  return wav(rustle(rate, landing),rate);
+}
+
+export function wav(samples,rate) {
   const bytes = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(bytes);
   function tag(offset, value) {
@@ -82,6 +85,36 @@ export function leafSound(enabled) {
   function play(landing = false) {
     prepare(landing)?.play().catch(() => { /* The inspection can continue silently. */ });
   }
+  // Keep the element unlocked by the original user gesture on iOS.
+  // The peel owns the element only while its own blob is selected.
+  function attach(bytes) {
+    const id = Symbol('clementine');
+    const url = URL.createObjectURL(new Blob([bytes], { type:'audio/wav' }));
+    clips.set(id,url);
+    let requested=false;
+    function silence() {
+      requested=false;
+      if (player?.src===url) stop();
+    }
+    return {
+      stop:silence,
+      sync(t) {
+        if (!enabled || document.hidden) return;
+        if (requested && player?.src===url) {
+          if (player.readyState>=2 && Math.abs(player.currentTime-t)>.122) player.currentTime=t;
+          return;
+        }
+        if (!prepare(id)) return;
+        requested=true;
+        player.currentTime=t;
+        player.play().catch(()=>{});
+      },
+      dispose() {
+        silence();
+        if (clips.delete(id)) URL.revokeObjectURL(url);
+      },
+    };
+  }
   function release() {
     clearTimeout(releaseTimer);
     if (player) {
@@ -97,7 +130,7 @@ export function leafSound(enabled) {
   return {
     get audible() { return enabled; },
     toggle() { enabled = !enabled; if (enabled) prepare(true); else stop(); },
-    play, stop,
+    play, stop, attach,
     dispose(leavingPage = false) {
       if (leavingPage || !player || player.paused || player.ended || player.src !== clips.get(true)) {
         return release();

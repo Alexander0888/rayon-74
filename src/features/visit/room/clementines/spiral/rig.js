@@ -37,13 +37,13 @@ export function fold(time, result) {
 // patches. The softening and travel after the release are a single rigid
 // movement on top of the rod solution, in the first portrait's frame.
 export function carry(time, out) {
-  const leave = ease(time, 6.55, 7.48), settle = ease(time, 7.11, 9.47);
+  const leave = ease(time, 6.67, 7.59), settle = ease(time, 7.23, 9.59);
   const lag = max(0, time - 8.04);
   const recoil = sin(5.2*lag) * exp(-2.38*lag) * ease(lag, 0, .19) * (1 - smooth(lag, 2.7, 3.62));
-  const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), .57*settle + .084*recoil)
-    .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -.62*settle))
-    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -.22*settle + .16*recoil));
-  const offset = new Vector3(-.076*settle, -.064*settle, -.083*leave - .009*recoil);
+  const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), .331*settle + .111*recoil)
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -.612*settle))
+    .multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -.454*settle + .17*recoil));
+  const offset = new Vector3(-.122*settle, -.103*settle, -.085*leave+.017*settle - .009*recoil);
   return out.makeRotationFromQuaternion(rotation.premultiply(body).multiply(stage))
     .setPosition(offset.applyQuaternion(body));
 }
@@ -62,7 +62,10 @@ export function stripRig(samples) {
   function setTime(time) {
     carry(time, carrier);
     fold(time, buckle);
-    const f = min(240, max(0, time*fps));
+    // Lengthen the last yielding fibres and let the travelling bend
+    // catch up only after the fruit has cleared the two middle turns.
+    const release = time - .249*smooth(time,5.74,6.55)*(1-smooth(time,6.66,7.65));
+    const f = min(240, max(0, release*fps));
     if (frame === f) return;
     frame = f;
     const j = floor(f), x = f - j;

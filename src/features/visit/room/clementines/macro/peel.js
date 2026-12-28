@@ -80,7 +80,7 @@ const flavedo = /* glsl */`
 export const peel = studio + flavedo + /* glsl */`
   uniform vec4 beads[DROP_COUNT];
   void main() {
-    vec3 V = normalize(toEye), N = normalize(normalV);
+    vec3 V = normalize(toEye), N = surfaceNormal();
     vec3 E = normalize(eastV - N*dot(N,eastV));
     vec3 B = cross(N,E);
     vec2 slope; float rough;
@@ -93,7 +93,7 @@ export const peel = studio + flavedo + /* glsl */`
     float socket = (1.-smoothstep(-.1,.84,root)) * step(0.,local.y);
     dry *= (1.-.61*nearStem-.26*(1.-smoothstep(.0,.032,st.y)))*(1.-.68*socket);
     for (int i=0;i<DROP_COUNT;i++) {
-      vec3 delta = bodyView*(local-beads[i].xyz)/beads[i].w;
+      vec3 delta = bodyView*(bedCoordinate-beads[i].xyz)/beads[i].w;
       float d = length(delta);
       float foot = 1.-smoothstep(.94,1.05,d);
       vec3 tangent = L-N*dot(L,N);
@@ -118,11 +118,11 @@ export const water = studio + flavedo + /* glsl */`
     float branches(vec3 ray) {
       float cover = 0.;
       for (int i=0; i<3; i++) {
-        vec3 prev = normalize(margins[18*i]-local);
+        vec3 prev = normalize(margins[18*i]-bedCoordinate);
         vec3 previousWidth = vec3(0.);
         for (int j=1; j<=8; j++) {
           int k = 18*i+2*j;
-          vec3 a = normalize(margins[k]-local), b = normalize(margins[k+1]-local);
+          vec3 a = normalize(margins[k]-bedCoordinate), b = normalize(margins[k+1]-bedCoordinate);
           vec3 centre = normalize(a+b), width = (b-a)*.5;
           vec3 segment = centre-prev;
           float t = saturate1(dot(ray-prev,segment)/max(.0001,dot(segment,segment)));
@@ -139,7 +139,7 @@ export const water = studio + flavedo + /* glsl */`
     }
   #endif
   void main() {
-    vec3 V = normalize(toEye), N = normalize(normalV);
+    vec3 V = normalize(toEye), N = surfaceNormal();
     vec3 E = normalize(eastV), B = normalize(northV), Z = normalize(upV);
     vec3 ray = refract(-V,N,1./1.333);
     // Snell refraction through a sessile cap. A grazing ray may meet
@@ -158,7 +158,11 @@ export const water = studio + flavedo + /* glsl */`
     float exits = smoothstep(-.015,.016,bedPath-exitPath);
     vec2 hit = st + uvStep*localRay.xy*path;
     vec2 slope; float rough;
-    vec3 bed = complexion(hit,local + transpose(bodyView)*ray*path,slope,rough);
+    #ifdef RIBBON
+      vec3 bed = complexion(hit,local + transpose(chartView)*ray*path,slope,rough);
+    #else
+      vec3 bed = complexion(hit,local + transpose(bodyView)*ray*path,slope,rough);
+    #endif
     vec3 skinNormal = normalize(Z+E*slope.x+B*slope.y);
     float light = visibility(.0122);
     vec3 wet = radiance(bed, skinNormal, -ray, light, min(.9,rough+.29));

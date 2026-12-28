@@ -96,6 +96,7 @@ export function wedgeGrid(wedge, radii, count = bands) {
   const flank = new Float32Array(size*2);
   const index = new Uint16Array(6*(count-1)*ring);
   const section = Array.from({ length:ring }, (_,i) => contour(i));
+  const left = new Float32Array(size*3), rightSide = new Float32Array(size*3);
   let j = 0, n = 0;
   for (let row=0; row<=count; row++) {
     const v = row/count;
@@ -107,6 +108,23 @@ export function wedgeGrid(wedge, radii, count = bands) {
       flank[2*j] = shape.b;
       flank[2*j+1] = shape.back;
       if (row>0 && row<count) {
+        const { x, b, back } = shape;
+        const yieldAt = (x<0 ? left : rightSide);
+        const a = wedge.angle + x*(.5*wedge.span-.033);
+        const grain = .097*cos(35*v+7*wedge.seed)+.066*sin(21*b+34*v+13*wedge.seed)
+          + .045*cos(49*v+17*b+5*wedge.index);
+        const height = x*.001 * (1-back)*sin(v*PI)**.78*sin(b*PI)**.61*
+          (1.36+.26*cos(wedge.index*4+v*6.3)+.18*sin(13*v+.55*b+wedge.index)+grain);
+        yieldAt[3*j] = height*cos(a);
+        yieldAt[3*j+2] = -height*sin(a);
+        // Pressure at the vascular bundle eases too. The inner rim
+        // retains its white ridge and regains a shallow concavity.
+        const inward = .0005*(3.05+.72*cos(wedge.index*2.54)+.35*sin(11*v+wedge.index))
+          *sin(PI*v)**1.56*(1-b)**2;
+        for (const side of [left,rightSide]) {
+          side[3*j] += inward*sin(wedge.angle);
+          side[3*j+2] += inward*cos(wedge.angle);
+        }
         const right = k+1===ring ? j+1-ring : j+1;
         if (row===1) {
           index[n++] = 0; index[n++] = right; index[n++] = j;
@@ -121,5 +139,5 @@ export function wedgeGrid(wedge, radii, count = bands) {
       j++;
     }
   }
-  return { position, uv, flank, index };
+  return { position, uv, flank, index, left, rightSide };
 }

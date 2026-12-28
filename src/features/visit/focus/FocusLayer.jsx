@@ -99,15 +99,17 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
   if (!state) return null;
   const { action, exiting, macro, audible, paused, wheel } = state;
   const step = macro ? 1.4 : 1.15;
-  const exploded = macro && action;
+  const exploded = cart && action;
+  const citrus = state.fruit && action;
   const galaxy = !macro && action;
   const planet = galaxy?.planet;
 
   return <>
     <div className="focus-tools" ref={tools} role="group" aria-label={copy.inspect(state.label)}
-      data-galaxy={galaxy?.phase} data-planet={planet}
+      data-peel={citrus?.phase} data-galaxy={galaxy?.phase} data-planet={planet}
       data-cart={cart || undefined} data-fruit={state.fruit || undefined} data-exploded={wheel ? undefined : exploded?.phase}
       data-wheel={wheel?.phase} data-wheel-id={wheel?.id}>
+      {state.fruit && !action && <span className="noel-screen-reader">{copy.peelKey}</span>}
       {cart && !wheel && <RimControl focus={focus} active={Boolean(exploded)} held={action?.held} locked={exiting} />}
       {cart && !wheel && <span className="noel-screen-reader">{copy.cartKeys} {state.canInspect && copy.wheelKeys}</span>}
       {state.canInspect && !wheel && <div className="wheel-advice">{copy.wheelHint}</div>}
@@ -136,10 +138,14 @@ export function FocusLayer({ focus, state, fullscreen, toggleFullscreen }) {
       {macro && !wheel && <div role="group" aria-label={state.label} className="focus-orbit">
         {exploded && <button type="button" className="focus-gather" disabled={exiting || action.phase === 'gather'}
           onClick={focus.gather}><Package size={16} aria-hidden="true" />{copy.reassemble}</button>}
-        <Action icon={paused ? Play : Pause}
-          disabled={state.phase !== 'inspect' || exiting || action?.held || action?.done ||
+        {citrus && <button type="button" className="focus-gather" disabled={exiting || action.phase==='gather'}
+          onClick={focus.gather}><RotateCcw size={16} aria-hidden="true" />{copy.reconstitute}</button>}
+        {citrus && action.still!=null
+          ? <Action icon={ChevronRight} label={copy.nextView} onClick={focus.nextView} disabled={exiting} />
+          : <Action icon={paused ? Play : Pause}
+          disabled={state.phase !== 'inspect' || exiting || action?.held || action?.phase==='loading' || action?.done ||
             (state.reduced && action?.phase !== 'manual')}
-          onClick={focus.pause} label={action?.phase === 'manual' ? copy.keepOpening : paused ? copy.resume : copy.pause} />
+          onClick={focus.pause} label={action?.phase === 'manual' ? copy.keepOpening : paused ? copy.resume : copy.pause} />}
         <Action icon={audible ? Volume2 : VolumeX} onClick={focus.toggleSound}
           label={audible ? copy.soundOff : copy.soundOn} aria-pressed={audible} />
       </div>}

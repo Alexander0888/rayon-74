@@ -220,3 +220,18 @@
   .noel-page[data-fullscreen] .focus-tools[data-exploded] .focus-gather { font-size: 11px; padding-inline: 7px; }
   .noel-page[data-fullscreen] .focus-tools[data-exploded] :is(.focus-orbit,.focus-zoom) button:not(.focus-gather) { width: 32px; }
 }
+
+.noel-page[data-fullscreen] .focus-tools[data-fruit] .focus-name { pointer-events: auto; }
+@media (max-width: 700px) {
+  .noel-page:not([data-fullscreen]) .focus-tools[data-peel] .focus-orbit {
+    inset: 51px 0 auto; height: 44px; justify-content: center; width: max-content; margin-inline: auto;
+  }
+}
+@media (max-width: 430px) {
+  .noel-page[data-fullscreen] .focus-tools[data-peel] :is(.focus-orbit,.focus-zoom) { gap: 0; }
+  .noel-page[data-fullscreen] .focus-tools[data-peel] button:not(.focus-gather) { width: 37px; }
+}
+@media (max-width: 355px) {
+  .noel-page[data-fullscreen] .focus-tools[data-peel] .focus-gather { padding-inline: 6px; font-size: 11px; }
+  .noel-page[data-fullscreen] .focus-tools[data-peel] :is(.focus-orbit,.focus-zoom) button:not(.focus-gather) { width: 33px; }
+}

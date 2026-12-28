@@ -142,6 +142,13 @@ export function createSubject(target, camera, signal, redraw) {
     const limit = Math.min(.92 * availableW / box.w, .91 * availableH / (box.h + 2 * settings.amplitude));
     let endRatio = macro ? Math.min(limit, fit) * zoom : Math.min(limit, fit * zoom), depth = lerp(startDepth, distance, t);
     let offsetX = box.x, offsetY = box.y, shiftY = (lower - upper) / 2;
+    if (action?.fruit) {
+      const { amount,fit:bounds } = action;
+      endRatio = 1 / lerp(1/endRatio,1/(bounds.unit*zoom),amount);
+      depth = bounds.distance;
+      offsetX = lerp(offsetX,bounds.x,amount);
+      offsetY = lerp(offsetY,bounds.y,amount);
+    }
     if (cart && amount > 0) {
       const bounds = action.fit;
       const target = Math.min(availableW / bounds.w, availableH / bounds.h) * Math.min(.908, settings.size*1.042);
@@ -152,8 +159,9 @@ export function createSubject(target, camera, signal, redraw) {
     }
     let shiftX = inset.left / 2;
     if (macro && pan && zoom > 1) {
-      const limitX = Math.max(0, ((cart ? action.fit.w : box.w) * endRatio - availableW * .28) / 2);
-      const limitY = Math.max(0, ((cart ? action.fit.h : box.h) * endRatio - availableH * .28) / 2);
+      const bounds = cart || action?.fruit ? action.fit : box;
+      const limitX = Math.max(0, (bounds.w * endRatio - availableW * .28) / 2);
+      const limitY = Math.max(0, (bounds.h * endRatio - availableH * .28) / 2);
       if (cart && action.anchor) {
         const {dial,point,pan: startPan,follow} = action.anchor;
         pt.copy(point).applyQuaternion(orientation);
@@ -167,7 +175,7 @@ export function createSubject(target, camera, signal, redraw) {
       shiftX += THREE.MathUtils.clamp(pan.x * width * .5, -limitX, limitX);
       shiftY += THREE.MathUtils.clamp(pan.y * height * .5, -limitY, limitY);
     }
-    if (action && !cart) {
+    if (action && !cart && !action.fruit) {
       const { amount, fit: bounds } = action;
       const freeHeight = Math.max(1, height - action.top - action.bottom);
       const target = Math.min(availableW / bounds.w, freeHeight / bounds.h) *
@@ -215,6 +223,7 @@ export function createSubject(target, camera, signal, redraw) {
     detail: asset.detail, assembly: asset.assembly, wheelSpeed: asset.wheelSpeed,
     prepare: asset.prepare, cancelPreparation: asset.cancelPreparation,
     capture: asset.capture, blend: asset.blend, direct: asset.direct,
+    get fruitModel() { return asset.fruitModel; },
     get shadowChanged() { return asset.shadowChanged; },
     get roll() { return roll; },
     get animated() { return Boolean(asset.update) && changed; },

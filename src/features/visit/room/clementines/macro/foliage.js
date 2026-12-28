@@ -2,7 +2,7 @@ import { studio } from './studio.js';
 
 export const leaf = studio + /* glsl */`
   uniform vec3 tint;
-  uniform float transmission;
+  uniform float transmission, release;
   varying vec3 onBranch;
   varying float faceSide;
   varying vec3 mid;
@@ -66,7 +66,7 @@ export const leaf = studio + /* glsl */`
     float rayRadius = length(closest * vec3(1.,1.062,1.));
     float shadeWidth = max(.4,-dot(toLight,onBranch)*.184*softness);
     float sky = smoothstep(32.-shadeWidth,32.+shadeWidth,rayRadius);
-    float shadow = visibility(.0026) * sky;
+    float shadow = visibility(.0026) * mix(sky,1.,release);
     float thin = max(0.,1.-.83*stem-.44*branch-.091*network-.24*groove-.12*branches);
     float through = transmission*thin*max(0.,-d)*(.18+.82*shadow);
     vec3 diffuse = base*(.247+.102*N.y+.147*max(0.,dot(N,fill))
@@ -74,7 +74,7 @@ export const leaf = studio + /* glsl */`
     diffuse += vec3(.134,.239,.061)*intensity*through*(.56+.73*cloud.r+.23*grain.x);
     // Warm light reflected up by the cheek just below the petiole.
     float bounce = sq(saturate1(32./length(onBranch))) * saturate1(dot(N,bodyView * -normalize(onBranch)));
-    diffuse += vec3(.055,.019,.001) * bounce * intensity;
+    diffuse += vec3(.055,.019,.001) * bounce * intensity * (1.-release);
     vec3 r = reflect(-V,N);
     float wax = top?.148:.052;
     float spec = wax*(.17+.83*shadow)*(.7+.45*grain.g)*(.54*panel(r,.62)+.46*pow(saturate1(dot(r,L)),11.));

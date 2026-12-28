@@ -84,6 +84,14 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const s = active;
     if (s?.phase !== 'inspect' || s.exiting || s.wheel || !s.action || s.action.visiting ||
         s.pendingRim || s.action.held || index == null) return;
+    if (s.action.fruit) {
+      if (s.action.active) return;
+      s.time = null;
+      void s.action.launch(s.controls,renderer,s.scene,() => {
+        if (s===active) s.time = null;
+      });
+      return;
+    }
     if (s.action.active) {
       if (s.action.cart) return selectWheel(index);
       s.action.enterPlanet(index, s.scene, renderer, motion.matches, () => {
@@ -102,7 +110,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
 
   function gather(fast = false) {
     if (!active?.action?.active || active.action.visiting || active.wheel || (active.exiting && !fast)) return;
-    if (!active.action.cart) active.controls.align(fast ? .59 : 1.4);
+    if (!active.action.cart && !active.action.fruit) active.controls.align(fast ? .59 : 1.4);
     active.action.gather(fast);
     active.time = performance.now();
   }
@@ -153,6 +161,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const controls = inspectionControls(canvas, subject.angle, {
       maxZoom: profile?.maxZoom,
       interruptShot: Boolean(subject.direct),
+      orbitRoll: profile?.fruit ? () => action.active ? subject.roll : null : undefined,
       frameCentre: profile?.fruit && (() => new THREE.Vector2(active.inset.left / width,
         (Math.max(active.bottom, active.inset.bottom) - active.top) / height)),
       motion, signal: controller.signal, active: () => !active?.wheel,
@@ -179,7 +188,13 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
         seek,
         end: action.release,
       } : undefined,
-      shortcut: profile?.fruit ? key => { if (key === ' ') pause(); } : action?.cart ? key => {
+      shortcut: profile?.fruit ? key => {
+        if (key === ' ') pause();
+        if (key === 'Enter') {
+          if (action.active && motion.matches) action.nextView();
+          else launch('flavedo');
+        }
+      } : action?.cart ? key => {
         if (key === ' ') pause();
         else if (action.canInspect) selectWheel(action.selectWheel(size(),Number(key)||undefined));
         else if (key === 'Enter') {
@@ -332,7 +347,8 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     }
     const floating = !motion.matches && !paused && settings.amplitude > 0 && settings.frequency > 0;
     const inMotion = !s.wheel && s.phase === 'inspect' &&
-      s.controls.update(dt, !s.action?.cart && s.action?.paused, fruit && paused);
+      s.controls.update(dt, !fruit && !s.action?.cart && s.action?.paused,
+        fruit && (s.action.active ? s.action.paused : paused));
     let shifting = false;
     for (const key of ['left', 'bottom']) {
       const next = damp(s.inset[key], s.panel[key], 18, dt);
@@ -340,7 +356,8 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       else { s.inset[key] = next; shifting = true; }
     }
     const p = s.progress;
-    const mechanism = s.action?.cart && s.action.active
+    const wasPeeling = fruit && s.action.active;
+    const mechanism = (s.action?.cart || fruit) && s.action.active
       ? s.action.update(s.wheel ? 0 : dt, size(), s.orientation, motion.matches) : null;
     const directing = s.subject.direct?.(s.controls, s.phase, dt, motion.matches, paused);
     const magnified = (grounded || fruit) && s.controls.zoom > 1.12;
@@ -357,13 +374,13 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       }
     }
     s.orientation.slerpQuaternions(s.subject.hero, s.controls.orientation, restore);
-    const action = s.action?.cart ? mechanism :
+    const action = (s.action?.cart || fruit) ? mechanism :
       s.action?.active ? s.action.update(dt, size(), s.orientation, motion.matches) : null;
     if (s.exiting && !action && s.phase === 'inspect') close(s.replay);
     if (floating && s.phase === 'inspect' && !action) s.cycle += dt * settings.frequency * Math.PI * 2;
     const customMotion = s.subject.place({
       width, height, inset: s.inset, progress: p, settings, phase: s.phase, dt, reduced: motion.matches, orientation: s.orientation, action,
-      zoom, top: s.top, bottom: s.bottom, paused,
+      zoom, top: s.top, bottom: s.bottom, paused:action?.fruit ? action.paused : paused,
       pan: grounded || fruit ? s.controls.pan.clone().multiplyScalar((zoom - 1) / (s.controls.zoom - 1 || 1)) : null,
       bob: motion.matches ? 0 : restore * settings.amplitude * Math.sin(s.cycle) * (1 - (action?.lift ?? 0)),
     });
@@ -389,7 +406,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       s.subject.detail(true);
     }
     renderer.shadowMap.needsUpdate = !onShelf && (relight || animated || s.subject.shadowChanged ||
-      (action?.cart ? action.changed : Boolean(action)) || !s.shadowPose.equals(pivot.matrix));
+      ((action?.cart || action?.fruit) ? action.changed : Boolean(action) || wasPeeling) || !s.shadowPose.equals(pivot.matrix));
     s.shadowPose.copy(pivot.matrix);
     renderer.render(s.scene, s.subject.view);
     if (blending) s.backdrop.blend(s.subject.view, 1 - detail);
@@ -424,6 +441,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     toggleSound() {
       if (!active?.sound) return active?.action?.toggleSound?.();
       active.sound.toggle();
+      if (active.action?.fruit && !active.sound.audible) active.action.silence();
       notify();
     },
     specialPose: () => active?.action?.specialPose?.(),

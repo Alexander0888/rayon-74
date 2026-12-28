@@ -11,7 +11,7 @@ export function turntableAngles({ x,y,z,w }) {
   return [clamp(pitch,-Math.PI/2,Math.PI/2),yaw];
 }
 
-export function inspectionControls(canvas, angle, { signal, ready, close, redraw, motion, pick, tap, hover, shortcut, rim, maxZoom = 1.46, active = () => true, turntable = false, interruptShot, frameCentre }) {
+export function inspectionControls(canvas, angle, { signal, ready, close, redraw, motion, pick, tap, hover, shortcut, rim, maxZoom = 1.46, active = () => true, turntable = false, interruptShot, frameCentre, orbitRoll }) {
   const pointers = new Map();
   const macro = maxZoom > 2;
   const pan = new THREE.Vector2(), goalPan = new THREE.Vector2();
@@ -78,6 +78,16 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     alignment = null;
     candidate = null;
     resetting = false;
+    const roll = orbitRoll?.();
+    if (roll!=null) {
+      // During a rolled portrait, a drag still follows screen axes.
+      const c = Math.cos(roll), s = Math.sin(roll);
+      const axis = new THREE.Vector3(dy*c + dx*s,dx*c - dy*s,0);
+      const arc = axis.length();
+      orientation.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.normalize(),arc)).normalize();
+      recoverAngles();
+      return;
+    }
     euler.y += dx;
     euler.x = clamp(euler.x + dy, -Math.PI / 2, Math.PI / 2);
     orientation.setFromEuler(euler);

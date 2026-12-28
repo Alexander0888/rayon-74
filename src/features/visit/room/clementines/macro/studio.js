@@ -23,30 +23,52 @@ export const vertex = /* glsl */`
     varying vec3 eastV, northV, upV;
     varying vec2 bank;
   #endif
+  #include <morphtarget_pars_vertex>
+  #ifdef VESICLES
+    attribute vec2 flank;
+    varying vec2 layer;
+  #endif
   void main() {
+    #ifdef VESICLES
+      layer = flank;
+    #endif
     st = uv;
     local = position * 1000.;
-    normalV = normalMatrix * normal;
+    vec3 objectNormal = normal;
+    #include <morphnormal_vertex>
+    vec3 transformed = position;
+    #include <morphtarget_vertex>
+    #ifdef RIBBON
+      Frame f = station(band.x);
+      vec3 point = warp(f,position);
+      chartView = normalMatrix * f.r;
+      displaced = (carrierMatrix * vec4(point,1.)).xyz * 1000.;
+      mat3 frame = chartView;
+    #else
+      vec3 point = transformed;
+      mat3 frame = normalMatrix;
+    #endif
+    normalV = frame * objectNormal;
     #ifdef BLADE
       onBranch = 1000. * (bladeToBody * vec4(position,1.)).xyz;
       faceSide = bladeFace;
       mid = mat3(modelViewMatrix) * along;
     #endif
-    vec4 view = modelViewMatrix * vec4(position, 1.);
+    vec4 view = modelViewMatrix * vec4(point, 1.);
     toEye = -view.xyz * 1000.;
     #if NUM_DIR_LIGHT_SHADOWS > 0
-      shadowUV = (directionalShadowMatrix[0] * modelMatrix * vec4(position,1.)).xyz;
+      shadowUV = (directionalShadowMatrix[0] * modelMatrix * vec4(point,1.)).xyz;
     #else
       shadowUV = vec3(0.);
     #endif
     #ifdef PEEL
       float a = uv.x * 6.283185307;
-      eastV = normalMatrix * vec3(cos(a), 0., -sin(a));
+      eastV = frame * vec3(cos(a), 0., -sin(a));
     #endif
     #ifdef WATER
-      eastV = normalMatrix * east;
-      northV = normalMatrix * north;
-      upV = normalMatrix * up;
+      eastV = frame * east;
+      northV = frame * north;
+      upV = frame * up;
       bank = shore;
     #endif
     gl_Position = projectionMatrix * view;
@@ -58,6 +80,19 @@ export const studio = /* glsl */`
   varying vec3 local, normalV, toEye, shadowUV;
   uniform sampler2D grains, original;
   uniform mat3 bodyView;
+  #ifdef RIBBON
+    varying vec3 displaced;
+    varying mat3 chartView;
+    vec3 surfaceNormal() {
+      vec3 before = chartView*normalize(cross(dFdx(local),dFdy(local)));
+      vec3 now = normalize(cross(dFdx(toEye),dFdy(toEye)));
+      return normalize(normalize(normalV)+now-before);
+    }
+    #define bedCoordinate displaced
+  #else
+    vec3 surfaceNormal() { return normalize(normalV); }
+    #define bedCoordinate local
+  #endif
   uniform float intensity, softness, variation;
   struct Key { vec3 direction; vec3 color; };
   uniform Key directionalLights[NUM_DIR_LIGHTS];
@@ -100,7 +135,9 @@ export const studio = /* glsl */`
         #ifdef BLADE
           dz -= .00144;
         #endif
-        #if defined(PEEL) || defined(WATER)
+        #if defined(RIBBON)
+          dz -= .00053;
+        #elif defined(PEEL) || defined(WATER)
           dz = -.00056;
         #endif
         sum += texture(directionalShadowMap[0],shadowUV + vec3(offset,dz));

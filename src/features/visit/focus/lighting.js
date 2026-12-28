@@ -52,7 +52,7 @@ export function studioLights(world, scene, { pivot, span, view }, source, ground
         near: coverage, far: coverage * 3,
       });
       shadow.camera.updateProjectionMatrix();
-      shadow.normalBias = (grounded ? .00063 : .00135) * coverage;
+      shadow.normalBias = (grounded || fruit ? .00063 : .00135) * coverage;
       shadow.radius = 3.6 - 1.45 * spread;
     }
     const moved = fruit && (previousAngle !== settings.azimuth || previousHeight !== settings.elevation || previousRoll !== roll);

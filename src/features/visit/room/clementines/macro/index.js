@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import SurfaceWorker from './bake.worker.js?worker&inline';
 import { randomSource } from '../../../model.js';
 import { flexible } from '../movement.js';
+import { skinPicker } from './pick.js';
 import { vertex } from './studio.js';
 import { peel, water } from './peel.js';
 import { leaf, wood } from './foliage.js';
@@ -67,12 +68,16 @@ export async function develop(picked, signal, renderer) {
   const grain = texture({ width: 256, height: 256, data }, true);
   const model = new THREE.Group(), sprig = new THREE.Group();
   model.name = 'Clémentine de Calabre';
-  model.add(sprig);
+  const crown = new THREE.Group();
+  crown.name = 'Couronne de Calabre';
+  crown.matrixAutoUpdate = false;
+  model.add(crown);
+  crown.add(sprig);
   const bodyView = new THREE.Matrix3(), lenses = drops.map((d, i) => dewLens(skin, d, i === 0));
   const margins = Array.from({ length: 3 * 9 * 2 }, () => new THREE.Vector3());
   const common = {
     original: { value: picked.peel.mesh.material.normalMap }, atlas: { value: oil }, grains: { value: grain },
-    tissue: { value: cellular },
+    tissue: { value: cellular }, release: { value: 0 },
     intensity: { value: 1 }, softness: { value: 1 }, relief: { value: 1 }, transmission: { value: 1 },
     variation: { value: seed }, tint: { value: picked.peel.colour }, bodyView: { value: bodyView },
   };
@@ -100,10 +105,10 @@ export async function develop(picked, signal, renderer) {
     new THREE.Vector4(center.x * 1000, center.y * 1000, center.z * 1000, drops[i].a));
   // The skin receives the foliage atlas. Its own shadow on thin leaves
   // is evaluated against the fruit volume, never its displaced triangles.
-  add(model, 'Écorce de Calabre', shell, peel, { beads: { value: beads } }, { PEEL: 1, DROP_COUNT: drops.length }, false);
-  lenses.forEach(({ geometry, east, north, up, step, r, cut }, i) => {
+  const rind = add(model, 'Écorce de Calabre', shell, peel, { beads: { value: beads } }, { PEEL: 1, DROP_COUNT: drops.length }, false);
+  const waterMeshes = lenses.map(({ geometry, east, north, up, step, r, cut }, i) => {
     const { u, v, a, b } = drops[i];
-    add(model, i ? 'Rosée ' + i : 'Goutte de Calabre', geometry, water, {
+    return add(model, i ? 'Rosée ' + i : 'Goutte de Calabre', geometry, water, {
       east: { value: east }, north: { value: north }, up: { value: up }, uvStep: { value: step },
       anchor: { value: new THREE.Vector2(u, v) }, lens: { value: new THREE.Vector3(r, cut, a / b) },
       margins: { value: margins },
@@ -113,9 +118,10 @@ export async function develop(picked, signal, renderer) {
   const base = picked.twig.relative.elements[13];
   const length = new THREE.Vector3().setFromMatrixScale(picked.twig.relative).y;
   const plant = (parent, name, geometry, kind) => add(parent, name, geometry, wood, { kind: { value: kind } });
-  plant(model, 'Calice', collar(radii), 5);
-  for (let i = 0; i < 5; i++) plant(model, 'Sépale ' + i, calyx(radii, i), 2);
-  plant(model, 'Cicatrice florale', blossom(radii), 3);
+  plant(crown, 'Calice', collar(radii), 5);
+  for (let i = 0; i < 5; i++) plant(crown, 'Sépale ' + i, calyx(radii, i), 2);
+  const scar = plant(model, 'Cicatrice florale', blossom(radii), 3);
+  scar.matrixAutoUpdate = false;
   plant(sprig, 'Pédoncule', stalk(base, length), 0);
   plant(sprig, 'Coupe du rameau', cut(base, length), 1);
   sprig.matrixAutoUpdate = false;
@@ -129,11 +135,18 @@ export async function develop(picked, signal, renderer) {
     }, { BLADE: 1 });
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(part.relative);
-    return { flex: flexible(mesh, result.leaves[i].folded), vertices: mesh.geometry.attributes.position };
+    return { mesh, flex: flexible(mesh, result.leaves[i].folded), vertices: mesh.geometry.attributes.position };
   });
   const rotation = new THREE.Matrix4();
+  const impulses = [0,0,0];
+  let touches;
   return {
     model,
+    onSkin(point,view) {
+      touches ??= skinPicker({ skin,rind,crown,scar });
+      return touches(point,view);
+    },
+    parts: { skin, radii, rind, lenses, waterMeshes, foliage, margins, crown, scar, common, impulses, add },
     update({ pose, settings }) {
       common.intensity.value = settings.lighting;
       common.softness.value = settings.softness;
@@ -145,9 +158,9 @@ export async function develop(picked, signal, renderer) {
       sprig.matrix.copy(hinge);
       sprig.matrixWorldNeedsUpdate = true;
       for (let i = 0; i < 3; i++) {
-        poses[i].multiplyMatrices(hinge, picked['leaf' + i].relative);
+        poses[i].multiplyMatrices(hinge, picked['leaf' + i].relative).premultiply(crown.matrix);
         const { flex, vertices } = foliage[i];
-        flex(bends[i], open);
+        flex(bends[i]+impulses[i], open);
         // A small strip per moving leaf for the reflection in the main
         // lens. Use the actual two margins after flexing, in fruit space.
         const stride = vertices.count / (2 * halfBlade + 1);

@@ -3,6 +3,7 @@ import { specimen, fruitParts } from './specimen.js';
 import { isolate, withoutFruit } from './isolate.js';
 import { coast, flight, movement } from './movement.js';
 import { leafSound } from './sound.js';
+import { createPeeling } from './peelAction.js';
 
 export const settings = Object.freeze({
   desaturation: .76, darkness: .57, blur: 5.4, duration: 2.3,
@@ -27,6 +28,7 @@ export function clementineTarget(root, label) {
   if (!levels.length || levels.some(({ parts }) => keys.some(key => !parts[key]))) return;
   const choices = [0, 1, 2].map(leaf => ({
     id: specimen.id, source, label, profile, angle, leaf, visibleOnly: true,
+    createAction: createPeeling,
     createSubject({ signal, redraw }) {
       const { parts } = levels.find(({ object }) => object.visible) ?? levels[0];
       return inspection(source, lod, parts, leaf, signal, redraw);
@@ -88,6 +90,7 @@ function inspection(source, lod, parts, touched, signal, redraw) {
         if (detail !== candidate) candidate.dispose();
       }
     },
+    get fruitModel() { return detail; },
     detail(use) {
       shelf.model.visible = !detail || !use;
       if (detail) detail.model.visible = use;
