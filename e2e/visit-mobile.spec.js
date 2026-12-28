@@ -35,6 +35,17 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const sample = page => page.evaluate(() => window.navigationSample);
 const height = async page => (await sample(page)).eye[1];
 const selected = (page, name) => expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
+const nativeAvailable = page => page.evaluate(() => Boolean(document.fullscreenEnabled && Element.prototype.requestFullscreen));
+
+async function expectStickFullscreen(page) {
+  const stage = page.locator('.noel-page');
+  if (await nativeAvailable(page)) {
+    await expect(stage).toHaveAttribute('data-fullscreen', 'native');
+    expect(await stage.evaluate(el => document.fullscreenElement === el)).toBe(true);
+    await button(page, 'Quitter le plein écran').tap();
+  }
+  await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
+}
 
 async function center(locator, id) {
   const { x, y, width, height } = await locator.boundingBox();
@@ -138,6 +149,7 @@ test('December controls respect the device, preserve the lens and distinguish bo
   await expect.poll(forward).toBeLessThan(old - .1);
   await page.mouse.up();
   await expect(page.locator('[data-active]')).toHaveCount(0);
+  await expectStickFullscreen(page);
   await page.waitForTimeout(600);
   const stopped = await sample(page);
   await page.waitForTimeout(250);
@@ -276,9 +288,11 @@ test('two fingers steer independently, fly at level pitch, lift on the move and 
     expect(turning.eye[1]).toBe(origin.eye[1]);
     await dispatch('touchEnd',turn);
     await expect(held).toHaveCount(1);
+    await expect(page.locator('.noel-page')).toHaveAttribute('data-fullscreen', 'viewport');
     await expect.poll(z).toBeLessThan(turning.eye[2]-.1);
     await dispatch('touchEnd');
     await expect(held).toHaveCount(0);
+    await expectStickFullscreen(page);
     await page.waitForTimeout(520);
     const level = await sample(page);
     expect(level.eye[1]).toBe(origin.eye[1]);
@@ -303,6 +317,7 @@ test('two fingers steer independently, fly at level pitch, lift on the move and 
     await expect.poll(async () => (await sample(page)).eye).not.toEqual(stopped.eye);
     await dispatch('touchCancel');
     expect((await sample(page)).rotation).toEqual(stopped.rotation);
+    await expect(page.locator('.noel-page')).toHaveAttribute('data-fullscreen', 'viewport');
     await expect(page.locator('.noel-page')).not.toHaveAttribute('data-focus');
     const swipe = { x:430, y:195, id:1 };
     await dispatch('touchStart',swipe);
@@ -357,8 +372,8 @@ test('fullscreen is native on a user tap, preserves the camera and restores the 
   await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
   await expect(viewport).toHaveAttribute('content', /viewport-fit=cover/);
   const before = await sample(page);
-  expect(await page.evaluate(() => document.fullscreenElement === null || !document.fullscreenElement)).toBe(true);
-  const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled && Element.prototype.requestFullscreen));
+  expect(await page.evaluate(() => !document.fullscreenElement)).toBe(true);
+  const supported = await nativeAvailable(page);
   if (supported) {
     await stage.evaluate(el => {
       const enter = el.requestFullscreen.bind(el);
@@ -380,6 +395,9 @@ test('fullscreen is native on a user tap, preserves the camera and restores the 
     await page.evaluate(() => document.exitFullscreen());
     await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
     await expect(button(page, 'Plein écran')).toBeVisible();
+    const stick = await center(page.locator('[data-stick=look]'));
+    await page.touchscreen.tap(stick.x, stick.y);
+    await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
     expect((await sample(page)).eye).toEqual(before.eye);
     expect((await sample(page)).rotation).toEqual(before.rotation);
     // An API rejection must not hide the controls or trap the visitor.
@@ -397,5 +415,79 @@ test('fullscreen is native on a user tap, preserves the camera and restores the 
   await expect(stage).not.toHaveAttribute('data-fullscreen');
   await expect(viewport).not.toHaveAttribute('content', /viewport-fit=cover/);
   await expect(page.locator('.touch-stick')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test('the first real joystick gesture expands the tour once, including when walking', async ({page}, info) => {
+  test.skip(!info.project.use.hasTouch, 'No virtual sticks in the desktop tour');
+  test.setTimeout(120_000);
+  const errors = await observe(page);
+  const stage = page.locator('.noel-page');
+  const left = await center(page.locator('[data-stick=move]'));
+  const right = await center(page.locator('[data-stick=look]'));
+  const supports = await nativeAvailable(page);
+  await stage.evaluate(el => {
+    window.stickRequests = [];
+    const enter = el.requestFullscreen?.bind(el);
+    if (enter) el.requestFullscreen = options => {
+      window.stickRequests.push(options.navigationUI);
+      return enter(options);
+    };
+  });
+  // Neither a tap adjacent to the ring, a lift button nor the mode switch
+  // is a stick gesture. Switching to walk must keep the first try available.
+  const ring = await page.locator('[data-stick=move]').boundingBox();
+  await page.touchscreen.tap(ring.x + ring.width + 10, left.y);
+  expect(await page.evaluate(() => window.stickRequests)).toEqual([]);
+  await button(page,'Monter').tap();
+  await button(page,'À pied').tap();
+  await selected(page,'À pied');
+  await expect(stage).toHaveAttribute('data-fullscreen','viewport');
+  expect(await page.evaluate(() => window.stickRequests)).toEqual([]);
+  await page.touchscreen.tap(right.x,right.y);
+  await expectStickFullscreen(page);
+  await button(page,'Vue libre').tap();
+  await button(page,'À pied').tap();
+  await page.touchscreen.tap(left.x,left.y);
+  await page.touchscreen.tap(right.x,right.y);
+  await expect(stage).toHaveAttribute('data-fullscreen','viewport');
+  expect(await page.evaluate(() => window.stickRequests)).toEqual(supports ? ['hide'] : []);
+  expect(errors).toEqual([]);
+});
+
+test('denied joystick fullscreen stays optional and never retries on the next stick', async ({page}, info) => {
+  test.skip(info.project.name !== 'tablet-large', 'Simulates a rejected native request in Chromium');
+  test.setTimeout(120_000);
+  const errors = await observe(page);
+  const stage = page.locator('.noel-page');
+  const left = await center(page.locator('[data-stick=move]'), 1);
+  const right = await center(page.locator('[data-stick=look]'), 2);
+  await stage.evaluate(el => {
+    const request = el.requestFullscreen.bind(el);
+    window.autoAttempts = 0;
+    el.requestFullscreen = options => ++window.autoAttempts === 1
+      ? Promise.reject(new TypeError('Fullscreen declined'))
+      : request(options);
+  });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type,...touchPoints) => cdp.send('Input.dispatchTouchEvent',{ type, touchPoints });
+  try {
+    await touch('touchStart',left);
+    await touch('touchCancel');
+    expect(await page.evaluate(() => window.autoAttempts)).toBe(0);
+    // Dragging from the extended zone is a real stick gesture.
+    await touch('touchStart',{ ...left, x:left.x+78 });
+    await touch('touchMove',{ ...left, x:left.x+78, y:left.y-37 });
+    await expect(page.locator('[data-stick=move]')).toHaveAttribute('data-active','moving');
+    await touch('touchEnd');
+    await expect(page.locator('.touch-fullscreen-error')).toBeVisible();
+    await page.touchscreen.tap(right.x,right.y);
+    await expect(stage).toHaveAttribute('data-fullscreen','viewport');
+    expect(await page.evaluate(() => window.autoAttempts)).toBe(1);
+    await button(page,'Plein écran').tap();
+    await expect(stage).toHaveAttribute('data-fullscreen','native');
+    expect(await page.evaluate(() => window.autoAttempts)).toBe(2);
+    await button(page,'Quitter le plein écran').tap();
+  } finally { await cdp.detach(); }
   expect(errors).toEqual([]);
 });

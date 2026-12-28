@@ -6,6 +6,9 @@ export function useVisitFullscreen(page, touch) {
   const [fullscreen, setFullscreen] = useState(touch ? 'viewport' : null);
   const [unavailable, setUnavailable] = useState(false);
   const pending = useRef(false);
+  // This belongs to the visit, not to a joystick which may be remounted
+  // after an inspection, a change of mode or a new viewpoint.
+  const autoAttempted = useRef(false);
   const native = Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen);
   const immersive = touch && Boolean(fullscreen);
   const exitControl = fullscreen === 'native' || (fullscreen === 'viewport' && !(touch && native));
@@ -25,6 +28,7 @@ export function useVisitFullscreen(page, touch) {
   useEffect(() => {
     function sync() {
       const active = page.current && document.fullscreenElement === page.current;
+      if (active) autoAttempted.current = true;
       setFullscreen(previous => {
         if (active) return 'native';
         if (previous !== 'native') return previous;
@@ -56,6 +60,7 @@ export function useVisitFullscreen(page, touch) {
   async function toggleFullscreen() {
     const element = page.current;
     if (!element || pending.current) return;
+    autoAttempted.current = true;
     const exiting = document.fullscreenElement === element;
     if (!exiting && (!native || (!touch && fullscreen === 'viewport'))) {
       setFullscreen(fullscreen ? null : 'viewport');
@@ -77,8 +82,15 @@ export function useVisitFullscreen(page, touch) {
     }
   }
 
+  function onJoystickGesture() {
+    if (!touch || !native || fullscreen !== 'viewport' || autoAttempted.current || document.fullscreenElement) return;
+    // Stay in the trusted event handler. Don't retry a denied request or
+    // override an explicit exit. The toolbar remains available either way.
+    void toggleFullscreen();
+  }
+
   return {
-    fullscreen, toggleFullscreen, exitControl, unavailable,
+    fullscreen, toggleFullscreen, onJoystickGesture, exitControl, unavailable,
     showPage: touch && native && fullscreen === 'viewport' ? () => setFullscreen(null) : null,
   };
 }

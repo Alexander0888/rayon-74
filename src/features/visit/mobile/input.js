@@ -42,10 +42,11 @@ function draw(stick, x, y) {
 
 // The stage sees both thumbs before OrbitControls or the old single-gesture
 // picking path. A pad has no transparent hit target blocking the goods below.
-export function bindTouchControls(root, canvas, viewer) {
+export function bindTouchControls(root, canvas, viewer, onJoystickGesture) {
   const stage = root.parentElement;
   const controls = viewer.mobile;
   const pointers = new Map();
+  let usedStick = false;
   const listeners = new AbortController();
   function listen(node, event, action) {
     node.addEventListener(event, action, { signal: listeners.signal, capture: true });
@@ -119,10 +120,18 @@ export function bindTouchControls(root, canvas, viewer) {
     release(p, e.pointerId);
     if (p.axis) {
       if (p.stick || p.height) controls.input(p.axis, 0, 0, cancel);
+      if (p.stick && !cancel && e.isTrusted) usedStick = true;
     } else if (!cancel && !p.ignore && p.target && !moved(p, e) && e.timeStamp - p.time < tapDuration &&
       p.target === viewer.touchTarget(e)) viewer.activateTarget(p.target);
+    // A touch provides user activation at pointerup. Wait for the last
+    // thumb so a fullscreen resize doesn't interrupt an ongoing gesture.
+    if (!pointers.size && usedStick) {
+      usedStick = false;
+      if (!cancel && e.isTrusted) onJoystickGesture();
+    }
   }
   function reset() {
+    usedStick = false;
     pointers.forEach(release);
   }
   listen(document, 'pointerdown', () => {

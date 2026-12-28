@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { ArrowDown, ArrowUp, Eye, Footprints, Grid2X2, Move, Orbit, X } from 'lucide-react';
 import { mobileVisit as copy, visit } from '../../../content/fr.js';
 import { bindTouchControls } from './input.js';
@@ -53,9 +53,10 @@ function LiftButton({ axis, icon: Icon, controls }) {
   );
 }
 
-export function Joysticks({ viewer, canvas, mode, settings }) {
+export function Joysticks({ viewer, canvas, mode, settings, onJoystickGesture }) {
   const root = useRef(null);
-  useLayoutEffect(() => bindTouchControls(root.current, canvas, viewer), [viewer, canvas, mode]);
+  const gesture = useEffectEvent(onJoystickGesture);
+  useLayoutEffect(() => bindTouchControls(root.current, canvas, viewer, gesture), [viewer, canvas, mode]);
   useLayoutEffect(() => viewer.mobile.settings(settings), [viewer, settings]);
   return (
     <div className="touch-controls" ref={root} role="group" aria-label={visit.walkControls}

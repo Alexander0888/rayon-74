@@ -225,7 +225,8 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const [showCatalog,setShowCatalog]=useState(false);
   const [confirmation,setConfirmation]=useState(null);
   const [shakes,setShakes]=useState(0);
-  const { fullscreen, toggleFullscreen, exitControl, unavailable, showPage } = useVisitFullscreen(page, touchNavigation);
+  const { fullscreen, toggleFullscreen, onJoystickGesture, exitControl, unavailable, showPage } =
+    useVisitFullscreen(page, touchNavigation);
   const [focus, setFocus] = useState(null);
   const [draftDismissed, setDraftDismissed] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -621,7 +622,8 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
               </span>
             </>
           )}
-          {showSticks && <Joysticks viewer={viewer.current} canvas={canvas.current} mode={mode} settings={settings} />}
+          {showSticks && <Joysticks viewer={viewer.current} canvas={canvas.current} mode={mode} settings={settings}
+            onJoystickGesture={onJoystickGesture} />}
           <div className="noel-stage-bottom" inert={Boolean(focus)}>
             {ready && !touchNavigation && mode === 'walk' && (
               <div className="noel-directions" data-hud-motion role="group" aria-label={visit.walkControls}>
