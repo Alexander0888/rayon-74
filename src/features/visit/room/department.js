@@ -25,6 +25,7 @@ import { createBeanPacks } from './emballages/beans.js';
 import { fillEndivePackCrate } from './emballages/endives.js';
 import { cartsAndScales } from './carts.js';
 import { loadExotics } from './exotics/materials.js';
+import { cartCleanup } from './exotics/cleanup.js';
 import { floorDetails } from './exotics/wicker.js';
 import { vegetableMaterials } from './choux/materials.js';
 import { loadBagBasket } from './filets/display.js';
@@ -62,6 +63,7 @@ function restocked(slots, pieces) {
 export async function createDepartment(materials, renderer, signal) {
   const cart = await loadMaterials(renderer.capabilities.getMaxAnisotropy(), { boundaryFog: false });
   const sections = [];
+  const cleanup = cartCleanup();
   const options = {
     bounds: room.bounds, partitionsVisible: false, full: true, bakeryExtension: room.bakeryExtension,
     olivesStock: restocked(oliveSlots, olivePieces),
@@ -70,6 +72,7 @@ export async function createDepartment(materials, renderer, signal) {
     column: { ...herbColumn, height: room.ceiling, banded: true },
   };
   function dispose() {
+    cleanup.dispose();
     for (const section of sections) section.dispose();
     cart.dispose();
   }
@@ -141,7 +144,7 @@ export async function createDepartment(materials, renderer, signal) {
     const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets, fruit);
     return {
       room, reserve, overhead, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
-      focusObjects: decemberFocusObjects(corner),
+      focusObjects: decemberFocusObjects(corner, cleanup.release),
       editors: sections.flatMap((section) => section.editors ?? [section.crates]), fixtures,
       get hudSources() {
         return [exotic, ...islands.hudSources, ...carrots.crates.hudSources, ...salads.editors.flatMap((editor) => editor.hudSources)];

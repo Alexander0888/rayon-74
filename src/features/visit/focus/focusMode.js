@@ -221,19 +221,11 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     }, { signal: controller.signal });
     active = {
       target, controller, subject, scene, backdrop, lights, controls, action, sound, airborne: false, exiting: false,
+      prepareWorkshop: profile?.grounded && !motion.matches,
       phase: 'opening', progress: 0, time: null, cycle: 0, replay: false,
       orientation: new THREE.Quaternion(), shadowPose: new THREE.Matrix4(),
       inset: { left: 0, bottom: 0 }, panel: { left: 0, bottom: 0 }, top: 0, bottom: 0,
     };
-    if (profile?.grounded && !motion.matches) {
-      const s = active;
-      // Queue the workshop programs after capturing the shelf. Starting
-      // compilation before the framebuffer copies can stall those copies.
-      s.prepareWorkshop = () => {
-        s.preparing = !playback;
-        void renderer.compileAsync(scene, subject.view).finally(() => { s.preparing = false; });
-      };
-    }
     if (subject.prepare) {
       const s = active;
       s.preparing = true;
@@ -285,7 +277,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     active.action?.dispose();
     active.subject.dispose();
     active.lights.dispose();
-    active.backdrop.dispose();
+    active.backdrop.dispose(active.target.profile?.release);
     active = null;
     if (!dispose && !playback) {
       onChange(null);
@@ -394,6 +386,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const relight = s.lights.update(strength, settings.lighting, onShelf, action?.spread ?? action?.amount,
       settings, s.subject.roll);
 
+    const capturing = dirty;
     if (dirty) {
       s.backdrop.capture(camera, width, height, s.subject.span);
       dirty = false;
@@ -417,9 +410,12 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     if (action?.fruit && action.lens) action.lens.render(renderer,s.scene,s.subject.view,action.fit);
     else renderer.render(s.scene, s.subject.view);
     if (blending) s.backdrop.blend(s.subject.view, 1 - detail);
-    if (s.prepareWorkshop) {
-      s.prepareWorkshop();
-      s.prepareWorkshop = null;
+    if (s.prepareWorkshop && !capturing) {
+      // Let the first frame and the framebuffer copies finish before
+      // compiling the workshop. Timed playback keeps its original clock.
+      s.prepareWorkshop = false;
+      s.preparing = !playback;
+      void renderer.compileAsync(s.scene, s.subject.view).finally(() => { s.preparing = false; });
     }
     if (s.wheel) return s.wheel.draw(0);
     if (s.action?.cart) paintDial?.(s.action.gap,s.action.guide,canvas);

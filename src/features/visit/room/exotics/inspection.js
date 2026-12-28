@@ -12,16 +12,16 @@ const settings = Object.freeze({
   lighting: 1, amplitude: .012, frequency: .17, size: .855,
 });
 
-export function cartTarget(source, label) {
+export function cartTarget(source, label, release = resource => resource.dispose()) {
   const triggers = [], selections = new Map();
-  const profile = { settings, maxZoom: 30, grounded: true, createSound: cartSound };
+  const profile = { settings, maxZoom: 30, grounded: true, createSound: cartSound, release };
   source.traverse(mesh => {
     if (mesh.userData.parts?.some(id => id.startsWith('wheel/'))) triggers.push(mesh);
   });
   for (const { id } of wheels) {
     selections.set(id, {
       id: 'charrette', source, label, profile, wheel: id, visibleOnly: true, createAction: automaticCart,
-      angle: [.245, -.58, 0], createSubject: ({ source, camera }) => inspectionModel(source, id, camera),
+      angle: [.245, -.58, 0], createSubject: ({ source, camera }) => inspectionModel(source, id, camera, release),
     });
   }
   return {
@@ -43,8 +43,8 @@ export function wheelAngle(t) {
   return 1.68 * (ramp * (u ** 3 - .5 * u ** 4) + coast * (v - v ** 3 + .5 * v ** 4));
 }
 
-function inspectionModel(source, wheel, camera) {
-  const copy = copySubject(source);
+function inspectionModel(source, wheel, camera, release) {
+  const copy = copySubject(source, release);
   for (const node of [...copy.model.children]) if (node.userData.floorContact) node.removeFromParent();
   const stock = copy.model.getObjectByName('Fruits de la charrette');
   const eye = camera ? source.worldToLocal(camera.position.clone()) : null;
@@ -86,6 +86,6 @@ function inspectionModel(source, wheel, camera) {
       return (wheelAngle(t+.001) - wheelAngle(t)) / (.001 * settings.duration);
     },
     detail(near) { detail.select(near); copy.detail(near); },
-    dispose() { detail.dispose(); copy.dispose(); },
+    dispose() { detail.dispose(release); copy.dispose(); },
   };
 }

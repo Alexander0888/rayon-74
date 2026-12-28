@@ -248,12 +248,12 @@ export function workshop(stock, wheel, eye) {
       flare.position.x = selected.x + .019 * smoothstep(p,0,.135) - .008;
       flare.material.uniforms.strength.value = pulse * .95;
     },
-    dispose() {
+    dispose(release = material => material.dispose()) {
       flare.geometry.dispose();
-      flare.material.dispose();
+      release(flare.material);
       kit.dispose();
-      for (const material of borrowed.values()) material.dispose();
-      m.dispose();
+      for (const material of borrowed.values()) release(material);
+      m.dispose(release);
     },
   };
 }

@@ -5,7 +5,7 @@ const { lerp, smoothstep, smootherstep } = THREE.MathUtils;
 
 // Preserve instance colours, matrices, crateTile, custom shaders and shared
 // textures. Only the instance buffers and transforms belong to this copy.
-export function copySubject(source) {
+export function copySubject(source, release) {
   const model = source.clone();
   const levels = [];
   model.traverse((node) => {
@@ -16,7 +16,7 @@ export function copySubject(source) {
     node.levels.forEach(({ object }, i) => { object.visible = i === 0; });
   });
   return {
-    model, dispose: () => releaseCopyNode(model),
+    model, dispose: () => releaseCopyNode(model, release),
     detail(near) {
       for (const [atRest, close] of levels) {
         atRest.visible = !near;

@@ -110,12 +110,12 @@ export function createBackdrop(renderer, world, source, grounded = false, isolat
 
   let refreshShadow = false;
 
-  function release() {
+  function release(disposeMaterial = material => material.dispose()) {
     still?.dispose();
     settled?.dispose();
     if (dissolve) {
       dissolve.material.uniforms.previous.value.dispose();
-      dissolve.material.dispose();
+      disposeMaterial(dissolve.material);
       dissolve = null;
     }
     mask?.dispose();
@@ -238,16 +238,16 @@ export function createBackdrop(renderer, world, source, grounded = false, isolat
   }
 
   return { screen, capture: isolate ? (...args) => isolate(() => capture(...args)) : capture,
-    update, remember, blend, dispose() {
+    update, remember, blend, dispose(disposeMaterial = material => material.dispose()) {
     if (still) {
       renderer.setViewport(viewport);
       if (!renderer.getCurrentViewport(new THREE.Vector4()).equals(physical)) renderer.setRenderTarget(null);
     }
     renderer.shadowMap.needsUpdate = refreshShadow;
-    release();
+    release(disposeMaterial);
     quad.dispose();
-    depthOnly.dispose();
-    screen.material.dispose();
-    blur.material.dispose();
+    disposeMaterial(depthOnly);
+    disposeMaterial(screen.material);
+    disposeMaterial(blur.material);
   } };
 }

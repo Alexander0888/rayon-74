@@ -193,6 +193,6 @@ export function finishes() {
     plate: alloy('laiton brossé', 0xd09a47, .79, .33, 0xffd28b, { plate: true }),
     slot: install('fond de fente', new THREE.MeshStandardMaterial({ color: 0x111823, roughness: .76, metalness: .26 }), ''),
     recess: install('gravure', new THREE.MeshStandardMaterial({ color: 0x311d11, roughness: .68 }), ''),
-    dispose() { for (const m of materials) m.dispose(); },
+    dispose(release = material => material.dispose()) { for (const m of materials) release(m); },
   };
 }

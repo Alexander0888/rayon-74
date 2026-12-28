@@ -23,10 +23,10 @@ export function copyRequests(sources, definitions, positions) {
   });
 }
 
-export function releaseCopyNode(node) {
+export function releaseCopyNode(node, release = mesh => mesh.dispose()) {
   node.removeFromParent();
   // Материалы и геометрия общие, а буферы экземпляров принадлежат конкретной копии.
-  node.traverse((child) => { if (child.isInstancedMesh) child.dispose(); });
+  node.traverse((child) => { if (child.isInstancedMesh) release(child); });
 }
 
 export function syncCopyNodes(root, nodes, copies, makeNode) {
