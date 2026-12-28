@@ -26,7 +26,7 @@ export function PerformancePanel({ ref, ready, defaultExpanded = true, inspectin
   const [inTour, setExpanded] = useState(() => initiallyExpanded(defaultExpanded));
   const [inFocus, setInFocus] = useState(false);
   const expanded = inspecting ? inFocus : inTour;
-  const [{ frameTime, calls, triangles }, setSample] = useState({});
+  const [{ frameTime, recentFrameTime, sessionFrameTime, calls, triangles }, setSample] = useState({});
   useImperativeHandle(ref, () => createFrameMeter(setSample), []);
 
   function toggle() {
@@ -45,10 +45,18 @@ export function PerformancePanel({ ref, ready, defaultExpanded = true, inspectin
     <div className="visit-performance">
       {expanded && (
         <dl>
-          <dt>FPS</dt><dd>{formatFps(frameTime)}</dd>
-          <dt>Frame time</dt><dd>{frameTime ? frameTime.toFixed(1) + ' ms' : '—'}</dd>
-          <dt>Draw calls</dt><dd>{calls == null ? '—' : count.format(calls)}</dd>
-          <dt>Triangles</dt><dd>{triangles == null ? '—' : count.format(triangles)}</dd>
+          <div><dt>FPS</dt><dd>{formatFps(frameTime)}</dd></div>
+          <div className="fps-average">
+            <dt aria-label="FPS moyens sur les 15 dernières secondes">15 s</dt>
+            <dd>{formatFps(recentFrameTime)}</dd>
+          </div>
+          <div className="fps-average">
+            <dt aria-label="FPS moyens de la session">Session</dt>
+            <dd>{formatFps(sessionFrameTime)}</dd>
+          </div>
+          <div><dt>Frame time</dt><dd>{frameTime ? frameTime.toFixed(1) + ' ms' : '—'}</dd></div>
+          <div><dt>Draw calls</dt><dd>{calls == null ? '—' : count.format(calls)}</dd></div>
+          <div><dt>Triangles</dt><dd>{triangles == null ? '—' : count.format(triangles)}</dd></div>
         </dl>
       )}
       <button type="button" aria-label="Statistiques de performance" aria-expanded={expanded} onClick={toggle}>

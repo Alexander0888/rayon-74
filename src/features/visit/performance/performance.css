@@ -14,8 +14,8 @@
 
 .visit-performance dl {
   display: grid;
-  grid-template-columns: 10ch 10ch;
-  column-gap: 1ch;
+  grid-template-columns: minmax(8ch, auto) minmax(11ch, auto);
+  column-gap: 2ch;
   margin: 0;
   padding: 4px 20px 4px 6px;
   border-radius: 5px;
@@ -23,7 +23,15 @@
   white-space: nowrap;
 }
 
-.visit-performance dd { margin: 0; text-align: right; color: #fffe; }
+.visit-performance dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1ch;
+}
+
+.visit-performance dl > div:not(.fps-average) { grid-column: 1 / -1; }
+.visit-performance .fps-average dt { color: #bce9fa; }
+.visit-performance dd { margin: 0; color: #fffe; }
 
 .visit-performance button {
   position: absolute;
