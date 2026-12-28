@@ -11,7 +11,7 @@ export function turntableAngles({ x,y,z,w }) {
   return [clamp(pitch,-Math.PI/2,Math.PI/2),yaw];
 }
 
-export function inspectionControls(canvas, angle, { signal, ready, close, redraw, motion, pick, tap, hover, shortcut, rim, maxZoom = 1.46, active = () => true, turntable = false }) {
+export function inspectionControls(canvas, angle, { signal, ready, close, redraw, motion, pick, tap, hover, shortcut, rim, maxZoom = 1.46, active = () => true, turntable = false, interruptShot, frameCentre, orbitRoll }) {
   const pointers = new Map();
   const macro = maxZoom > 2;
   const pan = new THREE.Vector2(), goalPan = new THREE.Vector2();
@@ -28,14 +28,17 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     if (active) rim.end();
     rim.unfreeze();
   }
+  function halt() {
+    goal = zoom;
+    goalPan.copy(pan);
+    vx = vy = 0;
+  }
   function takeControl() {
     // Unlike beginShot(), this must not cancel the captured pointer.
     revision++;
     alignment = candidate = null;
     resetting = false;
-    goal = zoom;
-    goalPan.copy(pan);
-    vx = vy = 0;
+    halt();
   }
   function feedDial(event) {
     const current = dial;
@@ -75,6 +78,16 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     alignment = null;
     candidate = null;
     resetting = false;
+    const roll = orbitRoll?.();
+    if (roll!=null) {
+      // During a rolled portrait, a drag still follows screen axes.
+      const c = Math.cos(roll), s = Math.sin(roll);
+      const axis = new THREE.Vector3(dy*c + dx*s,dx*c - dy*s,0);
+      const arc = axis.length();
+      orientation.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.normalize(),arc)).normalize();
+      recoverAngles();
+      return;
+    }
     euler.y += dx;
     euler.x = clamp(euler.x + dy, -Math.PI / 2, Math.PI / 2);
     orientation.setFromEuler(euler);
@@ -98,7 +111,7 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     if (macro) {
       const ratio = next / goal;
       goalPan.multiplyScalar(ratio);
-      if (centre) goalPan.addScaledVector(centre, 1 - ratio);
+      if (centre) goalPan.addScaledVector(frameCentre ? centre.sub(frameCentre()) : centre, 1 - ratio);
       if (next <= 1) goalPan.set(0, 0);
       else goalPan.clampScalar(1 - next, next - 1);
     }
@@ -119,6 +132,7 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     candidate = null;
     const panning = macro && (event.button === 2 || event.shiftKey);
     if (!ready() || (event.button !== 0 && !panning)) return;
+    if (interruptShot && !pointers.size) takeControl();
     if (pointers.size) releaseDial();
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(event.pointerId);
@@ -158,7 +172,8 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     pointers.set(event.pointerId, { x, y, time, panning: prev.panning });
     if (distance) {
       const [a, b] = pointers.values();
-      magnify(pinch() / distance, point({ clientX: (a.x+b.x)/2, clientY: (a.y+b.y)/2 }));
+      const ox = frameCentre ? x - prev.x : 0, oy = frameCentre ? y - prev.y : 0;
+      magnify(pinch() / distance, point({ clientX: (a.x+b.x-ox)/2, clientY: (a.y+b.y-oy)/2 }));
       return translate((x - prev.x)/2, (y - prev.y)/2);
     }
     if (prev.panning) return translate(x - prev.x, y - prev.y);
@@ -281,7 +296,7 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     goal = 1;
     redraw();
   }
-  function update(dt, paused) {
+  function update(dt, paused, holdInertia = false) {
     if (alignment) {
       if (paused) return false;
       alignment.time += dt;
@@ -307,7 +322,7 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
         resetting = false;
       } else recoverAngles();
     }
-    if (motion.matches) { vx = vy = 0; zoom = goal; }
+    if (motion.matches || holdInertia) { vx = vy = 0; zoom = goal; }
     if (!pointers.size && (vx || vy)) {
       const drag = Math.exp(-12 * dt);
       rotate(vx * (1 - drag) / 12, vy * (1 - drag) / 12);
@@ -318,7 +333,7 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     zoom = damp(zoom, goal, 18, dt);
     if (Math.abs(goal - zoom) < .001) zoom = goal;
     if (macro) {
-      pan.lerp(goalPan, motion.matches ? 1 : 1 - Math.exp(-18 * dt));
+      pan.lerp(goalPan, motion.matches || holdInertia ? 1 : 1 - Math.exp(-18 * dt));
       if (pan.distanceToSquared(goalPan) < 1e-8) pan.copy(goalPan);
     }
     return !pan.equals(goalPan) || resetting || zoom !== goal || (!pointers.size && Boolean(vx || vy));
@@ -353,5 +368,5 @@ export function inspectionControls(canvas, angle, { signal, ready, close, redraw
     pan.copy(offset);
     return true;
   }
-  return { update, orientation, pan, follow, takeControl, setHome, get busy() { return pointers.size>0; }, beginShot, compose, get revision() { return revision; }, get zoom() { return zoom; }, magnify, reset, align, cancel };
+  return { update, orientation, pan, follow, takeControl, halt, setHome, get busy() { return pointers.size>0; }, beginShot, compose, get revision() { return revision; }, get zoom() { return zoom; }, magnify, reset, align, cancel };
 }

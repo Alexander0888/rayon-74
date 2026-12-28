@@ -56,7 +56,7 @@ export function snapshotSize(width, height, mobile) {
   return [width, height].map((n) => Math.max(1, Math.floor(n * scale)));
 }
 
-export function createBackdrop(renderer, world, source, grounded = false) {
+export function createBackdrop(renderer, world, source, grounded = false, isolate) {
   const quad = new THREE.BufferGeometry();
   quad.setAttribute('position', new THREE.Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0], 3));
   const uniforms = {
@@ -164,7 +164,7 @@ export function createBackdrop(renderer, world, source, grounded = false) {
           stock.forEach(n => { n.visible = true; });
         }
       }
-      source.visible = false;
+      if (!isolate) source.visible = false;
       refreshShadow = !renderWithoutShadow(renderer, world, camera, source);
       renderer.copyFramebufferToTexture(still);
 
@@ -213,13 +213,14 @@ export function createBackdrop(renderer, world, source, grounded = false) {
         stepUV.value.set(0, radius / (1.65 * height));
         renderer.setRenderTarget(soft);
         renderer.render(blur, camera);
-        if (grounded && radius > 1.5) {
+        if ((grounded || isolate) && radius > 1.5) {
+          const spread = isolate ? radius * .267 : 1.2;
           image.value = soft.texture;
-          stepUV.value.set(1.2 / width, 0);
+          stepUV.value.set(spread / width, 0);
           renderer.setRenderTarget(scratch);
           renderer.render(blur, camera);
           image.value = scratch.texture;
-          stepUV.value.set(0, 1.2 / height);
+          stepUV.value.set(0, spread / height);
           renderer.setRenderTarget(soft);
           renderer.render(blur, camera);
         }
@@ -236,7 +237,8 @@ export function createBackdrop(renderer, world, source, grounded = false) {
     uniforms.releaseDepth.value = releaseDepth;
   }
 
-  return { screen, capture, update, remember, blend, dispose() {
+  return { screen, capture: isolate ? (...args) => isolate(() => capture(...args)) : capture,
+    update, remember, blend, dispose() {
     if (still) {
       renderer.setViewport(viewport);
       if (!renderer.getCurrentViewport(new THREE.Vector4()).equals(physical)) renderer.setRenderTarget(null);

@@ -4,23 +4,12 @@ import { covered, shape } from '../champignons/surface.js';
 import { pile } from '../tropical/pile.js';
 import { offsets } from './seating.js';
 import { ink, surface } from './materials.js';
+import { bladePoint, rind } from './profile.js';
+import { piece, specimen } from './specimen.js';
 
-const { PI, cos, sin, exp, abs, min, max } = Math;
+const { PI, cos, sin, abs, min } = Math;
 const axisY = new THREE.Vector3(0, 1, 0);
 const toPole = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), PI / 2);
-
-// A slightly lobed shoulder tucks in at the calyx. The blossom end has a
-// smaller dimple. Axis lengths and inclination belong to each fruit.
-function rind(a, b) {
-  const t = sin(b), r = cos(b);
-  const wrinkle = sin(9 * a + t) + 0.45 * sin(12 * a - 2 * t);
-  const radius = r * (1 + 0.011 * sin(3 * a + b) + 0.006 * sin(5 * a - 3 * b)
-    + 0.004 * cos(7 * a + 5 * b) - 0.003 * sin(5 * a + 8 * b)
-    + wrinkle * (0.002 + 0.014 * t ** 6));
-  const lift = (t > 0 ? 0.105 : 0.065) * exp(-r * r * 23);
-  const y = t * (1 - lift + 0.025 * r * r + 0.027 * r * wrinkle * t ** 6);
-  return [sin(a) * radius, y, cos(a) * radius];
-}
 
 function peelShape(band, small) {
   return shape('Écorce de clémentine', (add, far) => {
@@ -85,20 +74,11 @@ const twig = shape('Rameau', (add, far) => {
   }, false, true);
 });
 
-// Narrow, folded lanceolate blades. The midrib follows the bend, including
-// the turn at the tip. Share the same silhouette at either viewing distance.
 function bladeShape(twist, curled) {
   return shape('Feuille de clémentinier', (add, far) => {
     add(null, far ? 5 : curled ? 21 : 12, far ? 2 : 6, (u, v) => {
       const t = 2 * v - 1;
-      const w = sin(u * PI) ** 0.84 * (1.2 - 0.34 * u);
-      const ripple = curled ? 0.047 * sin(23 * u + 3 * t + twist) + 0.026 * sin(37 * u - 4 * t) : 0;
-      const width = w * (1 + ripple) * (curled ? 1 - 0.78 * exp(-130 * u * u) : 1);
-      const x = width * t + twist * (u * u * 0.57 - u * 0.08);
-      const y = 0.113 * sin(u * PI) - 0.089 * u * u + 0.037 * twist * sin(5.9 * u)
-        + w * (0.068 * abs(t) + 0.114 * twist * t * (u - 0.31) + 0.043 * t * sin(7.2 * u));
-      const curl = curled ? w * t * t * (0.018 * sin(13 * u + 3 * t) - 0.052 * twist * u + 0.009 * sin(32 * u + t)) : 0;
-      return [x, y + curl, u, ...surface('leaf', u, v, 0.92 + 0.11 * t - 0.105 * cos(PI * u))];
+      return [...bladePoint(twist, u, t, curled), ...surface('leaf', u, v, 0.92 + 0.11 * t - 0.105 * cos(PI * u))];
     });
   });
 }
@@ -120,8 +100,8 @@ export function clementine(model, m, random, type, p, top = true, badge = false)
   const { shade, sun, peel, inside } = varieties[type];
   const tint = new THREE.Color(shade).lerp(new THREE.Color(sun), random()).multiplyScalar(0.921 + random() * 0.171);
   const fruit = model.child([p.x, p.y, p.z], p.rotation, [p.r, p.l, p.r]);
-  fruit.put(top && p.r > 0.024 ? peel : inside, m.flesh, [0, 0, 0], undefined, undefined, tint);
-  if (top) fruit.put(crown, m.flesh, [0, 0, 0]);
+  piece(fruit, 'peel').put(top && p.r > 0.024 ? peel : inside, m.flesh, [0, 0, 0], undefined, undefined, tint);
+  if (top) piece(fruit, 'calyx').put(crown, m.flesh, [0, 0, 0]);
   if (badge) fruit.put(sticker, m.paper, [0, 0, 0]);
 }
 
@@ -183,7 +163,8 @@ export function sprig(model, m, p, items, random, occupied) {
     const length = 0.043 + random() * 0.052;
     const size = new THREE.Vector3(length * (0.111 + 0.073 * random()), length, length);
     const root = end.clone().lerp(base, 0.268 * leaves);
-    const blade = leavesByTwist[Math.floor(random() * leavesByTwist.length)];
+    const bladeIndex = Math.floor(random() * leavesByTwist.length);
+    const blade = leavesByTwist[bladeIndex];
     const pos = blade.attributes.position;
     const fold = (random() - 0.5) * 2.24;
     for (let pitch = 0.37 - 0.41 * random(); pitch > -0.48; pitch -= 0.165) {
@@ -199,7 +180,8 @@ export function sprig(model, m, p, items, random, occupied) {
       }
       if (!safe) continue;
       const tone = new THREE.Color(0x989aa8).lerp(new THREE.Color(0xd8f4fd), random());
-      model.put(blade, m.flesh, root.toArray(), size.toArray(), q, tone.multiplyScalar(1.05 + random() * 0.41));
+      const owner = piece(model, 'leaf/' + leaves + '/' + turns[bladeIndex]);
+      owner.put(blade, m.flesh, root.toArray(), size.toArray(), q, tone.multiplyScalar(1.05 + random() * 0.41));
       if (occupied) {
         for (let j = 0; j < pos.count; j++) {
           if (pos.getZ(j) <= 0.13) continue;
@@ -214,7 +196,7 @@ export function sprig(model, m, p, items, random, occupied) {
     for (let i = 0; i <= 6; i++) occupied.mark(point.lerpVectors(base, end, i / 6));
   }
   const radius = occupied ? 0.00148 : 0.00175;
-  model.put(twig, m.flesh, base.toArray(), [radius, leaves ? base.distanceTo(end) : 0.006, radius], p.rotation);
+  piece(model, 'twig').put(twig, m.flesh, base.toArray(), [radius, leaves ? base.distanceTo(end) : 0.006, radius], p.rotation);
 }
 
 // Seat the modelled skins, including their dimples, on the layers below.
@@ -234,7 +216,8 @@ export function looseClementines(model, m, spec, random) {
   // A rejected leaf must not change the orientations of later fruit.
   const leaves = randomSource(spec.seed + 417);
   const leafRate = [0.36, 0.9, 0.94, 0.74][spec.index % 6];
-  for (const p of items) {
+  const selected = spec.productId === specimen.crate && spec.seed === specimen.seed && spec.type === 'calabria';
+  for (const [index, p] of items.entries()) {
     const visible = p.top > 0.108;
     const branch = visible && spec.type === 'calabria' && p.top > 0.134
       && abs(p.axis.y) > 0.44 && random() < leafRate;
@@ -242,7 +225,8 @@ export function looseClementines(model, m, spec, random) {
     p.rotation.multiply(toPole);
     if ((branch || sticker) && p.axis.y < 0) p.rotation.multiply(new THREE.Quaternion(1, 0, 0, 0));
     if (sticker || branch) p.rotation.multiply(new THREE.Quaternion().setFromAxisAngle(axisY, random() * tau));
-    clementine(model, m, random, spec.type, p, visible, sticker);
-    if (branch) sprig(model, m, p, items, leaves, occupied);
+    const owner = selected && index === specimen.index ? model.part(specimen.id) : model;
+    clementine(owner, m, random, spec.type, p, visible, sticker);
+    if (branch) sprig(owner, m, p, items, leaves, occupied);
   }
 }

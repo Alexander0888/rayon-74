@@ -1,6 +1,7 @@
 import { departmentVisit, visitFocus } from '../../../content/fr.js';
 import { positions } from './verger/layout.js';
 import { cartTarget } from './exotics/inspection.js';
+import { clementineTarget } from './clementines/inspection.js';
 import { createGoldenGalaxy } from './verger/galaxy/index.js';
 
 // Bind once to the original object, before editable copies are added.
@@ -16,5 +17,7 @@ export function decemberFocusObjects(root) {
   });
   const cart = root.getObjectByName('charrette');
   if (cart) targets.push(cartTarget(cart, visitFocus.cart));
+  const fruit = clementineTarget(root, visitFocus.clementine);
+  if (fruit) targets.push(fruit);
   return targets;
 }

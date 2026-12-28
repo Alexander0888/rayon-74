@@ -10,7 +10,7 @@ if (shared && !['localhost', '127.0.0.1', '[::1]'].includes(new URL(settings.VIT
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: shared ? 'shared.spec.js' : ['workspace.spec.js', 'planet-golden.spec.js'],
+  testMatch: shared ? 'shared.spec.js' : ['workspace.spec.js', 'planet-golden.spec.js', 'clementine.spec.js'],
   fullyParallel: !shared,
   workers: shared ? 1 : 2,
   timeout: 30_000,

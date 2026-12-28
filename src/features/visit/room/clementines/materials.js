@@ -66,7 +66,7 @@ function netting(stock) {
   return mat;
 }
 
-const contactField = {
+export const contactField = {
   textureName: 'clementine-contact', columns: 6, rows: 3, width: 100, depth: 148, density: 218, height: 0.529,
 };
 

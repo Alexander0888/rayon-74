@@ -743,7 +743,7 @@ export async function openChristmasViewer(canvas, {
       moved: false, drag, hit, grip, placement: moving, film: grabbingFilm, unitsPerPixel,
       pressedAt: e.timeStamp,
       inspect: focus && !editing && mode !== 'top' && e.isPrimary && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
-        focus.pick(ray) };
+        focus.pick(ray, e.pointerType) };
     if (grabbingFilm) film.grab(filmHit.uv);
     if (drag || grabbingFilm) orbit.enabled = false;
     if (drag || grabbingFilm || mode === 'walk') canvas.setPointerCapture(e.pointerId);
@@ -785,7 +785,7 @@ export async function openChristmasViewer(canvas, {
     // An immediately released capture can skip lostpointercapture entirely.
     if (inspect && !moved && e.button === 0 && e.timeStamp - pressedAt < 480 &&
         canvas.hasPointerCapture(e.pointerId) &&
-        Math.hypot(e.clientX - sx, e.clientY - sy) <= 6 && focus.pick(pointerRay(e)) === inspect) {
+        Math.hypot(e.clientX - sx, e.clientY - sy) <= 6 && focus.pick(pointerRay(e), e.pointerType) === inspect) {
       focus.open(inspect);
       return;
     }

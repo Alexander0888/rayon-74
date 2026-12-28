@@ -56,13 +56,14 @@ export function createSubject(target, camera, signal, redraw) {
   const { model } = asset;
   const pivot = new THREE.Group();
   const home = new THREE.Vector3(), rotation = new THREE.Quaternion();
-  source.matrixWorld.decompose(home, rotation, model.scale);
+  const placement = asset.basis ? source.matrixWorld.clone().multiply(asset.basis) : source.matrixWorld;
+  placement.decompose(home, rotation, model.scale);
   model.position.set(0, 0, 0);
   model.quaternion.identity();
-  const points = silhouette(model);
+  const points = asset.outline ?? silhouette(model);
   const bounds = new THREE.Box3().setFromPoints(points);
-  const center = bounds.getCenter(new THREE.Vector3());
-  const span = bounds.getSize(new THREE.Vector3()).length();
+  const center = asset.center ?? bounds.getCenter(new THREE.Vector3());
+  const span = asset.span ?? bounds.getSize(new THREE.Vector3()).length();
   const distance = 1.65 * span;
   model.position.copy(center).negate();
   for (const point of points) point.sub(center);
@@ -77,7 +78,7 @@ export function createSubject(target, camera, signal, redraw) {
     corner.copy(p).applyQuaternion(rotation).add(home);
     shelfWidth = Math.max(shelfWidth, Math.abs(corner.x) / Math.max(camera.near, -corner.z));
   }
-  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(rotation);
+  const up = new THREE.Vector3(0, 1, 0).transformDirection(source.matrixWorld).transformDirection(camera.matrixWorldInverse);
   const angle = [...target.angle];
   if (grounded) {
     const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(rotation);
@@ -103,14 +104,16 @@ export function createSubject(target, camera, signal, redraw) {
     }
     return { w: right - left, h: top - bottom, x: (left + right) / 2, y: (top + bottom) / 2 };
   }
-  const initial = frame(hero);
+  const screen = new THREE.Quaternion(), axisZ = new THREE.Vector3(0, 0, 1);
+  let roll = 0, initial = frame(hero);
   let last = hero.clone(), box = initial;
 
   let changed = true;
   function place({ width, height, inset, progress, orientation, zoom, bob, settings, reduced, phase, dt, action,
     paused, pan, top = 0, bottom = 0 }) {
-    const t = smootherstep(progress, grounded ? .255 : .085, 1);
-    const lift = reduced ? 0 : grounded ? .138 * smootherstep(progress, .112, .465)
+    const flight = asset.flight?.(progress);
+    const t = flight?.approach ?? smootherstep(progress, grounded ? .255 : .085, 1);
+    const lift = reduced ? 0 : flight ? flight.lift : grounded ? .138 * smootherstep(progress, .112, .465)
       : Math.min(.16, span * .25) * smootherstep(progress, .04, .47);
     const origin = pt.copy(home).addScaledVector(up, lift);
     const startDepth = Math.max(view.near * 2, -origin.z);
@@ -118,10 +121,18 @@ export function createSubject(target, camera, signal, redraw) {
     const startRatio = focal * camera.zoom / startDepth;
     const startX = origin.x * startRatio, startY = origin.y * startRatio;
     const availableW = Math.max(1, width - inset.left);
-    const lower = grounded ? Math.max(inset.bottom, bottom) : inset.bottom;
-    const upper = grounded ? top : 0;
+    const lower = macro ? Math.max(inset.bottom, bottom) : inset.bottom;
+    const upper = macro ? top : 0;
     const availableH = Math.max(1, height - lower - upper);
-    if (!(action?.cart && action.amount === 1) && !last.equals(orientation)) {
+    if (asset.roll) {
+      const next = asset.roll(width / height);
+      if (roll !== next) {
+        roll = next;
+        screen.setFromAxisAngle(axisZ, roll);
+        box = initial = frame(pose.multiplyQuaternions(screen, hero));
+      }
+    }
+    if (!asset.fixedFrame && !(action?.cart && action.amount === 1) && !last.equals(orientation)) {
       box = frame(orientation);
       last.copy(orientation);
     }
@@ -131,6 +142,13 @@ export function createSubject(target, camera, signal, redraw) {
     const limit = Math.min(.92 * availableW / box.w, .91 * availableH / (box.h + 2 * settings.amplitude));
     let endRatio = macro ? Math.min(limit, fit) * zoom : Math.min(limit, fit * zoom), depth = lerp(startDepth, distance, t);
     let offsetX = box.x, offsetY = box.y, shiftY = (lower - upper) / 2;
+    if (action?.fruit) {
+      const { amount,fit:bounds } = action;
+      endRatio = 1 / lerp(1/endRatio,1/(bounds.unit*zoom),amount);
+      depth = bounds.distance;
+      offsetX = lerp(offsetX,bounds.x,amount);
+      offsetY = lerp(offsetY,bounds.y,amount);
+    }
     if (cart && amount > 0) {
       const bounds = action.fit;
       const target = Math.min(availableW / bounds.w, availableH / bounds.h) * Math.min(.908, settings.size*1.042);
@@ -141,8 +159,9 @@ export function createSubject(target, camera, signal, redraw) {
     }
     let shiftX = inset.left / 2;
     if (macro && pan && zoom > 1) {
-      const limitX = Math.max(0, ((cart ? action.fit.w : box.w) * endRatio - availableW * .28) / 2);
-      const limitY = Math.max(0, ((cart ? action.fit.h : box.h) * endRatio - availableH * .28) / 2);
+      const bounds = cart || action?.fruit ? action.fit : box;
+      const limitX = Math.max(0, (bounds.w * endRatio - availableW * .28) / 2);
+      const limitY = Math.max(0, (bounds.h * endRatio - availableH * .28) / 2);
       if (cart && action.anchor) {
         const {dial,point,pan: startPan,follow} = action.anchor;
         pt.copy(point).applyQuaternion(orientation);
@@ -156,7 +175,7 @@ export function createSubject(target, camera, signal, redraw) {
       shiftX += THREE.MathUtils.clamp(pan.x * width * .5, -limitX, limitX);
       shiftY += THREE.MathUtils.clamp(pan.y * height * .5, -limitY, limitY);
     }
-    if (action && !cart) {
+    if (action && !cart && !action.fruit) {
       const { amount, fit: bounds } = action;
       const freeHeight = Math.max(1, height - action.top - action.bottom);
       const target = Math.min(availableW / bounds.w, freeHeight / bounds.h) *
@@ -173,14 +192,15 @@ export function createSubject(target, camera, signal, redraw) {
     // Lead with the vertical motion to clear the rail before travelling
     // sideways. Reduce the arc when the source is already high in frame.
     const arc = Math.max(0, Math.min(1, 1 - 3 * startY / height));
-    const settle = reduced || grounded ? 0 : arc * smootherstep(progress, .035, .46) * (1 - t) * .13 * availableH;
+    const settle = reduced || grounded || flight ? 0 : arc * smootherstep(progress, .035, .46) * (1 - t) * .13 * availableH;
     const x = startX * (1 - t), y = startY * (1 - t) + settle;
     pivot.position.set(x / ratio, y / ratio, -depth).applyMatrix4(camera.matrixWorld);
     // Undo the user's rotation relative to the hero pose. A single slerp
     // towards a moving endpoint can flip paths when crossing 180 degrees.
-    pose.slerpQuaternions(rotation, hero, grounded
-      ? smootherstep(progress, .256, .977) : smoothstep(progress, .14, .98));
+    pose.slerpQuaternions(rotation, hero, flight?.turn ?? (grounded
+      ? smootherstep(progress, .256, .977) : smoothstep(progress, .14, .98)));
     pose.premultiply(inverse).premultiply(orientation);
+    if (roll) pose.premultiply(screen.setFromAxisAngle(axisZ, roll * t));
     pivot.quaternion.multiplyQuaternions(camera.quaternion, pose);
     // Move only the inspection camera for idle levitation. The subject
     // and its lights then keep exactly the same relative shadow map.
@@ -193,14 +213,19 @@ export function createSubject(target, camera, signal, redraw) {
     // moves the composition to the side or above its controls.
     view.setViewOffset(width, height, (offsetX * endRatio - shiftX) * t,
       (shiftY - offsetY * endRatio) * t, width, height);
-    asset.detail?.(progress > (grounded ? .18 : .29));
-    changed = asset.update?.({ progress, phase, model, dt, reduced, paused, action });
+    asset.detail?.(progress > (asset.blend?.[0] ?? (grounded ? .18 : .29)));
+    changed = asset.update?.({ progress, phase, model, dt, reduced, paused, action, pose, settings, zoom });
     return changed;
   }
 
   return {
     model, pivot, view, span, distance, hero, angle, shelfWidth, place, frame,
     detail: asset.detail, assembly: asset.assembly, wheelSpeed: asset.wheelSpeed,
+    prepare: asset.prepare, cancelPreparation: asset.cancelPreparation,
+    capture: asset.capture, blend: asset.blend, direct: asset.direct,
+    get fruitModel() { return asset.fruitModel; },
+    get shadowChanged() { return asset.shadowChanged; },
+    get roll() { return roll; },
     get animated() { return Boolean(asset.update) && changed; },
     dispose: () => asset.dispose?.(),
   };
