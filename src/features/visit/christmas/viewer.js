@@ -807,6 +807,11 @@ export async function openChristmasViewer(canvas, {
     } else if (mode === 'walk' && current.moved) {
       navigation.look(dx, dy);
       requestDraw();
+    } else if (december && mode === 'free' && current.moved && orbit.enabled && (dx || dy)) {
+      // OrbitControls changes the camera even below its change-event
+      // threshold. Keep slow, precise drags smooth on a close-up. The
+      // normal change event coalesces into this same request.
+      requestDraw();
     }
   }
 
@@ -1032,6 +1037,12 @@ export async function openChristmasViewer(canvas, {
     }
     inventory=createInventory(scene,materials);
     inventory.show(items);
+    if (december) {
+      cleanup.push(departmentModule.prepareRoomRendering(renderer, scene, department));
+      await renderer.compileAsync(scene, camera);
+      if (disposed) return;
+      departmentModule.warmRoom(renderer, scene, department.room);
+    }
     // Direct benchmark links don't install navigation, editing or tour RAFs.
     // The caller owns resizing, context loss handling and the abort signal.
     if (benchmarkOnly) {

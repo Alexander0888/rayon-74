@@ -41,7 +41,7 @@ export function orchardEditors(root, stand, proxy, bounds, models) {
   }
 
   const whole = {
-    kind: full.kind, standId: stand.id,
+    kind: full.kind, standId: stand.id, rackModels: full.rackModels,
     get ids() { return active.ids; },
     load(record, copies = {}) {
       const id = bays[0].productId;

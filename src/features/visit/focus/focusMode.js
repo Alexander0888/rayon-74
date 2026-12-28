@@ -225,10 +225,14 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       orientation: new THREE.Quaternion(), shadowPose: new THREE.Matrix4(),
       inset: { left: 0, bottom: 0 }, panel: { left: 0, bottom: 0 }, top: 0, bottom: 0,
     };
-    if (!playback && profile?.grounded && !motion.matches) {
+    if (profile?.grounded && !motion.matches) {
       const s = active;
-      s.preparing = true;
-      void renderer.compileAsync(scene, subject.view).finally(() => { s.preparing = false; });
+      // Queue the workshop programs after capturing the shelf. Starting
+      // compilation before the framebuffer copies can stall those copies.
+      s.prepareWorkshop = () => {
+        s.preparing = !playback;
+        void renderer.compileAsync(scene, subject.view).finally(() => { s.preparing = false; });
+      };
     }
     if (subject.prepare) {
       const s = active;
@@ -413,6 +417,10 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     if (action?.fruit && action.lens) action.lens.render(renderer,s.scene,s.subject.view,action.fit);
     else renderer.render(s.scene, s.subject.view);
     if (blending) s.backdrop.blend(s.subject.view, 1 - detail);
+    if (s.prepareWorkshop) {
+      s.prepareWorkshop();
+      s.prepareWorkshop = null;
+    }
     if (s.wheel) return s.wheel.draw(0);
     if (s.action?.cart) paintDial?.(s.action.gap,s.action.guide,canvas);
     return s.phase !== 'inspect' || (action ? action.moving : floating) || inMotion || shifting || customMotion || directing;

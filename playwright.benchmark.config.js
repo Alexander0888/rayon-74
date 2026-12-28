@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 const port = Number(process.env.RAYON_BENCHMARK_PORT || 5867);
 const baseURL = 'http://127.0.0.1:' + port;
 export default defineConfig({
-  testDir: './e2e', testMatch: 'benchmark.spec.js',
+  testDir: './e2e', testMatch: ['benchmark.spec.js', 'visit-fps.spec.js'],
   timeout: 100_000, workers: 1, reporter: 'list',
   use: { baseURL, trace: 'off', screenshot: 'off', reducedMotion: 'no-preference' },
   projects: [

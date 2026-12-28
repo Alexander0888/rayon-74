@@ -48,8 +48,17 @@ export function makeCabinet(m, wood, stand) {
   structure.put(side, oak, [-half + sideThickness, 0, 0]);
   if (stand.lowerShelf) structure.box(plinth, [0, 0.035, -0.32], [w - 0.081, 0.07, 0.523]);
   else structure.box(plinth, [0, 0.035, 0.018], [w - 0.081, 0.07, d - 0.094]);
-  structure.box(recess, [0, 0.265, -d / 2 + 0.042], [w - 0.088, 0.39, 0.035]);
-  structure.box(recess, [0, 0.67, -d / 2 + 0.046], [w - 0.088, 0.39, 0.035]);
+  // Solid cross sections only. The gap between the back panels and the
+  // open space below a sloping rack must remain visible through the frame.
+  const panels = [-1, 1].map(sign => {
+    const x = sign * (half - sideThickness / 2);
+    return [[x, 0, -d / 2], [x, backHeight, -d / 2], [x, frontHeight, d / 2], [x, 0, d / 2]];
+  });
+  for (const [y, z] of [[0.265, -d / 2 + 0.042], [0.67, -d / 2 + 0.046]]) {
+    const x = (w - 0.088) / 2, h = 0.39 / 2;
+    structure.box(recess, [0, y, z], [2 * x, 2 * h, 0.035]);
+    panels.push([[-x, y - h, z], [-x, y + h, z], [x, y + h, z], [x, y - h, z]]);
+  }
   const cabinets = stand.openBase ? 0 : Math.round(w / 1.2);
   const cabinetPitch = (w - sideThickness * 2) / Math.max(1, cabinets);
   for (let index = 0; index < cabinets; index++) {
@@ -72,11 +81,11 @@ export function makeCabinet(m, wood, stand) {
   }
   proxy.visible = false;
   group.add(proxy);
-  return { group, structure, proxy, invisible, plinth, recess, screw };
+  return { group, structure, proxy, invisible, plinth, recess, screw, panels };
 }
 
 export function makeRack(m, wood, stand) {
-  const { group, structure, proxy, invisible, recess, screw } = makeCabinet(m, wood, stand);
+  const { group, structure, proxy, invisible, recess, screw, panels } = makeCabinet(m, wood, stand);
   const { slope, columns, rows: rowCount = rows, cellDepth: slotDepth = cellDepth } = stand;
   const steel = m.paint(0x44494a, 0.61, 0.38);
   const folds = m.paint(0x555959, 0.55, 0.36);
@@ -107,6 +116,7 @@ export function makeRack(m, wood, stand) {
   }
 
   const frame = structure.finish('Chêne et acier');
+  frame.userData.opaquePanels = panels;
   group.add(frame);
   // A solid approximation would close the gaps above the lower crates.
   if (!stand.lowerShelf) addBedProxy(proxy, invisible, stand);

@@ -188,6 +188,7 @@ export function createRackCrateEditor({ root, stand: initial, slots, types: base
 
   refresh();
   return {
+    rackModels: baseModels,
     get ids() { return ids; },
     get hudSources() { return models.filter(({ userData }) => userData.hudTargets?.length); },
     kind, standId: stand.id, pick, destination, preview, highlight, commit, load, copyDestination,
