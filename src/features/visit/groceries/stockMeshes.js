@@ -20,6 +20,8 @@ function distanceDetail(mesh) {
   const geometry = new THREE.BufferGeometry();
   for (const [key, attr] of Object.entries(source.attributes)) geometry.setAttribute(key, attr);
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  // Offsets identify the actual LOD selected by the draw callback.
+  geometry.userData.detailOffsets = [0, full.length, farOffset];
   geometry.setDrawRange(0, full.length);
   mesh.geometry = geometry;
   const bounds = new THREE.Sphere(), eye = new THREE.Vector3();

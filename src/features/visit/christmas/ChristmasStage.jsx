@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CakeSlice, Carrot, ChevronDown, ChevronLeft, ChevronRight, Construction, Copy, Crosshair, Download, Footprints, Grid2X2,
   Leaf, Maximize, Minimize, Minus, MoreHorizontal, Move, MoveDown, MoveUp, Orbit, Plus, Redo2, RotateCcw, RotateCw, Save, Search, Settings, ShoppingBasket, Sprout, Trash2, TreePine, Undo2, Upload, X,
@@ -174,6 +174,7 @@ function DraftNotice({ onClose }) {
 }
 
 const decemberScene = { ...departmentVisit, ...decemberVisit };
+const Benchmark = lazy(() => import('../benchmark/Benchmark.jsx'));
 
 function RoomViews({ active, goTo }) {
   const views = Object.keys(decemberVisit.views);
@@ -228,6 +229,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const { fullscreen, toggleFullscreen, onJoystickGesture, exitControl, unavailable, showPage } =
     useVisitFullscreen(page, touchNavigation);
   const [focus, setFocus] = useState(null);
+  const [benchmark, setBenchmark] = useState(null);
   const [draftDismissed, setDraftDismissed] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const ready=status==='ready';
@@ -247,7 +249,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const leavingPage = blocker.state === 'blocked';
   const leaveDialog = leavingPage || confirmSignOut;
   const travelling = mode === 'walk' || mode === 'fly';
-  const showSticks = touchNavigation && ready && travelling && !editing && !focus;
+  const showSticks = touchNavigation && ready && travelling && !editing && !focus && !benchmark;
 
   useEffect(() => { document.title = pageTitle(scene.title); }, [scene.title]);
   // Changing accounts in another tab must not carry over a draft or its undo history.
@@ -297,6 +299,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     const controller=new AbortController();
     function fail() {
       if (!controller.signal.aborted) {
+        setBenchmark(null);
         viewer.current=null;
         setFocus(null);
         setSelection(null);
@@ -451,7 +454,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     </AppHeader>
     <main ref={page} className="noel-page" id="main-content" tabIndex={-1}
       data-december={december || undefined} data-fullscreen={fullscreen ?? undefined} data-hud-mode={hud.mode ?? undefined}
-      data-focus={focus?.phase} data-touch-tour={touchNavigation || undefined}
+      data-focus={focus?.phase} data-benchmark={benchmark ? 'true' : undefined} data-touch-tour={touchNavigation || undefined}
       data-touch-editor={touchNavigation && editing || undefined}>
       {back}
       <header className="noel-heading">
@@ -547,7 +550,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           {hud.mode === 'losses' && <ProductHudThresholds hud={hud} />}
         </div>
       </header>
-      <figure className="noel-figure">
+      <figure className="noel-figure" inert={Boolean(benchmark)}>
         <div className={selection?.moving ? 'noel-stage noel-placing' : 'noel-stage'}
           data-hud-open={Boolean(hud.selection)} data-editing={editing}
           onPointerDownCapture={(event) => { pointerStartedOnCanvas.current = event.target === canvas.current; }}
@@ -567,7 +570,12 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             <FocusLayer focus={viewer.current.focus} state={focus}
               fullscreen={fullscreen} exitControl={exitControl} toggleFullscreen={toggleFullscreen} />
           )}
-          {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared && !touchNavigation} inspecting={Boolean(focus)} />}
+          {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared && !touchNavigation} inspecting={Boolean(focus)}
+            onTest={() => {
+              closeOperations();
+              const surface = viewer.current?.borrowForBenchmark();
+              if (surface) setBenchmark(surface);
+            }} />}
           {unavailable && <span className="touch-fullscreen-error" role="status">{mobileVisit.fullscreenUnavailable}</span>}
           {!ready && (
             <div className="noel-loading" role="status">
@@ -687,6 +695,16 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
         </figcaption>
       </figure>
       {ready && settingsOpen && <TouchSettings value={settings} setValue={setSettings} close={() => setSettingsOpen(false)} />}
+      {benchmark && <Suspense fallback={<div role="status" className="noel-loading">{copy.loading}</div>}>
+        <Benchmark borrowed={benchmark} page={page} account={account}
+          onExit={() => {
+            setBenchmark(null);
+            requestAnimationFrame(() => {
+              benchmark.release();
+              page.current?.querySelector('.visit-test-trigger')?.focus({ preventScroll: true });
+            });
+          }} />
+      </Suspense>}
       {showDepartment && !december && account.isDemo && !draftDismissed && !leaveDialog && <DraftNotice onClose={() => setDraftDismissed(true)} />}
       {ready && showCatalog && !leaveDialog && <Catalog onChoose={choose} onClose={closeCatalog} />}
       {ready && confirmation && !leaveDialog && (

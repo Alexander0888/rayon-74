@@ -12,8 +12,8 @@ export const defaults = Object.freeze({
   lighting: 1, amplitude: .015, frequency: .25, size: .69,
 });
 
-export function createFocusMode({ objects, renderer, world, camera, canvas, redraw, blocked, canOpen, onChange }) {
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+export function createFocusMode({ objects, renderer, world, camera, canvas, redraw, blocked, canOpen, onChange, playback }) {
+  const motion = playback ? { matches: false } : window.matchMedia('(prefers-reduced-motion: reduce)');
   const pick = createTargetPicker(objects, blocked, camera, canvas);
   let settings = defaults, active = null, paused = false;
   const profiles = new Map();
@@ -33,6 +33,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
   }
 
   function notify() {
+    if (playback) return;
     const action = active?.action?.state;
     if (action && active.action.cart) active.usedRimControl = true;
     onChange(active && {
@@ -96,7 +97,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       if (s.action.cart) return selectWheel(index);
       s.action.enterPlanet(index, s.scene, renderer, motion.matches, () => {
         s.time = null;
-        canvas.focus({ preventScroll: true });
+        if (!playback) canvas.focus({ preventScroll: true });
       });
       return;
     }
@@ -104,7 +105,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const upcoming = s.action.launch(index, size(), motion.matches, s.controls);
     // New materials can compile in parallel during the anticipation,
     // before their reveal, without another render or a blocking await.
-    if (upcoming) void renderer.compileAsync(upcoming, active.subject.view, active.scene);
+    if (upcoming && !playback) void renderer.compileAsync(upcoming, active.subject.view, active.scene);
     active.time = performance.now();
   }
 
@@ -146,7 +147,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     const saved = profiles.get(target.id);
     settings = saved?.settings ?? profile?.settings ?? defaults;
     paused = saved?.paused ?? false;
-    const sound = profile?.createSound?.(saved?.audible ?? true);
+    const sound = profile?.createSound?.(!playback && (saved?.audible ?? true));
     sound?.play();
     camera.updateMatrixWorld();
     const controller = new AbortController();
@@ -156,7 +157,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     lens = { fov: lens?.fov ?? camera.fov, width: Math.min(current, subject.shelfWidth / .91) };
     const backdrop = createBackdrop(renderer, world, target.source, profile?.grounded, subject.capture);
     const lights = studioLights(world, scene, subject, target.source, profile?.grounded, profile?.fruit);
-    const action = target.createAction?.(subject, notify, sound);
+    const action = target.createAction?.(subject, notify, sound, playback);
     scene.add(backdrop.screen, subject.pivot);
     const controls = inspectionControls(canvas, subject.angle, {
       maxZoom: profile?.maxZoom,
@@ -164,7 +165,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       orbitRoll: profile?.fruit ? () => action.active ? subject.roll : null : undefined,
       frameCentre: profile?.fruit && (() => new THREE.Vector2(active.inset.left / width,
         (Math.max(active.bottom, active.inset.bottom) - active.top) / height)),
-      motion, signal: controller.signal, active: () => !active?.wheel,
+      motion, signal: controller.signal, active: () => !playback && !active?.wheel,
       ready: () => active?.phase === 'inspect' && !active.exiting && !active.wheel && !action?.visiting,
       close, redraw,
       // Only the cart needs a screen-space grip. Golden tracks the actual
@@ -203,8 +204,8 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
         }
       } : undefined,
     });
-    motion.addEventListener('change', notify, { signal: controller.signal });
-    if (action?.cart) window.addEventListener('blur', () => {
+    if (!playback) motion.addEventListener('change', notify, { signal: controller.signal });
+    if (!playback && action?.cart) window.addEventListener('blur', () => {
       if (action.held) releaseDrive();
     }, { signal:controller.signal });
     document.addEventListener('visibilitychange', () => {
@@ -224,7 +225,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       orientation: new THREE.Quaternion(), shadowPose: new THREE.Matrix4(),
       inset: { left: 0, bottom: 0 }, panel: { left: 0, bottom: 0 }, top: 0, bottom: 0,
     };
-    if (profile?.grounded && !motion.matches) {
+    if (!playback && profile?.grounded && !motion.matches) {
       const s = active;
       s.preparing = true;
       void renderer.compileAsync(scene, subject.view).finally(() => { s.preparing = false; });
@@ -243,7 +244,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
       });
     }
     dirty = true;
-    canvas.focus({ preventScroll: true });
+    if (!playback) canvas.focus({ preventScroll: true });
     notify();
   }
 
@@ -282,7 +283,7 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     active.lights.dispose();
     active.backdrop.dispose();
     active = null;
-    if (!dispose) {
+    if (!dispose && !playback) {
       onChange(null);
       canvas.focus({ preventScroll: true });
     }
@@ -302,20 +303,21 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
     }
   }
 
-  function paint(time) {
+  function paint(time, elapsed) {
     const s = active;
     if (document.hidden || s.pendingRim) return false;
     const profile = s.target.profile;
     const grounded = profile?.grounded;
     const fruit = profile?.fruit;
-    const dt = s.time === null ? 0 : clamp((time - s.time) / 1000, 0, .075);
+    const dt = elapsed ?? (s.time === null ? 0 : clamp((time - s.time) / 1000, 0, .075));
     s.time = time;
     if (s.action?.visiting) return s.action.drawPlanet(dt, motion.matches);
     // Park the parent clock, orbit and render passes. Only recapture
     // the frozen cart at entry or on an actual viewport change.
     if (s.wheel?.waiting && !dirty) return false;
     if (s.wheel && !s.wheel.needsCapture && !dirty) return s.wheel.draw(dt);
-    const step = motion.matches ? 1 : dt / (s.exiting ? .94 : settings.duration);
+    const returning = s.exiting || (playback && s.phase === 'closing');
+    const step = motion.matches ? 1 : dt / (returning ? .94 : settings.duration);
     if (s.phase === 'opening') {
       // Stay on the real shelf LOD until the detailed surface is ready.
       // With reduced motion the asynchronous completion wakes the viewer.
@@ -419,6 +421,13 @@ export function createFocusMode({ objects, renderer, world, camera, canvas, redr
   return {
     get active() { return Boolean(active); },
     pick, resize, draw, open, close: () => close(), dispose: () => finish(true),
+    // The caller owns both the clock and the per-frame render counters here.
+    ...(playback && {
+      advance: dt => paint(0, dt),
+      launch,
+      readPhase: () => active?.action?.state?.phase ?? active?.phase,
+      leavePlanet: () => active?.action?.leavePlanet(),
+    }),
     resetLens() { lens = null; },
     subscribeDial(listener) {
       paintDial = listener;

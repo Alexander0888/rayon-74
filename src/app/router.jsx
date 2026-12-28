@@ -21,6 +21,7 @@ export const router = createHashRouter([
       { path: 'herbs', Component: HerbsPage },
       { path: 'visit', lazy: async () => ({ Component: (await import('../features/visit/christmas/ChristmasPage.jsx')).DepartmentPage }) },
       { path: 'visit/decembre', lazy: async () => ({ Component: (await import('../features/visit/christmas/ChristmasPage.jsx')).DecemberPage }) },
+      { path: 'visit/performance', lazy: async () => ({ Component: (await import('../features/visit/benchmark/Benchmark.jsx')).BenchmarkPage }) },
       { path: 'visit/noel', lazy: async () => ({ Component: (await import('../features/visit/christmas/ChristmasPage.jsx')).default }) },
       { path: 'visit/rayon', element: <Navigate to="/visit" replace /> },
       { path: 'waste', lazy: async () => ({ Component: (await import('../features/waste/WastePage.jsx')).default }) },

@@ -42,6 +42,8 @@ export function useVisitFullscreen(page, touch) {
   useEffect(() => {
     if (fullscreen !== 'viewport') return;
     function exitOnEscape(event) {
+      // The benchmark handles Escape while it owns the tour canvas.
+      if (page.current?.hasAttribute('data-benchmark')) return;
       if (event.key === 'Escape' && !event.defaultPrevented && !page.current?.querySelector('dialog[open]')) {
         event.preventDefault();
         setFullscreen(null);

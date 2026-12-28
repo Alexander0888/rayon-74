@@ -26,6 +26,7 @@ export function cartTarget(source, label) {
   }
   return {
     source, triggers,
+    forWheel: id => selections.get(id),
     resolve({ object, instanceId }) {
       const owner = object.userData.parts[instanceId];
       return selections.get(owner.split('/', 2).join('/'));

@@ -189,18 +189,41 @@
     right: calc(var(--noel-ui-right) + 115px);
   }
 }
+/* Keep the benchmark alongside the meter, clear of both thumb controls. */
+.noel-page[data-touch-tour] .visit-performance .visit-test-trigger {
+  min-height: 44px;
+  top: -7px;
+  right: 41px;
+}
+.noel-page[data-touch-tour] .visit-performance dl ~ .visit-test-trigger {
+  top: calc(100% + 5px);
+  right: 0;
+}
+@media (orientation: portrait) and (max-width: 599px) {
+  .noel-page[data-touch-tour] .touch-orientation { top: calc(var(--hud-end) + 49px); }
+  .noel-page[data-touch-tour] .noel-stage:has(.visit-performance dl) :is(.touch-mode, .touch-orientation) { display: none; }
+}
 @media (max-height: 430px) {
+  .noel-page[data-touch-tour] .visit-performance .visit-test-trigger { left: 41px; right: auto; }
+  .noel-page[data-touch-tour] .visit-performance dl ~ .visit-test-trigger {
+    right: auto;
+    left: calc(100% + 5px);
+    top: 0;
+  }
   .noel-page[data-touch-tour] .noel-heading-actions .noel-scene-actions > div { max-height: 65dvh; }
   .noel-page[data-touch-tour]:not([data-focus]) .noel-stage .visit-performance {
     right: auto;
     left: var(--noel-ui-left);
   }
-  .noel-page[data-touch-tour]:not([data-focus]) .visit-performance button {
+  .noel-page[data-touch-tour]:not([data-focus]) .visit-performance button[aria-expanded] {
     right: auto;
     left: -7px;
     padding: 7px 19px 19px 7px;
   }
   .noel-page[data-touch-tour]:not([data-focus]) .visit-performance dl { padding-inline: 22px 5px; }
+}
+@media (min-width: 460px) and (max-width: 649px) and (max-height: 430px) {
+  .noel-page[data-touch-tour] .visit-performance dl ~ .visit-test-trigger { top: 58px; }
 }
 /* Share the second toolbar row with the expanded FPS readout on short
    phones. Keep the two lower corners available for both thumbs. */

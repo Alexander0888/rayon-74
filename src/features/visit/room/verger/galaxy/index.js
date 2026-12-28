@@ -8,13 +8,13 @@ import { flightDuration as duration, stills } from './landmarks.js';
 
 const { smoothstep } = THREE.MathUtils;
 
-export function createGoldenGalaxy(subject, notify) {
+export function createGoldenGalaxy(subject, notify, _sound, playback) {
   const { model, view, hero } = subject;
   const batches = goldenBatches(model);
   const caster = new THREE.Raycaster(), hits = [];
   const projection = galaxyProjection(subject);
   const sound = createGalaxySound();
-  let rig, motion, phase = null, paused = false, audible = true;
+  let rig, motion, phase = null, paused = false, audible = !playback;
   let time = 0, assembly = 0, rate = 0, touchTime = 0, reduced = false;
   const frame = { amount: 0, lift: 0, fit: null, moving: false };
   let visit = null, anchor = null;
@@ -193,7 +193,9 @@ export function createGoldenGalaxy(subject, notify) {
       elapsed: 0, reduced: reducedMotion, paused: reducedMotion, still: reducedMotion ? 0 : null,
     };
     notify();
-    void loadPlanet(visit.token);
+    // A measured flight already has the module and runs on the route clock.
+    if (playback) visit.planet = playback.createPlanet({ subject, scene, renderer, pose, rig, batches });
+    else void loadPlanet(visit.token);
   }
 
   function drawPlanet(dt, reducedMotion) {
@@ -215,6 +217,7 @@ export function createGoldenGalaxy(subject, notify) {
     try {
       visit.planet.draw(seconds);
     } catch (error) {
+      if (playback) throw error;
       console.warn('Planète Golden', error);
       leavePlanet();
       return false;
