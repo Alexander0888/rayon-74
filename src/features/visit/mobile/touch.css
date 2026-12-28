@@ -196,6 +196,16 @@
   }
   .noel-page[data-touch-tour]:not([data-focus]) .visit-performance dl { padding-inline: 22px 5px; }
 }
+/* Share the second toolbar row with the expanded FPS readout on short
+   phones. Keep the two lower corners available for both thumbs. */
+@media (min-width: 460px) and (max-width: 649px) and (max-height: 430px) {
+  .noel-page[data-touch-tour]:not([data-focus]) .noel-stage:has(.visit-performance dl) .room-views {
+    left: calc(var(--noel-ui-left) + 177px);
+  }
+  .noel-page[data-touch-tour]:not([data-focus]) .noel-stage .visit-performance:has(dl) {
+    top: calc(var(--second) + 1px);
+  }
+}
 
 .touch-controls {
   position: absolute;

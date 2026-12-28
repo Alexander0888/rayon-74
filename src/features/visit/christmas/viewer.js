@@ -192,6 +192,10 @@ export async function openChristmasViewer(canvas, {
 
   let pendingSize = null;
   let pendingSpot = null;
+  let hasInput = false;
+  function recordFrame() {
+    frameMeter?.record(renderer.info.render, Boolean(frame), hasInput);
+  }
   function applySize() {
     // Resizing clears the WebGL canvas. Apply the new size in the frame
     // that paints it, so fullscreen and rotation keep the previous image.
@@ -221,7 +225,7 @@ export async function openChristmasViewer(canvas, {
       if (focus.draw(time)) requestDraw();
       if (focus.active) {
         last = time;
-        frameMeter?.record(renderer.info.render, Boolean(frame));
+        recordFrame();
         return;
       }
       // Resume the normal scene (including gates and HUD) on this frame.
@@ -240,7 +244,7 @@ export async function openChristmasViewer(canvas, {
     renderScene();
     last=time;
     if (held.size || travelling || shaking || settling || opening || animatingHud) requestDraw();
-    frameMeter?.record(renderer.info.render, Boolean(frame));
+    recordFrame();
   }
 
   function itemFootprint({ type, x, z, rotation }) {
@@ -1043,6 +1047,13 @@ export async function openChristmasViewer(canvas, {
       if (mobile) mobile.orbitStarted();
       else if (mode==='top') { mode='free'; onView(mode); }
     });
+    if (frameMeter) {
+      // Initial renders and ResizeObserver callbacks should only report geometry.
+      const begin = () => { hasInput = true; };
+      listen(controls, 'pointerdown', begin, { capture: true, once: true });
+      listen(controls, 'keydown', begin, { capture: true, once: true });
+      listen(canvas, 'wheel', begin, { passive: true, once: true });
+    }
     listen(canvas,'pointerdown',pointerDown,true);
     listen(canvas,'pointermove',pointerMove);
     listen(canvas,'pointerup',pointerUp,true);
@@ -1085,7 +1096,7 @@ export async function openChristmasViewer(canvas, {
     renderScene();
     ready=true;
     requestDraw();
-    frameMeter?.record(renderer.info.render, Boolean(frame));
+    recordFrame();
     return {
       view,goTo,zoom,start,stop,add,remove,turn,lift,nudge,inspect,aimForPlacement,cancelMove,duplicate,focus,
       mobile, clearMovement,

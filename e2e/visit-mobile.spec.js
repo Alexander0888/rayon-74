@@ -59,6 +59,9 @@ async function checkLayout(page) {
           problems.push(name + ' overlaps ' + (other.ariaLabel || other.className));
         }
       }
+      const panel = document.querySelector('.visit-performance dl')?.getBoundingClientRect();
+      if (panel && !el.closest('.visit-performance') && r.left < panel.right && panel.left < r.right &&
+          r.top < panel.bottom && panel.top < r.bottom) problems.push(name + ' overlaps performance readout');
     }
     return problems;
   });
@@ -139,6 +142,12 @@ test('December controls respect the device, preserve the lens and distinguish bo
   const stopped = await sample(page);
   await page.waitForTimeout(250);
   expect(await sample(page)).toEqual(stopped);
+  const stats = button(page, 'Statistiques de performance');
+  await stats.tap();
+  await expect(page.locator('.visit-performance .fps-average dd')).toHaveText([/\d/, /\d/]);
+  await expect(page.locator('.visit-performance dd').first()).toHaveText('—');
+  expect((await sample(page)).frame).toBe(stopped.frame);
+  await stats.tap();
   await page.setViewportSize({ width: info.project.use.viewport.height, height: info.project.use.viewport.width });
   await expect.poll(async () => (await sample(page)).frame).toBeGreaterThan(stopped.frame);
   expect((await sample(page)).eye).toEqual(stopped.eye);
@@ -224,6 +233,13 @@ test('touch controls calibrate locally, reset and stay reachable at the shortest
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
     await checkLayout(page);
+    if (width === 568) {
+      const toggle = button(page, 'Statistiques de performance');
+      await toggle.tap();
+      await expect(page.locator('.visit-performance dl')).toBeVisible();
+      await checkLayout(page);
+      await toggle.tap();
+    }
   }
   await open.tap();
   await dialog.getByRole('button',{name:'Réinitialiser'}).tap();
