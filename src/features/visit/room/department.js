@@ -34,6 +34,7 @@ import { createIslands } from './islands.js';
 import { seasonalStand } from './season.js';
 import { loadPrimeurs } from './primeurs/display.js';
 import { prepareLighting } from './lighting.js';
+import { placeTakeAway } from './takeAway/display.js';
 import { perimeter } from './perimeter.js';
 import { decemberFocusObjects } from './focusObjects.js';
 export { visibleObstruction } from '../focus/targets.js';
@@ -138,12 +139,13 @@ export async function createDepartment(materials, renderer, signal) {
     placeDairy(dairy, place, overhead, room.ceiling);
     bakeryReturn(m, place);
     seasonalStand(m, place, overhead);
-    perimeter(m, place, overhead, vegetables);
+    perimeter(m, place, overhead);
+    const constrainFree = placeTakeAway(materials, m, place, overhead, room);
     if (!await buildExit({ corner, place, overhead, room }, materials, m, renderer, signal)) return null;
     place(filets.id, bags, basketPose(room), 2 * filets.radius, 2 * filets.radius, filets.height, { radius: filets.radius });
     const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets, fruit);
     return {
-      room, reserve, overhead, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
+      room, reserve, overhead, constrainFree, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
       focusObjects: decemberFocusObjects(corner, cleanup.release),
       editors: sections.flatMap((section) => section.editors ?? [section.crates]), fixtures,
       get hudSources() {

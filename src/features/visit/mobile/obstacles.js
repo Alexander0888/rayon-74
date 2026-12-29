@@ -38,14 +38,18 @@ export function overheadObstacles(overhead, { bounds, ceiling }) {
   return result;
 }
 
+export function fixtureVolumes(spec, pose) {
+  const parts = spec.hitBoxes ?? [{ w: spec.w, d: spec.d, radius: spec.radius, height: spec.height }];
+  return parts.concat(spec.overhangs ?? []).map(part => ({
+    ...part, ...worldOffset(pose, part.x ?? 0, part.z ?? 0), yaw: pose.yaw, isOpen: spec.isOpen,
+  }));
+}
+
 export function fixtureObstacles(fixtures) {
   const obstacles = [];
   for (const [id, spec] of fixtures.entries) {
     if (spec.floorCover) continue;
-    const pose = fixtures.location(id);
-    const parts = spec.hitBoxes ?? [{ w: spec.w, d: spec.d, radius: spec.radius, height: spec.height }];
-    for (const part of parts.concat(spec.overhangs ?? [])) {
-      const shape = { ...part, ...worldOffset(pose, part.x ?? 0, part.z ?? 0), yaw: pose.yaw, isOpen: spec.isOpen };
+    for (const shape of fixtureVolumes(spec, fixtures.location(id))) {
       // The shutter shortens as it winds up. Geometry probes never press
       // the wall switch; only an actual walking step can start the motor.
       if (id === 'reserve') shape.bottom = () => spec.proxy.position.y - spec.proxy.scale.y / 2;

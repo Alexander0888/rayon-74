@@ -225,12 +225,52 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
       if (node.geometry?.name === 'Bandeau Veggiebags') sleeves += node.count;
     });
     if (sleeves !== 16 || !editor.rotate('berry-basket', 0, [])) problems.push('net basket');
+    // The five cold runs meet on 22.5° mitres. Only for internal pairs
+    // inside this island, refine touching/overlapping walk boxes against
+    // the actual meshes. Neighbours still have to clear the full boxes.
+    const island = new Set([...room.takeAway.cases, ...room.takeAway.units].map(part => part.id));
+    const projections = new Map();
+    function supports(id) {
+      if (projections.has(id)) return projections.get(id);
+      const root = editor.entries.get(id).node;
+      const point = root.position.clone(), matrix = root.matrix.clone();
+      const axes = Array.from({ length: 8 }, (_, i) => ({
+        x: Math.cos(i * Math.PI / 8), z: Math.sin(i * Math.PI / 8), low: Infinity, high: -Infinity,
+      }));
+      root.traverse(mesh => {
+        if (!mesh.isInstancedMesh) return;
+        const positions = mesh.geometry.attributes.position;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          matrix.premultiply(mesh.matrixWorld);
+          for (let j = 0; j < positions.count; j++) {
+            point.fromBufferAttribute(positions, j).applyMatrix4(matrix);
+            for (const axis of axes) {
+              const d = point.x * axis.x + point.z * axis.z;
+              axis.low = Math.min(axis.low, d);
+              axis.high = Math.max(axis.high, d);
+            }
+          }
+        }
+      });
+      projections.set(id, axes);
+      return axes;
+    }
+    function separated(a, b) {
+      const other = supports(b);
+      return supports(a).some(({ low, high }, i) => {
+        const peer = other[i];
+        return low <= high && peer.low <= peer.high && (high <= peer.low + 1e-6 || peer.high <= low + 1e-6);
+      });
+    }
     for (const [index, a] of fixtures.entries()) {
       if (!containsFootprint(room.bounds, a) || /^(fence-|partition-|bakery-wall-\d|covered-)/.test(a.id)) problems.push(a.id);
       for (const b of fixtures.slice(index + 1)) {
         // The mitred pair has a common diagonal, tested at each end in visit-room.test.js.
         if (a.id === 'pastry' && b.id === 'pastry-case') continue;
-        if (overlapsFootprint(a, b)) problems.push(a.id + ' / ' + b.id);
+        if (!overlapsFootprint(a, b)) continue;
+        if (island.has(a.id) && island.has(b.id) && separated(a.id, b.id)) continue;
+        problems.push(a.id + ' / ' + b.id);
       }
     }
     const { left, right, back, front } = room.bounds;
@@ -583,7 +623,8 @@ test('December navigation preserves the previous layout', async ({ page }, info)
       'legumesDuSoleil', 'depuisCourgettes', 'depuisTomates', 'courgettes', 'courgettesBarquette', 'aubergines',
       'auberginesViolettes', 'poivrons', 'poivronsRouges', 'padron', 'tomates', 'tomatesGrappe', 'tomatesAnciennes',
       'tomatesDatterini', 'tomatesCerises', 'paniersDeChoux', 'cimeDiRapa',
-      'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter', 'gifts',
+      'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter',
+      'ilotEmporter', 'facadeEmporter', 'saladesEmporter', 'entreeAtelier', 'fondAtelier', 'depuisAtelier', 'sortieAtelier', 'gifts',
       'champignons', 'champignonsEtCourges', 'courges',
       'tropical', 'fruitsDepuisCharrette', 'fruitsDepuisBalance', 'paniersExotiques', 'avocats', 'avocatsDuo',
       'mangues', 'manguePremium', 'physalis', 'melonsEtLitchis', 'litchis', 'kiwis', 'kiwisRouges', 'plantains',

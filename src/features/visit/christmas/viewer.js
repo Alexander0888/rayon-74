@@ -207,6 +207,7 @@ export async function openChristmasViewer(canvas, {
   }
   function renderScene() {
     applySize();
+    department?.constrainFree?.(camera, orbit, mode === 'free' && adjusted && !editing);
     department?.prepareView?.(camera, scene.fog);
     renderer.render(scene, camera);
   }

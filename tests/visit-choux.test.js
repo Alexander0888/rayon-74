@@ -52,9 +52,14 @@ test('only tile-based runs rescale between the stand, column and take-away case'
     near(stands.potatoes[0] + 0.625, cx - cabbageWidth / 2 - 0.025);
     near(scale.x, cx - cabbageWidth / 2 - 0.407);
     near(px - cx - cabbageWidth / 2, pitch * 0.22);
-    near(takeAway.z - takeAway.depth / 2 - (cz + 0.625), 3.91 * pitch);
-    near(takeAway.z - takeAway.depth / 2 - (pz + radius), 2.52 * pitch - 0.173);
-    near(takeAway.x + takeAway.width / 2 - px, pitch * 0.94);
+    const { origin, cases, cut } = takeAway;
+    near(origin.z - (cz + 0.625), 3.91 * pitch);
+    near(origin.z - (pz + radius), 2.52 * pitch - 0.173);
+    near(origin.x - px, pitch * .94);
+    const corner = cases.find(c => c.id === 'emporter-angle-salades');
+    assert.deepEqual(corner.to, [0, 0]);
+    near(origin.x - corner.from[0] - px, .94 * pitch + cut);
+    near(corner.from[1], cut);
   }
 });
 

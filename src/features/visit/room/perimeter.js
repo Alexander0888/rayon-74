@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Model, cylinder } from '../model.js';
 import { chilledCase, coldWall } from './coldCases.js';
+import { charcuterie } from './takeAway/layout.js';
 import { bottles } from './season.js';
 import { quarter, room } from './plan.js';
 
@@ -154,14 +155,12 @@ function fishIsland(m) {
   return counter;
 }
 
-function fishAndDeli(m, place, vegetables) {
+function fishAndDeli(m, place) {
   place('fish-island', fishIsland(m), { x: room.christmasX - 2.78, z: room.north - 1.39, yaw: quarter },
     7.47, 1.39, 1.08, { fixed: true });
-  const { takeAway } = room;
-  const deli = chilledCase(m, takeAway.width, 'Plats cuisinés', vegetables);
-  place('traiteur', deli, takeAway, takeAway.width, takeAway.depth, 1.58, { fixed: true });
-  place('traiteur-retour', coldWall(m, 8.23, 2.15, 11, 'CHARCUTERIE'),
-    { x: room.market.x - 0.077, z: room.bounds.front - 0.64, yaw: Math.PI }, 8.23, 0.92, 2.17, { fixed: true });
+  const backdrop = charcuterie(room);
+  place('traiteur-retour', coldWall(m, backdrop.w, 2.15, 11, 'CHARCUTERIE'),
+    backdrop, backdrop.w, backdrop.d, backdrop.height, { fixed: true });
   const fish = new Model();
   fish.box(m.charcoal, [0, 1.672, -0.544], [8.5, 3.344, 0.14]);
   fish.box(m.steel, [0, 0.561, 0.058], [8.45, 1.122, 0.983]);
@@ -179,7 +178,7 @@ function fishAndDeli(m, place, vegetables) {
   place('poissonnerie', fish, { x: room.fishWall + 0.74, z: room.north + 0.22, yaw: quarter }, 8.5, 1.27, 1.55, { fixed: true });
 }
 
-export function perimeter(m, place, overhead, vegetables) {
+export function perimeter(m, place, overhead) {
   booth(m, place, overhead);
-  fishAndDeli(m, place, vegetables);
+  fishAndDeli(m, place);
 }

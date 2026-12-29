@@ -103,11 +103,12 @@ export function createCollisionSpace(bounds, ceiling, obstacles) {
     hit.obstacle = null;
     hit.normal.set(0, 0, 0)[axis] = delta < 0 ? 1 : -1;
   }
-  function sweep(p, d, walking, sight = false) {
+  function sweep(p, d, walking, purpose = 'travel') {
+    const sight = purpose === 'sight';
     hit.time = 1;
     hit.obstacle = null;
     const radius = sight ? 0 : walking ? walkingRadius : clearance;
-    if (!sight) {
+    if (purpose === 'travel') {
       wall(p.x, d.x, bounds.left + radius, bounds.right - radius, 'x');
       wall(p.z, d.z, bounds.back + radius, bounds.front - radius, 'z');
       wall(p.y, d.y, clearance, ceiling - clearance, 'y');
@@ -130,9 +131,19 @@ export function createCollisionSpace(bounds, ceiling, obstacles) {
   }
   return {
     clear(p, walking = false) { return sweep(p, zero, walking).time === 1; },
+    // A free orbit can be outside the building or above its ceiling. Clip
+    // only at the selected solids, preserving the intended viewing direction.
+    clipOrbit(from, to) {
+      step.subVectors(to, from);
+      if (!step.lengthSq()) return false;
+      const { time } = sweep(from, step, false, 'orbit');
+      if (time >= 1) return false;
+      to.copy(from).addScaledVector(step, Math.max(0, time - skin / step.length()));
+      return true;
+    },
     below(p) { return sweep(p, step.set(0, -p.y, 0), false).obstacle; },
     path(from, to) { return sweep(from, step.subVectors(to, from), false).time === 1; },
-    visible(from, to) { return sweep(from, step.subVectors(to, from), false, true).time === 1; },
+    visible(from, to) { return sweep(from, step.subVectors(to, from), false, 'sight').time === 1; },
     move(position, delta, walking = false, soften = false) {
       step.copy(delta);
       if (soften && step.lengthSq()) {
