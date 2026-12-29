@@ -478,7 +478,7 @@ export const decemberVisit = {
     cardons: 'Brocolis et charrette',
     emporter: 'Allée du take-away',
     ilotEmporter: 'Îlot à emporter',
-    facadeEmporter: 'Vitrines depuis la balance',
+    facadeEmporter: 'Depuis la balance',
     saladesEmporter: 'Salades à emporter',
     entreeAtelier: 'Entrée de l’atelier',
     fondAtelier: 'Fond de l’atelier',

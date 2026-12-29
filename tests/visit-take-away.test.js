@@ -202,3 +202,28 @@ test('free camera travel stops before a shelf, but selecting another named view 
   near(camera.position.y, 63);
   editor.dispose();
 });
+
+test('both aisle views can be walked straight ahead through the pinch point without steering', () => {
+  for (const pitch of pitches) {
+    const { room, editor, space } = scene(pitch);
+    const views = roomViews(room);
+    for (const key of ['entreeAtelier', 'sortieAtelier']) {
+      const { start, target } = views[key];
+      const from = new Vector3(start.x, eyeHeight, start.z);
+      const to = new Vector3(target[0], eyeHeight, target[2]);
+      const direction = new Vector3(-Math.sin(start.yaw), 0, -Math.cos(start.yaw));
+      const delta = direction.multiplyScalar(from.distanceTo(to));
+      const mobile = space.move(from.clone(), delta, true);
+      near(mobile.distanceTo(to), 0);
+      const steps = Math.ceil(delta.length() / .02);
+      for (let i = 0; i <= steps; i++) {
+        const sample = from.clone().lerp(to, i / steps);
+        assert.ok(editor.pathOpen(sample.x, sample.z), key + ' ' + sample.toArray());
+      }
+      const side = room.takeAway.origin.x;
+      assert.ok(Math.min(start.x, to.x) < side - room.takeAway.right);
+      assert.ok(Math.max(start.x, to.x) > side - 4.0);
+    }
+    editor.dispose();
+  }
+});
