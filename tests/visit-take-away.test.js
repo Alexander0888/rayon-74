@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Box3, Group, Matrix4, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, Group, Matrix4, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
 import { containsFootprint, overlapsFootprint, worldOffset } from '../src/features/visit/floorGeometry.js';
 import { eyeHeight, flightHeight } from '../src/features/visit/mobile/motion.js';
@@ -10,7 +10,10 @@ import { roomFixtures } from '../src/features/visit/room/kit.js';
 import { roomPlan, roomViews } from '../src/features/visit/room/plan.js';
 import { placeTakeAway } from '../src/features/visit/room/takeAway/display.js';
 import { charcuterie, inTakeAway, sectionPose } from '../src/features/visit/room/takeAway/layout.js';
-import { caseProfile, heatedShelves, saladBay, saladShelves, sideBaskets } from '../src/features/visit/room/takeAway/shelves.js';
+import { bowlGauge, gaugeLayout } from '../src/features/visit/room/takeAway/gauges.js';
+import {
+  caseProfile, heatedShelves, panelJoints, saladBay, saladShelves, sideBaskets, trayRecess, wireRadius,
+} from '../src/features/visit/room/takeAway/shelves.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, a + ' ≠ ' + b);
 const pitches = [.58, .6, .624];
@@ -68,58 +71,160 @@ test('the runs, plinths, shelves and cap meet on both 45° cuts', () => {
   }
 });
 
-test('six independent sizing positions clear the two side baskets and the rails', () => {
+test('the four clear fields keep the open deck and a single row above the stepped rails', () => {
+  const [base, second, third, top] = saladShelves;
   assert.equal(saladShelves.length, 4);
-  const [base, upper] = saladShelves;
-  const diameter = .184, height = .06;
   assert.ok(base.front > caseProfile.grille[1] && base.front > caseProfile.glass.back);
-  for (const [i, shelf] of saladShelves.entries()) {
-    assert.ok(shelf.front >= shelf.lip + .02 && shelf.back < caseProfile.rear);
-    assert.ok(shelf.left > saladBay.baskets[0][1] && shelf.right < saladBay.baskets[1][0]);
-    assert.ok(shelf.width / 6 > diameter);
-    assert.equal(Math.floor(shelf.depth / diameter), [4, 2, 1, 1][i]);
-    if (i) assert.ok(shelf.depth < saladShelves[i - 1].depth);
-    for (const basket of sideBaskets(shelf)) {
-      assert.ok(basket.end < shelf.back && basket.front >= shelf.front);
-      assert.ok(basket.left - .003 > basket.end * Math.tan(Math.PI / 8));
+  assert.deepEqual(saladShelves.map(s => s.lip), [-.065, .465, .565, .655]);
+  assert.deepEqual(saladShelves.map(s => Math.round(s.depth * 1000)), [835, 395, 365, 205]);
+  assert.deepEqual(saladShelves.map(s => sideBaskets(s).length), [4, 2, 2, 1]);
+  near((saladBay.right - saladBay.left) / saladBay.columns, .200);
+  near(second.lip - .0085 - base.front, .4045);
+  assert.ok(base.back - second.lip > 2 * bowlGauge.diameter);
+  assert.ok(third.back < trayRecess.liner && trayRecess.liner < caseProfile.rear);
+  assert.ok(top.depth < 1.2 * bowlGauge.diameter);
+  near(top.clearance, .194);
+  for (const level of saladShelves) {
+    assert.ok(level.front >= level.lip + .02 && level.back < caseProfile.rear);
+    for (const b of sideBaskets(level)) {
+      assert.ok(b.front - wireRadius >= level.front && b.end + wireRadius < caseProfile.liner);
+      assert.ok(b.left - wireRadius > (b.end + wireRadius) * Math.tan(Math.PI / 8));
+      assert.ok(b.right + wireRadius < level.left || b.left - wireRadius > level.right);
     }
-    assert.ok(shelf.clearance > 2 * height);
   }
-  assert.ok(upper.clearance > 3 * height);
-  assert.ok(upper.lip - .0085 - base.front > 2 * diameter);
-  assert.ok(base.back - upper.lip > 2 * diameter);
-  assert.ok(saladShelves[3].depth < 1.2 * diameter);
-  near(saladShelves[3].clearance, .194);
 });
 
-test('the deck extends behind the first rail and the top fits one row of lidded gauges', () => {
+test('full-size envelopes clear each other, the grille, wires, returns and the next display', () => {
+  const [base, second, third, top] = saladShelves;
+  const checks = gaugeLayout();
+  const on = (level, kind = 'bowl') => checks.filter(c => c.level === level && c.kind === kind);
+  assert.deepEqual(bowlGauge, { diameter: .186, height: .0586, step: .052 });
+  for (const level of saladShelves) {
+    const shapes = sideBaskets(level).map(b => [b.left - wireRadius, b.right + wireRadius,
+      b.front - wireRadius, b.end + wireRadius]);
+    for (const c of checks.filter(g => g.level === level)) {
+      const x = c.u - c.w / 2, right = x + c.w, front = c.depth - c.d / 2, end = front + c.d;
+      assert.ok(c.h < level.clearance && front >= level.front && end <= level.back);
+      assert.ok(x > end * Math.tan(Math.PI / 8));
+      if (c.kind === 'box') assert.ok(x > level.right && right < panelJoints[2]);
+      else assert.ok(x >= level.left && right <= level.right);
+      if (end > caseProfile.liner) assert.ok(x > trayRecess.left && right < trayRecess.right);
+      shapes.push([x, right, front, end]);
+    }
+    for (const [i, a] of shapes.entries()) for (const b of shapes.slice(i + 1)) {
+      assert.ok(Math.max(b[0] - a[1], a[0] - b[1], b[2] - a[3], a[2] - b[3]) > .002);
+    }
+  }
+  const firstRow = on(base).filter(c => c.depth === on(base)[0].depth);
+  assert.equal(firstRow.length, 6);
+  assert.equal(on(base).length, 24);
+  const avocado = on(base, 'avocado');
+  assert.equal(avocado.length, 3);
+  const edge = firstRow.at(-1).u + bowlGauge.diameter / 2;
+  const basket = sideBaskets(base).find(b => b.left > base.right);
+  assert.ok(avocado[0].u - avocado[0].w / 2 > edge);
+  assert.ok(basket.left - wireRadius - edge >= .175);
+  assert.equal(on(base, 'box').length, 7);
+  near(on(second)[0].h, .1626);
+  assert.deepEqual(on(third).map(c => c.count), [2, 2]);
+  assert.equal(on(third, 'square').length, 4);
+  for (const c of on(third)) {
+    near(c.h, .1106);
+    const front = on(third, 'square').find(g => Math.abs(c.u - g.u) < .085);
+    near(c.depth - c.d / 2 - front.depth - front.d / 2, .005);
+    // After the front tray is removed, the entire rear pair clears the lip.
+    assert.ok(c.h + .050 < third.clearance);
+  }
+  assert.equal(on(top).length, 5);
+  assert.ok(on(top).at(-1).u - bowlGauge.diameter / 2 > panelJoints[1]);
+  assert.equal(new Set(on(top).map(c => c.depth)).size, 1);
+});
+
+test('the third shelf extends under both rear stacks, but the recess stops at the uprights', () => {
+  const { editor, at } = scene(.6);
+  const { node } = editor.entries.get('traiteur');
+  const [, , third] = saladShelves;
+  const panels = node.children.filter(child => child.geometry.type === 'BufferGeometry');
+  const ray = new Raycaster();
+  function distance(pos, vec) {
+    ray.set(pos, vec);
+    const [hit] = ray.intersectObjects(panels, false);
+    assert.ok(hit);
+    return hit.distance;
+  }
+  const down = new Vector3(0, -1, 0), back = new Vector3(0, 0, 1);
+  for (const { level, u, depth, w, d } of gaugeLayout()) {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      near(distance(at(u + x * w / 2, depth + z * d / 2, level.y + .01), down), .01);
+    }
+  }
+  for (const u of [1.490, 1.685]) {
+    near(distance(at(u, .8, third.y + .08), back), trayRecess.liner - .8);
+    near(distance(at(u, .8, third.y - .08), back), caseProfile.liner - .8);
+  }
+  for (const u of [.50, 1.86]) {
+    near(distance(at(u, .8, third.y + .08), back), caseProfile.liner - .8);
+  }
+  editor.dispose();
+});
+
+test('the rendered deck has four rows and stacked gauges seat at the specified pitch', () => {
   const { editor, space, at, room } = scene(.60);
   const { node } = editor.entries.get('traiteur');
-  const [deck, second, , top] = saladShelves;
-  const matrix = new Matrix4(), point = new Vector3();
-  const rows = new Set(), upper = new Set();
+  const [, second, , top] = saladShelves;
+  const matrix = new Matrix4(), point = new Vector3(), rows = new Set(), caps = [];
   node.traverse(mesh => {
-    if (!mesh.userData.parts || mesh.geometry.type !== 'CylinderGeometry') return;
+    if (!mesh.userData.parts || mesh.geometry.type !== 'LatheGeometry') return;
+    mesh.geometry.computeBoundingBox();
+    const bounds = mesh.geometry.boundingBox;
+    if (Math.abs(bounds.max.x - .093) > 1e-6) return;
     for (let i = 0; i < mesh.count; i++) {
       if (mesh.userData.parts[i] !== 'emporter-gabarits') continue;
       mesh.getMatrixAt(i, matrix);
-      if (Math.abs(matrix.elements[0] - .092) > 1e-6) continue;
       point.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
       const depth = Math.round((point.z - room.takeAway.origin.z) * 1000);
-      if (point.y < second.y) rows.add(depth);
-      if (point.y > top.y) upper.add(depth);
+      if (point.y + bounds.max.y < second.y) rows.add(depth);
+      caps.push([room.takeAway.origin.x - point.x, depth, point.y + bounds.max.y]);
     }
   });
   assert.deepEqual([...rows], [148, 341, 534, 727]);
-  assert.ok(341 + 92 < second.lip * 1000 && 727 - 92 > second.lip * 1000);
-  assert.equal(upper.size, 1);
-  const [depth] = upper;
-  assert.ok(depth - 92 >= top.front * 1000 && depth + 92 <= top.back * 1000);
-  // The old shallow step must not block approach above the deck.
+  assert.ok(341 + 93 < second.lip * 1000 && 727 - 93 > second.lip * 1000);
+  const bowls = gaugeLayout().filter(g => g.kind === 'bowl');
+  assert.equal(caps.length, bowls.reduce((n, g) => n + g.count, 0));
+  for (const g of bowls) for (let k = 0; k < g.count; k++) {
+    const h = g.level.y + .0586 + k * .052;
+    assert.ok(caps.some(([u, d, y]) => Math.abs(u - g.u) < 1e-5 &&
+      Math.abs(d - g.depth * 1000) < .51 && Math.abs(h - y) < 1e-5));
+  }
   assert.ok(space.clear(at(2, .26, .90)));
   assert.ok(!space.clear(at(2, second.front, second.y)));
   assert.ok(!space.clear(at(2, top.front, top.y)));
   editor.dispose();
+});
+
+test('the lowered cabinet can be flown over while the tiled return stays solid past the juicer', () => {
+  for (const pitch of pitches) {
+    const { room, space, editor, at } = scene(pitch);
+    const unit = id => room.takeAway.units.find(s => s.id === 'emporter-' + id);
+    const cabinet = unit('armoire'), wall = unit('mur'), cart = unit('presse-agrumes');
+    near(cabinet.height, 1.94);
+    near(unit('vitrine-chaude').height, 1.93);
+    near(wall.height, 2.46);
+    near(wall.u + wall.w / 2 - cart.u - cart.w / 2, .40);
+    assert.ok(space.path(at(1.4, 3.16, flightHeight), at(-1.27, 3.16, flightHeight)));
+    assert.ok(!space.path(at(1.4, 3.16, 1.98), at(-1.27, 3.16, 1.98)));
+    assert.ok(!space.clear(at(cabinet.u, cabinet.depth, cabinet.height)));
+    assert.ok(!space.clear(at(7.81, wall.depth, 2.23)));
+    assert.ok(space.clear(at(7.81, wall.depth, 2.60)));
+    assert.ok(space.clear(at(8.15, wall.depth)));
+    const edge = at(7.81, wall.depth);
+    assert.ok(!editor.pathOpen(edge.x, edge.z));
+    for (const spec of [cabinet, wall]) {
+      const box = new Box3().setFromObject(editor.entries.get(spec.id).node, true);
+      assert.ok(Math.abs(box.max.y - spec.height) < .00001);
+    }
+    editor.dispose();
+  }
 });
 
 test('heated shelves and their stops tilt together towards the customer', () => {

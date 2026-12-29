@@ -32,13 +32,17 @@ function cabinet(m, spec, plan) {
   if (id === 'emporter-preparation') return preparation(m, spec, plan);
   const model = new Model().part(id);
   switch (id) {
-    case 'emporter-mur':
+    case 'emporter-mur': {
+      const kick = .06, nx = Math.round(w / .10), ny = 8;
+      const dx = w / nx, dy = (h - kick) / ny;
       model.box(m.satin, [0,h / 2,-.008], [w,h,d - .016]);
-      for (let i = 0; i < 24; i++) for (let j = 0; j < 12; j++) {
-        model.box(m.tile, [w * ((i + .5) / 24 - .5),h * (j + .5) / 12,d / 2 - .008],
-          [w / 24 - .003,h / 12 - .003,.016]);
+      model.box(m.steel, [0,kick / 2,d / 2 - .008], [w,kick,.016]);
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+        model.box(m.tile, [(i + .5) * dx - w / 2,kick + (j + .5) * dy,d / 2 - .008],
+          [dx - .002,dy - .002,.016]);
       }
       break;
+    }
     case 'emporter-planning':
       model.box(m.charcoal, [0,h / 2,-.006], [w,h,d - .012]);
       model.box(m.wood, [0,h - .032,0], [w,.064,d]);
@@ -48,9 +52,14 @@ function cabinet(m, spec, plan) {
       }
       break;
     case 'emporter-armoire':
-      model.box(m.satin, [0,h / 2,-.012], [w,h,d - .024]);
+      model.box(m.satin, [0,(h - .012) / 2,-.018], [w,h - .012,d - .036]);
+      model.box(m.frame, [0,h - .006,0], [w,.012,d]);
       for (const sign of [-1,1]) {
-        model.box(m.steel, [sign * w / 4,h / 2,d / 2 - .012], [w / 2 - .008,h - .024,.024]);
+        model.box(m.steel, [sign * w / 4,h / 2,d / 2 - .024], [w / 2 - .008,h - .032,.024]);
+        model.box(m.frame, [sign * .064,h * .52,d / 2 - .006], [.036,.106,.012]);
+        for (const y of [.20, h / 2, h - .20]) {
+          model.box(m.frame, [sign * (w / 2 - .013),y,d / 2 - .006], [.026,.062,.012]);
+        }
       }
       break;
     case 'emporter-bac':

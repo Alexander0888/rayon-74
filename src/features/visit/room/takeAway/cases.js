@@ -1,18 +1,19 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
-import { Model, cylinder } from '../../model.js';
+import { Model } from '../../model.js';
 import { counterLabels } from './layout.js';
-import { caseProfile, heatedShelves, saladShelves, sideBaskets } from './shelves.js';
+import { gauges } from './gauges.js';
+import { caseProfile, heatedShelves, panelJoints, saladShelves, sideBaskets, trayRecess, wireRadius } from './shelves.js';
 
 // At a joint each edge moves by depth * tan(half the change in bearing).
 // Continue all five profiles to the same cut plane, including the inset
 // upper shelf and the projecting sill. Batch the slabs by material.
 function profile(model, { span, a, b }) {
   const groups = new Map();
-  function slab(mat, low, high, front, back) {
+  function slab(mat, low, high, front, back, start, end) {
     if (!groups.has(mat)) groups.set(mat, { vertices: [], uv: [], colors: [] });
     const { vertices, uv, colors } = groups.get(mat);
     const points = [front, back].flatMap(t => {
-      const left = -span / 2 + a * t, right = span / 2 - b * t;
+      const left = (start ?? a * t) - span / 2, right = (end ?? span - b * t) - span / 2;
       return [[left, low, -t], [right, low, -t], [right, high, -t], [left, high, -t]];
     });
     for (const [i, j, k, l] of [[0,1,2,3], [5,4,7,6], [3,2,6,7], [4,5,1,0], [4,0,3,7], [1,5,6,2]]) {
@@ -52,35 +53,26 @@ function slopingEnd(model, m, x) {
   side.rod(m.frame, v[2], v[3], .011);
 }
 
-// Removable size checks, deliberately independent of the salad packaging.
-function gauges(model, m) {
-  const [deck, second, , top] = saladShelves;
-  for (let i = 0; i < 6; i++) {
-    const u = deck.left + (i + .5) * deck.width / 6;
-    for (const level of [deck, second, top]) {
-      if (level === second && i) continue;
-      if (level === top && i < 2) continue;
-      const rows = level === deck ? 4 : 1;
-      for (let j = 0; j < rows; j++) {
-        const depth = level.front + (level === top ? level.depth / 2 : .096 + .193 * j);
-        const count = level === second ? 3 : level === top || j === 3 ? 1 : 2;
-        for (let k = 0; k < count; k++) {
-          const y = level.y + k * .060;
-          model.put(cylinder, m.pack, [u, y + .025, -depth], [.089, .05, .089], undefined, 0xbb9067);
-          model.put(cylinder, m.cream, [u, y + .055, -depth], [.092, .010, .092]);
+// Keep the tapered frames with the cabinet when the sizing forms are removed.
+function baskets(model, m) {
+  const r = wireRadius, wire = 2 * r, rim = .094;
+  for (const level of saladShelves) {
+    for (const { left, right, front, end } of sideBaskets(level)) {
+      const basket = model.child([(left + right) / 2, level.y, -(front + end) / 2]);
+      const x = (right - left) / 2, z = (end - front) / 2;
+      const taper = .028;
+      for (const t of [0, .35, .68, 1]) {
+        const inset = taper * (1 - t), y = r + (rim - r) * t;
+        for (const side of [-1, 1]) {
+          basket.box(m.frame, [0, y, side * (z - inset)], [2 * (x - inset), wire, wire]);
+          basket.box(m.frame, [side * (x - inset), y, 0], [wire, wire, 2 * (z - inset)]);
         }
       }
-    }
-  }
-  for (const level of saladShelves) {
-    const { y } = level;
-    for (const { left: l, right: r, front, end } of sideBaskets(level)) {
-      for (const lift of [.009, .072]) {
-        model.box(m.frame, [(l + r) / 2, y + lift, -front], [r - l, .005, .005]);
-        for (const u of [l, r]) model.box(m.frame, [u, y + lift, -(front + end) / 2], [.005, .005, end - front]);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) {
+        basket.rod(m.frame, [a * (x - taper), r, b * (z - taper)], [a * x, rim, b * z], r);
       }
-      for (const u of [l, r]) for (const t of [front, end]) {
-        model.box(m.frame, [u, y + .04, -t], [.005, .075, .005]);
+      for (const t of [-.5, 0, .5]) {
+        basket.box(m.frame, [t * (x - taper), r, 0], [wire, wire, 2 * (z - taper)]);
       }
     }
   }
@@ -92,7 +84,9 @@ export function coldCounter(m, section) {
   const { rear, height, fascia, underside, lightDrop, bumper, glass, grille, shelfThickness } = caseProfile;
   const bay = model.part(id).child([-shift, 0, offset]);
   const { slab, finish } = profile(bay, section);
+  const straight = id === 'traiteur';
   const half = span / 2;
+  const seams = straight ? panelJoints : [half];
   function strip(mat, y, h, t, d) {
     // Fit both rear corners of each rail to the mitre.
     const back = t + d / 2;
@@ -103,7 +97,23 @@ export function coldCounter(m, section) {
   slab(m.steel, .465, .492, -bumper, rear);
   slab(m.wood, .492, .519, -.08, rear);
   slab(m.shelf, .519, .555, -.065, rear);
-  slab(m.backPanel, .555, underside, .907, rear);
+  const { liner } = caseProfile;
+  if (straight) {
+    // Recess just the third tier of the first full panel. The exterior
+    // and the back of the mitred returns stay on the original planes.
+    const { left, right, liner: inner } = trayRecess;
+    const bottom = saladShelves[2].y, top = saladShelves[3].y;
+    const floor = bottom - shelfThickness;
+    slab(m.backPanel, .555, floor, liner, rear);
+    slab(m.backPanel, top, underside, liner, rear);
+    slab(m.backPanel, floor, top, inner, rear);
+    slab(m.backPanel, floor, top, liner, inner, undefined, left);
+    slab(m.backPanel, floor, top, liner, inner, right);
+    slab(m.shelf, floor, bottom, liner, inner, left, right);
+    slab(m.shelf, top - shelfThickness, top, liner, inner, left, right);
+  } else {
+    slab(m.backPanel, .555, underside, liner, rear);
+  }
   slab(m.wood, underside, height, fascia, rear);
   strip(m.satin, .488, .006, -bumper + .001, .002);
   strip(m.cool, underside - lightDrop / 2, lightDrop, fascia + .027, .032);
@@ -116,15 +126,19 @@ export function coldCounter(m, section) {
   strip(m.steel, glass.top, .005, glass.front + .005, .011);
   for (let i = 1; i < saladShelves.length; i++) {
     const { y, lip } = saladShelves[i];
-    slab(m.shelf, y - shelfThickness, y, lip, .907);
-    strip(m.steel, y - .016, caseProfile.priceRail, lip, .017);
+    slab(m.shelf, y - shelfThickness, y, lip, liner);
+    const rearEdge = lip + .0085;
+    let start = a * rearEdge + .002;
+    for (const end of [...seams, span - b * rearEdge - .002]) {
+      bay.box(m.steel, [(start + end) / 2 - half, y - .016, -lip],
+        [end - start - .004, caseProfile.priceRail, .017]);
+      start = end;
+    }
     strip(m.cool, y - .030, .008, lip + .037, .029);
     strip(m.glass, y + .022, .044, lip + .017, .006);
     strip(m.frame, y + .044, .003, lip + .017, .006);
   }
   finish();
-  const straight = id === 'traiteur';
-  const seams = straight ? [.55, 1.80, 3.05, 4.30, 5.55] : [span * .5];
   for (const u of seams) {
     bay.box(m.frame, [u - half, .274, .048], [.004, .37, .002]);
     bay.box(m.steel, [u - half, .635, .04], [.006, .16, .015]);
@@ -141,7 +155,9 @@ export function coldCounter(m, section) {
       m.letters(bay.part(key), text, [(from + to) / 2 - half, 1.516, -fascia + .002],
         text.length * .068, .128, 'wood');
     }
-    gauges(bay.part('emporter-gabarits').child([-half, 0, 0]), m);
+    const display = bay.child([-half, 0, 0]);
+    baskets(display.part('emporter-paniers'), m);
+    gauges(display.part('emporter-gabarits'), m);
   } else if (label) {
     m.letters(bay, label, [(a - b) * fascia / 2, 1.516, -fascia + .002], label.length * .066, .128, 'wood');
     slopingEnd(bay, m, (b ? -1 : 1) * (half + .002));

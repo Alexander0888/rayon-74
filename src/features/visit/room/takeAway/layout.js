@@ -13,6 +13,8 @@ const board = left + rear, binSide = right - rear;
 const workBack = cut + rear * Math.tan(Math.PI / 8) + .005;
 const top = .915;
 const wall = 4.08;
+const juicerEnd = 7.53;
+const hotHeight = 1.93;
 
 export const counterLabels = [
   { id: 'salades', text: 'Salades', from: .55, to: 3.05 },
@@ -111,12 +113,14 @@ bench.hitBoxes = [
 ];
 
 const units = [
-  unit('vitrine-chaude', left + .035, board - .245, end + .025, wall, 1.93, -Math.PI / 2),
-  unit('mur', left, 7.57, wall, wall + .12, 2.46),
+  unit('vitrine-chaude', left + .035, board - .245, end + .025, wall, hotHeight, -Math.PI / 2),
+  // 17:08:44 and the floor grid at 17:09:14: roughly 40 cm of white
+  // tile between the juice cart and the start of the next department.
+  unit('mur', left, juicerEnd + .40, wall, wall + .12, 2.46),
   unit('planning', board, board + .022, workBack, end, 1.565, Math.PI / 2),
   bench,
   unit('bac', 5.245, binSide - .012, 2.04, 2.548, .985, Math.PI),
-  unit('presse-agrumes', 6.846, 7.53, 3.554, wall, 1.83, 0, [
+  unit('presse-agrumes', 6.846, juicerEnd, 3.554, wall, 1.83, 0, [
     { w: .684, d: .526, height: .73 },
     { w: .531, d: .526, base: .73, height: 1.83 },
   ]),
@@ -132,7 +136,8 @@ const units = [
     { x: .2, z: -.067, w: .49, d: .44, base: top, height: 1.81 },
   ]),
   unit('hobart', .68, 1.432, 3.35, wall, 1.72),
-  unit('armoire', board - .245, board, end + .025, wall, 2.46, Math.PI / 2),
+  // The steel cabinet ends almost flush with the heated case (17:06:16).
+  unit('armoire', board - .245, board, end + .025, wall, hotHeight + .01, Math.PI / 2),
   unit('seau', board + .032, .699, 1.921, 2.413, .627, Math.PI / 2),
   unit('chariot', board + .018, .851, 2.553, 3.042, 1.325, Math.PI / 2),
   unit('extincteur', board, .564, 3.063, 3.314, 1.03, Math.PI / 2),
