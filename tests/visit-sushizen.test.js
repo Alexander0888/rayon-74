@@ -263,6 +263,30 @@ test('bottles and chocolate boxes use the actual shapes, swap compatible formats
   assert.equal(invalid, null);
 });
 
+test('Sushizen rejects incompatible saved seats without replacing the current display', () => {
+  const { editors: [juice, gifts] } = corner();
+  const moet = 'sushi-moet-reserve-1-1', leon = 'sushi-leon-reserve-0-1-1';
+  const red = 'sushi-lait-1-2', gold = 'sushi-or-1-2';
+  const at = (id, yaw = 0) => ({ slot: id + '-slot', yaw });
+  const valid = { [red]: at(gold, Math.PI), [gold]: at(red) };
+  gifts.load(valid);
+  const floor = { x: room.wine.x, z: room.wine.z - 1, yaw: 0 };
+  for (const [record, copies] of [
+    [{ [moet]: at(leon), [leon]: at(moet) }],
+    // A single claim must not silently displace the larger case into a bottle slot.
+    [{ 'sushi-moscato-1-1': at(moet) }],
+    [{ [red]: at(red, Math.PI / 2) }],
+    [{ [leon]: floor, 'copy-case': at(leon) }, { 'copy-case': moet }],
+  ]) {
+    assert.equal(gifts.load(record, copies), false);
+    assert.deepEqual(gifts.record(), valid);
+    assert.equal(gifts.itemById('copy-case'), null);
+  }
+  const apple = 'daval-pomme-1-1', carton = 'daval-carton-d-1-2';
+  assert.equal(juice.load({ [carton]: at(apple), [apple]: at(carton) }), false);
+  assert.deepEqual(juice.record(), {});
+});
+
 test('a floor bottle stays behind when the rack turns; a duplicate can fill its vacant seat without cloning the whole stock', () => {
   const { editors: [editor], manager, root } = corner();
   const i = editor.ids.indexOf('daval-pomme-1-1'), seat = juiceStock.slots[i];

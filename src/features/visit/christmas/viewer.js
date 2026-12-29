@@ -659,6 +659,9 @@ export async function openChristmasViewer(canvas, {
     if (!editing) return false;
     const layout = parseLayout(text, december);
     if (!layout) return false;
+    for (const editor of rackEditors.values()) {
+      if (editor.canLoad && !editor.canLoad(layout.crates, layout.copies)) return false;
+    }
     return applyLayout(layout, null, { importing: true });
   }
   function inspect() {

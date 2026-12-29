@@ -189,7 +189,9 @@ test('December controls respect the device, preserve the lens and distinguish bo
   await button(page, 'Vue libre').tap();
   await chooser.selectOption('exotiques');
   await button(page, 'Vol').tap();
-  await expect.poll(async () => (await sample(page)).eye[0]).toBeCloseTo(roomViews().exotiques.eye[0], 5);
+  // Vue libre and Vol share X. Wait for a rendered flight frame before starting the swipe.
+  await expect.poll(async () => (await sample(page)).eye.slice(0, 2))
+    .toEqual([expect.closeTo(roomViews().exotiques.eye[0], 5), 2.1]);
   const pose = await sample(page);
   await page.mouse.move(512,390);
   await page.mouse.down();

@@ -687,6 +687,18 @@ test('December imports stay local and restores are independent across produce st
   await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
   expect(await saved()).toEqual(draft);
 
+  // A reserve case is taller than the lower shelf. Reject the entire import before changing history.
+  const moet = 'sushi-moet-reserve-1-1', leon = 'sushi-leon-reserve-0-1-1';
+  await upload(JSON.stringify({ ...defaultDecemberLayout(), crates: {
+    [moet]: { slot: leon + '-slot' }, [leon]: { slot: moet + '-slot' },
+  } }));
+  await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
+  expect(await saved()).toEqual(draft);
+  await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+  expect(await saved()).toEqual(defaultDecemberLayout());
+  await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
+  expect(await saved()).toEqual(draft);
+
   // Older December exports have the same revision but a smaller coffee machine.
   const rotated = { x: 18.416, z: 10.41, yaw: -5 * Math.PI / 12 };
   const wine = { x: -2.497, z: 1.372, yaw: Math.PI / 2 };

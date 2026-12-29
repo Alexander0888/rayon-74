@@ -49,7 +49,7 @@ export function assembleCorner(m, plan) {
     root.add(products);
     const editor = createProductEditor({
       root: products, initial: { ...initial, floorY: -.005 }, proxy, ...layout, sizesByType: sizes, templates, bounds: plan.bounds, kind,
-      allowFloor: true, shelfStep: 15, seatFits: fitsSeat, precisePick: true,
+      allowFloor: true, shelfStep: 15, seatFits: fitsSeat, strictSeats: true, precisePick: true,
     });
     const { id, w, d, height } = initial;
     place(id, node, initial, w, d, height, { proxy, follow: editor.setStandPose, type });

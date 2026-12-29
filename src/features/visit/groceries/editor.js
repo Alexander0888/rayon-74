@@ -10,7 +10,7 @@ const one = new THREE.Vector3(1, 1, 1);
 const up = new THREE.Vector3(0, 1, 0);
 
 export function createProductEditor({ root, initial, proxy, slots, pieces: basePieces, sizesByType, templates, bounds, kind,
-  stacking = false, allowFloor = stacking, shelfStep = stacking ? 90 : 45, seatFits, precisePick = false,
+  stacking = false, allowFloor = stacking, shelfStep = stacking ? 90 : 45, seatFits, strictSeats = false, precisePick = false,
 }) {
   const stand = { ...initial };
   const baseIds = basePieces.map(({ id }) => id);
@@ -255,13 +255,30 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
     return index >= 0 ? { id: index, type: pieces[index].type, kind } : null;
   }
 
-  function load(record, definitions = {}) {
+  function readLayout(record, definitions = {}) {
     const requests = copyRequests(baseIds, definitions, record).map((copy) => ({ ...copy, type: basePieces[copy.index].type }));
     const all = [...basePieces, ...requests];
     const next = loadProducts(record, basePieces, slots, stacking, (index, pose) => {
       const { width, depth } = sizesByType[all[index].type];
       return containsFootprint(bounds, { ...pose, w: width, d: depth });
     }, allowFloor, requests);
+    // Resolve the entire rack first. A conflicting claim can move an unlisted
+    // product into a fallback slot that is too small for it.
+    if (strictSeats && !next.every((position, index) => {
+      if (!position) return false;
+      const piece = all[index], saved = record[piece.id];
+      if (!saved) return position.slot === piece.slot;
+      if (position.slot === undefined) return !saved.slot;
+      const seat = slots[position.slot];
+      return seat.id === saved.slot && seatFits(seat, sizesByType[piece.type], position.yaw);
+    })) return null;
+    return { next, requests };
+  }
+
+  function load(record, definitions) {
+    const layout = readLayout(record, definitions);
+    if (!layout) return false;
+    const { next, requests } = layout;
     const kept = requests.filter((_, index) => next[basePieces.length + index]);
     copies = syncCopyNodes(root, copyNodes, kept, (index, id) => {
       const node = pieceTemplate(templates, basePieces[index]).finish(id);
@@ -277,6 +294,7 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
     ids = pieces.map(({ id }) => id);
     boxes = sizes.map(boxFor);
     commit(next.filter(Boolean));
+    return true;
   }
 
   function copyDestination(index, obstacles) {
@@ -299,6 +317,7 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
   refresh();
   return {
     get ids() { return ids; },
+    canLoad: (record, definitions) => !strictSeats || readLayout(record, definitions) !== null,
     kind, standId: stand.id, pick, destination, preview, highlight, commit, step, load, copyDestination,
     itemById: (id) => itemAt(ids.indexOf(id)),
     record: () => productRecord(locations, pieces, slots, stacking),
