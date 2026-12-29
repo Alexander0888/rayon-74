@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Model, cylinder } from '../model.js';
 import { chilledCase, coldWall } from './coldCases.js';
-import { bottles } from './season.js';
 import { quarter, room } from './plan.js';
 
 function sushiCounter(m) {
@@ -61,57 +60,11 @@ function sushiCounter(m) {
   return base;
 }
 
-function wineShelf(m) {
-  const rack = new Model();
-  rack.box(m.frame, [0, 0.7, -0.199], [2.56, 1.4, 0.035]);
-  for (let tier = 0; tier < 3; tier++) {
-    const y = 0.15 + tier * 0.398;
-    rack.box(m.frame, [0, y, 0], [2.56, 0.032, 0.396]);
-    for (let col = 0; col < 5; col++) {
-      const tierGroup = rack.child([(col - 2) * 0.497, y + 0.016, 0.095]);
-      if (col % 2 === 0) bottles(tierGroup, m, 5, 0, 0);
-      else for (let i = -2; i <= 2; i++) {
-        tierGroup.box(m.pack, [i * 0.096, 0.142, 0], [0.092, 0.284, 0.161], undefined, tier ? 0xb03227 : 0xd0b994);
-      }
-    }
-  }
-  for (const x of [-1.274, 0, 1.274]) rack.box(m.frame, [x, 0.619, 0.188], [0.022, 1.238, 0.022]);
-  return rack;
-}
-
-function juiceShelf(m) {
-  const rack = new Model();
-  for (let tier = 0; tier < 3; tier++) {
-    const y = 0.05 + tier * 0.39;
-    rack.box(m.oak, [0, y, 0], [1.10, 0.057, 0.5]);
-    for (const side of [-1, 1]) {
-      rack.box(m.oak, [side * 0.535, y + 0.221, 0], [0.03, 0.389, 0.495]);
-      for (let i = 0; i < (tier ? 1 : 3); i++) {
-        rack.box(m.oak, [0, y + 0.067 + i * 0.092, side * 0.241], [1.07, 0.066, 0.021]);
-      }
-    }
-    for (let i = -4; i <= 4; i++) {
-      const x = i * 0.115;
-      rack.put(cylinder, m.pack, [x, y + 0.149, 0.159], [0.055, 0.242, 0.055], undefined, tier === 2 ? 0xf49514 : 0xbd7821);
-      rack.put(cylinder, m.interior, [x, y + 0.149, 0.159], [0.056, 0.101, 0.056]);
-      rack.put(cylinder, m.pack, [x, y + 0.28, 0.159], [0.033, 0.032, 0.033], undefined, 0xffac3a);
-      rack.put(cylinder, m.cream, [x, y + 0.305, 0.159], [0.026, 0.019, 0.026]);
-    }
-  }
-  rack.box(m.frame, [0, 1.207, -0.237], [1.05, 0.577, 0.03]);
-  m.letters(rack, 'Local', [0, 1.386, -0.212], 0.296, 0.105);
-  return rack;
-}
-
 function booth(m, place, overhead) {
-  const { sushi, ceiling, drinksWidth } = room;
+  const { sushi, ceiling } = room;
   place('sushizen', sushiCounter(m), { ...sushi, x: sushi.x + 0.236 }, 3.47, 3.848, 1.53, { fixed: true });
   place('sushi-drinks', coldWall(m, 0.48, 1.82, 1, ''),
     { x: sushi.x + 1.632, z: sushi.z + 1.997, yaw: quarter }, 0.49, 0.93, 1.82, { fixed: true });
-  place('boissons', chilledCase(m, drinksWidth, 'Boissons'), { x: sushi.x - 2.24, z: sushi.z, yaw: -quarter },
-    drinksWidth, 1.06, 1.59, { fixed: true });
-  place('wine-shelf', wineShelf(m), room.wine, 2.581, 0.469, 1.40, { type: 'wine-shelf' });
-  place('juice-shelf', juiceShelf(m), room.juice, 1.10, 0.501, 1.499);
   const top = new Model();
   const canopy = top.child([sushi.x, 0, sushi.z], [0, quarter, 0]);
   canopy.box(m.satin, [0, 2.339, 0.192], [1.47, 0.398, 1.13]);

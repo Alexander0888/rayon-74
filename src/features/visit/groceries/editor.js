@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { containsFootprint, overlapsFootprint, worldOffset } from '../floorGeometry.js';
+import { containsFootprint, localOffset, overlapsFootprint, worldOffset } from '../floorGeometry.js';
 import { copyRequests, nearbyPose, syncCopyNodes } from '../sceneCopies.js';
 import { loadProducts, moveProduct, originalProducts, productPoses, productRecord } from './arrangement.js';
 import { visibleLeaf } from './herbPicking.js';
@@ -10,7 +10,7 @@ const one = new THREE.Vector3(1, 1, 1);
 const up = new THREE.Vector3(0, 1, 0);
 
 export function createProductEditor({ root, initial, proxy, slots, pieces: basePieces, sizesByType, templates, bounds, kind,
-  stacking = false, allowFloor = stacking, shelfStep = stacking ? 90 : 45, seatFits,
+  stacking = false, allowFloor = stacking, shelfStep = stacking ? 90 : 45, seatFits, precisePick = false,
 }) {
   const stand = { ...initial };
   const baseIds = basePieces.map(({ id }) => id);
@@ -131,7 +131,16 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
       if (index === except) continue;
       localRay.copy(ray).applyMatrix4(inverses[index]);
       if (!localRay.intersectBox(boxes[index], point)) continue;
-      const distance = point.applyMatrix4(matrices[index]).distanceTo(ray.origin);
+      let distance = point.applyMatrix4(matrices[index]).distanceTo(ray.origin);
+      // A bottle's shoulder leaves room to see (and select) the row behind.
+      if (precisePick && distance < limit) {
+        caster.ray.copy(ray);
+        hits.length = 0;
+        if (index < basePieces.length) stock.raycast(index, caster, hits);
+        else caster.intersectObject(copies[index - basePieces.length], true, hits);
+        distance = Infinity;
+        for (const hit of hits) if (hit.object.material.depthWrite) distance = Math.min(distance, hit.distance);
+      }
       if (distance >= limit) continue;
       limit = distance;
       best = { item: itemAt(index), distance };
@@ -144,7 +153,8 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
     let hit;
     slots.forEach((seat, index) => {
       if (!localRay.intersectPlane(seatPlanes[index], point)) return;
-      const dx = Math.abs(point.x - seat.x), dz = Math.abs(point.z - seat.z) / Math.cos(seat.slope);
+      const delta = localOffset(seat, point.x, point.z);
+      const dx = Math.abs(delta.x), dz = Math.abs(delta.z) / Math.cos(seat.slope);
       const within = seat.radius ? Math.hypot(dx, dz) <= seat.radius : dx <= seat.halfWidth && dz <= seat.halfDepth;
       const distance = localRay.origin.distanceTo(point);
       if (!within || distance > limit) return;
@@ -155,7 +165,9 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
   }
 
   function footprint(index, pose) {
-    return { ...pose, w: sizes[index].width, d: sizes[index].depth };
+    // The radius in an olive pack describes one fruit, not the container.
+    const { width, depth, footprintRadius: radius } = sizes[index];
+    return { ...pose, w: width, d: depth, ...(radius && { radius }) };
   }
 
   function floorFits(index, target, obstacles = [], arrangement = locations) {
@@ -191,8 +203,13 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
     if (seat) {
       if (blocked(seat.distance)) return null;
       const from = locations[index];
-      const yaw = from.slot === undefined ? (from.yaw - stand.yaw) % (Math.PI * 2) : from.yaw;
-      return checkedMove(moveProduct(locations, index, { slot: seat.slot, yaw }, stacking, allowFloor, stand.yaw), obstacles);
+      const facing = stand.yaw + (slots[seat.slot].yaw ?? 0);
+      let yaw = from.slot === undefined ? (from.yaw - facing) % (Math.PI * 2) : from.yaw;
+      if (from.slot === undefined && sizes[index].shelfStep) {
+        const step = sizes[index].shelfStep * Math.PI / 180;
+        yaw = Math.round(yaw / step) * step;
+      }
+      return checkedMove(moveProduct(locations, index, { slot: seat.slot, yaw }, stacking, allowFloor, facing), obstacles);
     }
     if (!allowFloor || !ray.intersectPlane(ground, point)) return null;
     const distance = point.distanceTo(ray.origin);
@@ -231,7 +248,7 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
 
   function step(index) {
     if (locations[index].slot === undefined) return 15;
-    return shelfStep;
+    return sizes[index].shelfStep ?? shelfStep;
   }
 
   function itemAt(index) {
@@ -268,7 +285,7 @@ export function createProductEditor({ root, initial, proxy, slots, pieces: baseP
       const occupied = new Set(locations.map(({ slot }) => slot));
       const vacant = slots.flatMap((seat, slot) => {
         if (occupied.has(slot) || seatFits && !seatFits(seat, sizes[index], location.yaw)) return [];
-        const pose = { ...worldOffset(stand, seat.x, seat.z), y: seat.y, yaw: origin.yaw };
+        const pose = { ...worldOffset(stand, seat.x, seat.z), y: seat.y, yaw: stand.yaw + (seat.yaw ?? 0) + location.yaw };
         if (seatFits && !clearsShelf(footprint(index, pose), poses)) return [];
         const distance = Math.hypot(origin.x - pose.x, (origin.y - seat.y) * 1.8, origin.z - pose.z);
         return [{ slot: seat.id, distance }];

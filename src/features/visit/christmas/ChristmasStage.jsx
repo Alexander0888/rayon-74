@@ -107,7 +107,7 @@ function ObjectToolbar({ selection, viewer, onDuplicate }) {
   const label = departmentVisit.productSelection[kind]?.label ?? (crate ? departmentVisit.crateSelection : copy.selection);
   const crateName = departmentVisit.crateTypes[type] ?? departmentVisit.pearTypes[type] ?? departmentVisit.vegetableTypes[type];
   const name = kind === 'fixture' ? (type === 'fence' ? departmentVisit.fenceName((source ?? id).slice(-2)) : departmentVisit.fixtureTypes[type]) :
-    crate ? crateName : departmentVisit.pastryTypes[type] ?? departmentVisit.oliveTypes[type] ?? herbById[type]?.name ?? copy.objects[type];
+    crate ? crateName : departmentVisit.sushiProducts[type] ?? departmentVisit.pastryTypes[type] ?? departmentVisit.oliveTypes[type] ?? herbById[type]?.name ?? copy.objects[type];
   return (
     <div className="noel-object-toolbar" role="group" aria-label={label}>
       <div className="noel-object-name" title={name}>
@@ -522,7 +522,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                   <button type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm('restore')}>
                     <RotateCcw size={16} aria-hidden="true" />{scene.restore}
                   </button>
-                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', ...(december ? ['restoreChoux', 'restoreSoleil', 'restoreTropical', 'restoreBerries', 'restoreClementines', 'restoreAgrumes', 'restoreBulbes'] : []),
+                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', ...(december ? ['restoreChoux', 'restoreSoleil', 'restoreTropical', 'restoreBerries', 'restoreClementines', 'restoreAgrumes', 'restoreBulbes', 'restoreJus', 'restoreCoffrets'] : []),
                     'restoreGroceries', 'restorePastry'].map((action) => (
                     <button key={action} type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm(action)}>
                       <RotateCcw size={16} aria-hidden="true" />{scene[action]}

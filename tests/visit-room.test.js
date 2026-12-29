@@ -6,7 +6,7 @@ import { cakeCounter, caseEnds, refrigeratedStand } from '../src/features/visit/
 import { carrotStand, rackCells } from '../src/features/visit/carrot/layout.js';
 import { createCameraNavigation } from '../src/features/visit/christmas/cameraNavigation.js';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
-import { worldOffset } from '../src/features/visit/floorGeometry.js';
+import { halfExtents, worldOffset } from '../src/features/visit/floorGeometry.js';
 import { roomPlan, inRoom, room, roomViews } from '../src/features/visit/room/plan.js';
 import { decemberVisit } from '../src/content/fr.js';
 
@@ -29,8 +29,10 @@ test('the threshold stays the origin and changing the tile only adjusts measured
     assert.equal(rackCells(plan.stands['pear-stand'][3]).length, 24);
     near(plan.fruitEnd - plan.citrus, 4.90);
     near(plan.pastry.z + refrigeratedStand.d / 2, plan.face);
-    near(plan.sushi.z - plan.drinksWidth / 2 - (plan.juice.z + 0.501 / 2), 0.0185);
-    assert.ok(plan.juice.x + 1.10 / 2 < plan.wine.x - 2.581 / 2);
+    const corner = halfExtents(plan.juice, plan.juice.yaw);
+    near(plan.wine.z - plan.wine.d / 2 - plan.appleFace, 3.08 * tile);
+    assert.ok(plan.sushiFixtures.cooler.z - plan.drinksWidth / 2 > plan.juice.z + corner.z);
+    assert.ok(plan.juice.x + corner.x < plan.wine.x - plan.wine.w / 2);
     near(plan.stands.citrus[2], Math.PI);
     near(plan.stands.berries[2], 0);
     near(plan.stands.mandarins[2], Math.PI / 2);

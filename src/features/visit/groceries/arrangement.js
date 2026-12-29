@@ -51,13 +51,13 @@ export function moveProduct(locations, index, target, stacking, allowFloor = sta
 }
 
 export function productPoses(stand, slots, locations, sizes) {
-  const poses = locations.map(({ x, z, yaw }) => ({ x, z, y: 0.002, yaw, slope: 0 }));
+  const poses = locations.map(({ x, z, yaw }) => ({ x, z, y: stand.floorY ?? 0.002, yaw, slope: 0 }));
   for (const [slotIndex, stack] of orderedStacks(locations)) {
-    const { x, z, y, slope } = slots[slotIndex];
+    const { x, z, y, slope, yaw = 0 } = slots[slotIndex];
     const point = worldOffset(stand, x, z);
     let surface = y;
     for (const index of stack) {
-      poses[index] = { ...point, y: surface, yaw: stand.yaw + locations[index].yaw, slope };
+      poses[index] = { ...point, y: surface, yaw: stand.yaw + yaw + locations[index].yaw, slope };
       surface += sizes[index].height;
     }
   }

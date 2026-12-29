@@ -34,6 +34,7 @@ import { createIslands } from './islands.js';
 import { seasonalStand } from './season.js';
 import { loadPrimeurs } from './primeurs/display.js';
 import { prepareLighting } from './lighting.js';
+import { createSushiCorner } from './sushizen/display.js';
 import { perimeter } from './perimeter.js';
 import { decemberFocusObjects } from './focusObjects.js';
 export { visibleObstruction } from '../focus/targets.js';
@@ -117,13 +118,16 @@ export async function createDepartment(materials, renderer, signal) {
     const fruit = await loadExotics(materials, renderer, signal, m);
     if (!fruit) return null;
     floorDetails(islands.fixtures, m, fruit);
+    const sushi = await createSushiCorner(materials, m, renderer, signal, room);
+    if (!sushi) return null;
+    sections.push(sushi);
     const corner = new THREE.Group();
     corner.name = 'Rayon 74 • Décembre';
     const { fixtures, place } = roomFixtures(corner);
     for (const section of sections) {
       corner.add(section.root);
       for (const spec of section.fixtures) {
-        if (section !== islands) {
+        if (section !== islands && section !== sushi) {
           const { x, z, yaw } = inRoom(spec, section === bakery);
           spec.node.position.set(x, 0, z);
           spec.node.rotation.y = yaw;
