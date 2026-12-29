@@ -352,6 +352,9 @@ export const decemberVisit = {
   restoreSoleilHelp: 'Replacer les douze caisses et les douze demi-caisses entre les courgettes et les tomates.',
   restoreBerries: 'Rétablir les caisses de baies, de raisins et de kakis',
   restoreBerriesHelp: 'Replacer les dix-sept caisses et les deux demi-caisses du côté des baies.',
+  restoreTakeAway: 'Rétablir les salades à emporter',
+  restoreTakeAwayHelp: 'Replacer les bols et les barquettes de la vitrine Salades et retirer leurs copies.',
+  stack: 'Empiler',
   restoreChoux: 'Rétablir les caisses du stand de choux',
   restoreChouxHelp: 'Remettre les treize caisses et les dix demi-caisses à leur place sur le présentoir.',
   restorePears: 'Rétablir les caisses de pommes et de poires',
@@ -480,6 +483,15 @@ export const decemberVisit = {
     ilotEmporter: 'Îlot à emporter',
     facadeEmporter: 'Depuis la balance',
     saladesEmporter: 'Salades à emporter',
+    rayonSalades: 'Salades • Les quatre niveaux',
+    duoSalades: 'Rampon et La Bianca',
+    rampon: 'Salade de rampon & lard',
+    laBianca: 'La Bianca',
+    bordSalades: 'Salades • À travers la vitre',
+    etiquetteSalades: 'Salades • Étiquettes',
+    pileRampon: 'Salades • Pile de rampon',
+    derriereBarquettes: 'La Bianca • Derrière les barquettes',
+    hautSalades: 'Salades • Étagère du haut',
     entreeAtelier: 'Entrée de l’atelier',
     fondAtelier: 'Fond de l’atelier',
     depuisAtelier: 'Depuis l’atelier',
@@ -650,6 +662,12 @@ export const decemberVisit = {
   },
 };
 
+function saladName({ type, variant }) {
+  if (type === 'square') return 'Barquette carrée';
+  if (type === 'avocado') return 'Barquette rectangulaire';
+  return (type === 'rampon' ? 'Rampon & lard' : 'La Bianca') + ' · ' + (variant + 1);
+}
+
 export const departmentVisit = {
   title: 'Visite du rayon',
   draftTitle: 'Visite virtuelle en développement',
@@ -749,6 +767,18 @@ export const departmentVisit = {
   cratePlaceHelp: 'Visez une case ou le sol. Sur une autre caisse, les deux échangent leur place.',
   cratePlaceBlocked: 'Choisissez une case de la grille ou une place libre au sol.',
   productSelection: {
+    'takeaway-salad': {
+      label: 'Article sélectionné',
+      name: saladName,
+      help: 'Choisissez un article à échanger ou un cercle libre.',
+      blocked: 'Emplacement incompatible. Choisissez une autre place dans cette vitrine.',
+      preview({ stacking, action, targetItem }) {
+        if (action === 'swap') return 'Échanger avec ' + saladName(targetItem);
+        if (action === 'move') return 'Déposer à la place libre';
+        if (action === 'stack') return 'Poser sur ' + saladName(targetItem);
+        if (stacking) return 'Posez le bol sur un couvercle entouré de vert.';
+      },
+    },
     'olive-pack': {
       label: 'Barquette sélectionnée',
       help: 'Visez une pile, une place libre sur le présentoir ou le sol.',

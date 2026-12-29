@@ -34,6 +34,7 @@ import { createIslands } from './islands.js';
 import { seasonalStand } from './season.js';
 import { loadPrimeurs } from './primeurs/display.js';
 import { prepareLighting } from './lighting.js';
+import { createSaladSection } from './takeAway/saladEditor.js';
 import { placeTakeAway } from './takeAway/display.js';
 import { perimeter } from './perimeter.js';
 import { decemberFocusObjects } from './focusObjects.js';
@@ -141,6 +142,10 @@ export async function createDepartment(materials, renderer, signal) {
     seasonalStand(m, place, overhead);
     perimeter(m, place, overhead);
     const constrainFree = placeTakeAway(materials, m, place, overhead, room);
+    const cabinet = fixtures.find(f => f.id === 'traiteur');
+    const takeaway = createSaladSection(room.takeAway, cabinet.proxy, m);
+    corner.add(takeaway.root);
+    sections.push(takeaway);
     if (!await buildExit({ corner, place, overhead, room }, materials, m, renderer, signal)) return null;
     place(filets.id, bags, basketPose(room), 2 * filets.radius, 2 * filets.radius, filets.height, { radius: filets.radius });
     const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets, fruit);
@@ -152,6 +157,7 @@ export async function createDepartment(materials, renderer, signal) {
         return [exotic, ...islands.hudSources, ...carrots.crates.hudSources, ...salads.editors.flatMap((editor) => editor.hudSources)];
       },
       prepareView(camera, fog) {
+        takeaway.prepareView(camera, renderer.domElement.height);
         const { x, y, z } = camera.position;
         // Keep the islands legible when the free camera pulls back above or outside the room.
         const dx = Math.max(room.bounds.left - x, x - room.bounds.right, 0);

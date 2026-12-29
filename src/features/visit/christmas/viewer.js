@@ -65,7 +65,7 @@ export async function openChristmasViewer(canvas, {
   let editing = false;
   let location = december ? startSpot : showDepartment ? 'cart' : 'noel';
   let items = storage.state.christmas ?? originalItems(), selected = null, moving = false, proposed = null, boards = [];
-  let placementBlocked = false;
+  let placementBlocked = false, stacking = false;
   let frame = 0, last = 0, ready = false, disposed = false, mode = 'free', adjusted = false;
   let gesture = null, bumpTime = -Infinity;
   const raycaster = new THREE.Raycaster(), point = new THREE.Vector2();
@@ -377,7 +377,7 @@ export async function openChristmasViewer(canvas, {
     const active = placing() || Boolean(proposed);
     inventory.highlight(selected?.kind ? null : proposed || selected, active);
     for (const editor of rackEditors.values()) {
-      editor.highlight(selected?.kind === editor.kind ? selected.id : undefined, proposed, active);
+      editor.highlight(selected?.kind === editor.kind ? selected.id : undefined, proposed, active, stacking);
     }
     fixtures.highlight(selected?.kind === 'fixture' ? selected.id : undefined, proposed, active);
   }
@@ -389,7 +389,8 @@ export async function openChristmasViewer(canvas, {
     const step = crateEditor(selected)?.step(selected.id);
     const key = selectionKey();
     const isCopy = Boolean(key?.kind && Object.hasOwn(storage.state.copies, key.id));
-    onSelection(selected ? { ...selected, moving: placing(), placementBlocked, step, isCopy } : null);
+    onSelection(selected ? { ...selected, moving: placing(), placementBlocked, step, isCopy,
+      stacking, action: proposed?.action, targetItem: proposed?.targetItem } : null);
     requestDraw();
   }
   function clearPreview() {
@@ -405,12 +406,13 @@ export async function openChristmasViewer(canvas, {
   function select(item) {
     clearPreview();
     selected = editing ? item : null;
-    moving = placementBlocked = false;
+    moving = placementBlocked = stacking = false;
     sendSelection();
   }
-  function aimForPlacement() {
+  function aimForPlacement(stack = false) {
     if (!editing || !selected || placing()) return;
     moving = true;
+    stacking = stack;
     placementBlocked = false;
     if (!selected.kind) boards = placementSurfaces(items, selected.id, placeableBoards());
     sendSelection();
@@ -492,6 +494,13 @@ export async function openChristmasViewer(canvas, {
     if (!Object.hasOwn(layout.copies, id)) return;
     const excluded = new Set([id]);
     const field = kind === 'fixture' ? 'fixtures' : 'crates';
+    const editor = crateEditor(selected);
+    if (editor?.removeCopy) {
+      const positions = editor.removeCopy(selected.id);
+      const crates = { ...withoutEntries(layout.crates, new Set(editor.ids)), ...positions };
+      applyLayout({ ...layout, crates, copies: withoutEntries(layout.copies, excluded) }, null);
+      return;
+    }
     const christmas = kind === 'fixture' ? itemsAfterFixtureRemoval(id) : items;
     applyLayout({
       ...layout, [field]: withoutEntries(layout[field], excluded), copies: withoutEntries(layout.copies, excluded),
@@ -660,6 +669,9 @@ export async function openChristmasViewer(canvas, {
     if (!editing) return false;
     const layout = parseLayout(text, december);
     if (!layout) return false;
+    for (const editor of rackEditors.values()) {
+      if (editor.accepts && !editor.accepts(layout.crates, layout.copies)) return false;
+    }
     return applyLayout(layout, null, { importing: true });
   }
   function inspect() {
@@ -718,7 +730,7 @@ export async function openChristmasViewer(canvas, {
         cratesBlock(ray, distance, editor ?? id) ||
         Boolean(prop && prop.distance < distance - .003);
       const obstacles = placementObstacles(selected);
-      return editor ? editor.destination(ray, id, blocked, obstacles) :
+      return editor ? editor.destination(ray, id, blocked, obstacles, stacking) :
         fixtures.destination(ray, id, blocked, obstacles, grip);
     }
     const target = placementOnRay(ray, boards, selected, bounds);
@@ -728,6 +740,7 @@ export async function openChristmasViewer(canvas, {
     return target;
   }
   function hover(e) {
+    const previous = proposed;
     const target=targetFor(e, gesture?.grip);
     if (!target) clearPreview();
     proposed=target;
@@ -741,8 +754,10 @@ export async function openChristmasViewer(canvas, {
       } else inventory.preview(target);
     }
     highlight();
-    if (target && placementBlocked) {
-      placementBlocked=false;
+    const blocked = !target && selected?.kind === 'takeaway-salad';
+    if ((target && placementBlocked) || (blocked && !placementBlocked) ||
+        previous?.action !== target?.action || previous?.other !== target?.other) {
+      placementBlocked = blocked;
       sendSelection();
     }
     requestDraw();
@@ -778,6 +793,7 @@ export async function openChristmasViewer(canvas, {
       pressedAt: e.timeStamp,
       inspect: focus && !editing && mode !== 'top' && e.isPrimary && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
         focus.pick(ray, e.pointerType) };
+    if (moving && e.pointerType === 'touch' && selected?.kind === 'takeaway-salad') hover(e);
     if (grabbingFilm) film.grab(filmHit.uv);
     if (drag || grabbingFilm) orbit.enabled = false;
     if (drag || grabbingFilm || mode === 'walk') canvas.setPointerCapture(e.pointerId);
@@ -805,6 +821,9 @@ export async function openChristmasViewer(canvas, {
       else if (startedDrag) sendSelection();
       if (!current.hit.kind) boards = placementSurfaces(items, selected.id, placeableBoards());
       hover(e);
+    } else if (current.placement && proposed?.action && current.moved) {
+      clearPreview();
+      sendSelection();
     } else if (mode === 'walk' && current.moved) {
       navigation.look(dx, dy);
       requestDraw();
@@ -860,7 +879,10 @@ export async function openChristmasViewer(canvas, {
     if (pointer !== undefined && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
     orbit.enabled = mode !== 'walk' && mode !== 'fly';
     clearPreview();
-    if (dragged) sendSelection();
+    if (dragged || (moving && selected?.kind === 'takeaway-salad')) {
+      if (selected?.kind === 'takeaway-salad') placementBlocked = false;
+      sendSelection();
+    }
     else {
       highlight();
       requestDraw();
@@ -1210,6 +1232,7 @@ export async function openChristmasViewer(canvas, {
       restorePears: () => resetCrates('pear-crate', 'pear-half-crate'),
       restoreCarrots: () => resetCrates('crate'),
       restoreSalads: () => resetCrates('salad-crate', 'mushroom-crate'),
+      restoreTakeAway: () => resetCrates('takeaway-salad'),
       restoreGroceries: () => resetCrates('olive-pack', 'herb-bunch'),
       restorePastry: () => resetCrates('chilled-pastry', 'counter-pastry'),
       empty: () => { if (editing) commitItems([], null); },

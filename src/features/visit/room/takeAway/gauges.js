@@ -1,9 +1,10 @@
 import { cylinder, lathe } from '../../model.js';
+import { bowlSize } from '../saladBowls/dimensions.js';
 import { panelJoints, saladBay, saladShelves } from './shelves.js';
 
 // Temporary envelopes only. One support step, not one full closed height,
 // between successive bowls. The raised centre fits inside the foot above.
-export const bowlGauge = { diameter: .186, height: .0586, step: .052 };
+export const bowlGauge = { diameter: bowlSize.diameter, height: bowlSize.height, step: bowlSize.stackStep };
 const { height, step, diameter } = bowlGauge;
 const body = lathe([[0,.0076], [.078,.0076], [.078,0], [.0815,0], [.082,.002],
   [.089,.049], [.089,.05], [0,.05]], 24);
@@ -37,19 +38,23 @@ export function gaugeLayout() {
   return checks;
 }
 
-export function gauges(model, m) {
-  for (const { level, u, depth, kind, count, w, d, h } of gaugeLayout()) {
+export function trayGauge(item, m, { w, d, h, kind }) {
+  item.box(m.frame, [0, (h - .012) / 2, 0], [w - .010, h - .012, d - .010]);
+  item.box(m.pack, [0, h - .006, 0], [w, .012, d], undefined, kind === 'avocado' ? 0x758069 : 0x948f83);
+}
+
+export function gauges(model, m, remaining) {
+  for (const { level, u, depth, kind, count, w, d, h } of remaining) {
     const item = model.child([u, level.y, -depth]);
     if (kind === 'bowl') {
       for (let k = 0; k < count; k++) {
         item.put(body, m.gauge, [0, k * step, 0], undefined, undefined, 0xab8055);
-        item.put(lid, m.cream, [0, k * step, 0]);
+        item.put(lid, m.gauge, [0, k * step, 0], undefined, undefined, 0x8e897d);
       }
     } else if (kind === 'cup') {
       item.put(cylinder, m.gauge, [0, h / 2, 0], [w / 2, h, d / 2], undefined, 0xcf905b);
     } else {
-      item.box(m.frame, [0, (h - .012) / 2, 0], [w - .010, h - .012, d - .010]);
-      item.box(m.pack, [0, h - .006, 0], [w, .012, d], undefined, kind === 'avocado' ? 0x879277 : 0xd7cfbe);
+      trayGauge(item, m, { w, d, h, kind });
     }
   }
 }

@@ -1,0 +1,111 @@
+import { Box3, Frustum, Group, InstancedMesh, Matrix4, Vector3 } from 'three';
+import { caseProfile, saladShelves } from './shelves.js';
+import { bowlSize } from '../saladBowls/dimensions.js';
+
+// Restrict the draw batches, not the editor stock. The latter keeps all
+// physical indices, part matrices and picking surfaces in their original order.
+export function saladVisibility(root, stock, pieces) {
+  const layer = new Group();
+  root.add(layer);
+  const batches = [], references = new Map();
+  for (let i = 0; i < pieces.length; i++) {
+    stock.forEachInstance(i, (mesh, slot) => {
+      if (!mesh.geometry.userData.detailOffsets) return;
+      if (!references.has(mesh)) references.set(mesh, []);
+      references.get(mesh)[slot] = i;
+    });
+  }
+  for (const [source, indices] of references) {
+    const geometry = source.geometry;
+    const stops = [...geometry.userData.detailOffsets, geometry.index.count];
+    const filling = !!geometry.attributes.salad;
+    const levels = [0,1,2].map(level => {
+      // Share both the vertex and index buffers. The range is set at draw
+      // time, exactly as in the original unsplit stock.
+      const mesh = new InstancedMesh(geometry, source.material, indices.length);
+      mesh.renderOrder = source.renderOrder;
+      mesh.receiveShadow = source.receiveShadow;
+      mesh.frustumCulled = false;
+      mesh.onBeforeRender = () => geometry.setDrawRange(stops[level], stops[level+1]-stops[level]);
+      mesh.count = 0;
+      layer.add(mesh);
+      return mesh;
+    });
+    source.visible = false;
+    batches.push({ source, filling, indices, levels, revision: -1 });
+  }
+
+  const clip = new Matrix4(), toLocal = new Matrix4(), frustum = new Frustum();
+  const eye = new Vector3(), position = new Vector3(), box = new Box3();
+  const detail = new Int8Array(pieces.length), buried = new Uint8Array(pieces.length);
+  const r = bowlSize.diameter / 2 + .001;
+  const h = bowlSize.height + .001;
+  const stockBounds = new Box3(new Vector3(.47,.55,-.97), new Vector3(1.88,1.45,-.04));
+  const decks = [...saladShelves, { y: caseProfile.height, lip: caseProfile.fascia }];
+
+  // Hide a bowl only if rays to its entire box cross a solid shelf.
+  // A conservative, inscribed rectangle excludes both mitres and the niche.
+  function underShelf() {
+    for (const { y, lip } of decks) {
+      if (eye.y <= y + .03 || box.max.y >= y - .001) continue;
+      const t = (eye.y - y) / (eye.y - box.max.y);
+      const s = (eye.y - y) / (eye.y - box.min.y);
+      const at = (p, q) => Math.min(p + t * (q - p), p + s * (q - p));
+      if (at(eye.x,box.min.x) > .415 && at(-eye.x,-box.max.x) > -5.68 &&
+          at(-eye.z,-box.max.z) > lip+.003 && at(eye.z,box.min.z) > -.902) return true;
+    }
+    return false;
+  }
+
+  function update(camera, bufferHeight, matrices, positions) {
+    camera.updateMatrixWorld();
+    toLocal.copy(root.matrixWorld).invert();
+    eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toLocal);
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(root.matrixWorld);
+    frustum.setFromProjectionMatrix(clip);
+    layer.visible = frustum.intersectsBox(stockBounds);
+    if (!layer.visible) return;
+    const pixels = .5 * bowlSize.diameter * bufferHeight * camera.projectionMatrix.elements[5];
+    for (let i = 0; i < pieces.length; i++) {
+      position.setFromMatrixPosition(matrices[i]);
+      box.min.set(position.x-r,position.y-.001,position.z-r);
+      box.max.set(position.x+r,position.y+h,position.z+r);
+      const width = pixels / Math.max(.001,eye.distanceTo(position)-.05);
+      detail[i] = !frustum.intersectsBox(box) || underShelf() ? -1 : width > 258 ? 0 : width > 88 ? 1 : 2;
+      buried[i] = positions.some(p => p.slot === positions[i].slot && p.layer > positions[i].layer);
+    }
+    for (const batch of batches) {
+      const { source, indices, levels, filling } = batch;
+      const changed = batch.revision !== source.instanceMatrix.version;
+      batch.revision = source.instanceMatrix.version;
+      for (const mesh of levels) {
+        mesh.userData.previousCount = mesh.count;
+        mesh.count = 0;
+      }
+      const src = source.instanceMatrix.array;
+      for (let slot = 0; slot < indices.length; slot++) {
+        const i = indices[slot];
+        if (detail[i] < 0) continue;
+        const level = filling && buried[i] ? 2 : detail[i];
+        const mesh = levels[level];
+        const dst = mesh.count++;
+        const previous = mesh.userData.slots ??= [];
+        if (!changed && previous[dst] === slot) continue;
+        previous[dst] = slot;
+        const array = mesh.instanceMatrix.array;
+        for (let k=0; k<16; k++) array[dst*16+k] = src[slot*16+k];
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.boundingSphere = null;
+      }
+      for (const mesh of levels) {
+        if (mesh.userData.previousCount !== mesh.count) mesh.boundingSphere = null;
+        mesh.visible = !!mesh.count;
+      }
+    }
+  }
+  function dispose() {
+    layer.removeFromParent();
+    for (const mesh of layer.children) mesh.dispose();
+  }
+  return { update, dispose };
+}

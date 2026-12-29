@@ -624,7 +624,8 @@ test('December navigation preserves the previous layout', async ({ page }, info)
       'auberginesViolettes', 'poivrons', 'poivronsRouges', 'padron', 'tomates', 'tomatesGrappe', 'tomatesAnciennes',
       'tomatesDatterini', 'tomatesCerises', 'paniersDeChoux', 'cimeDiRapa',
       'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter',
-      'ilotEmporter', 'facadeEmporter', 'saladesEmporter', 'entreeAtelier', 'fondAtelier', 'depuisAtelier', 'sortieAtelier', 'gifts',
+      'ilotEmporter', 'facadeEmporter', 'saladesEmporter', 'rayonSalades', 'duoSalades', 'rampon', 'laBianca',
+      'bordSalades', 'etiquetteSalades', 'pileRampon', 'derriereBarquettes', 'hautSalades', 'entreeAtelier', 'fondAtelier', 'depuisAtelier', 'sortieAtelier', 'gifts',
       'champignons', 'champignonsEtCourges', 'courges',
       'tropical', 'fruitsDepuisCharrette', 'fruitsDepuisBalance', 'paniersExotiques', 'avocats', 'avocatsDuo',
       'mangues', 'manguePremium', 'physalis', 'melonsEtLitchis', 'litchis', 'kiwis', 'kiwisRouges', 'plantains',
@@ -677,6 +678,101 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   await expect(page.getByText('Ouvrir le plan de décembre')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ancienne visite avec statistiques' })).toBeVisible();
   await operations.click();
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
+
+test('December Take Away exchanges visible bowls through the glass and restores only this case', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const { previous, errors } = await prepareDecemberTour(page);
+  const touch = info.project.use.hasTouch;
+  const view = 'rayonSalades';
+  const spot = roomViews()[view];
+  const button = name => page.getByRole('button', { name, exact: true });
+  const canvas = page.locator('canvas.noel-canvas');
+  const ready = () => expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  const name = page.locator('.noel-object-name strong');
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('rayon74.visit-layout.december-2026')));
+  const upload = async layout => {
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'decembre.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(layout)),
+    });
+    await confirm(page, 'Importer la disposition');
+  };
+  await page.goto('/#/visit/decembre?vue=' + view);
+  await ready();
+  // Project from the published lens rather than guessing device pixels.
+  const { PerspectiveCamera, Vector3 } = await import('three');
+  async function front(column) {
+    const box = await canvas.boundingBox();
+    const aspect = box.width / box.height;
+    const eye = new Vector3(...spot.eye), target = new Vector3(...spot.target);
+    const fit = 360 / Math.PI * Math.atan(spot.frameWidth / (2 * eye.distanceTo(target) * aspect));
+    const camera = new PerspectiveCamera(Math.min(122,Math.max(spot.fov,fit)), aspect, .023, 68);
+    camera.position.copy(eye);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const point = new Vector3(eye.x + .5 - .2 * column, .659, eye.z + 1.398).project(camera);
+    return [box.x + (1+point.x)*box.width/2, box.y + (1-point.y)*box.height/2];
+  }
+  const choose = async i => {
+    const point = await front(i);
+    if (touch) await page.touchscreen.tap(...point);
+    else await page.mouse.click(...point);
+  };
+  await choose(0);
+  await expect(page.locator('.noel-page')).not.toHaveAttribute('data-focus', /.+/);
+  await expect(name).toHaveCount(0);
+  await button('Mode déplacement').click();
+  const legacy = { ...defaultDecemberLayout(), crates: {
+    [saladIds[0]]: { slot: saladSlots[1].id, yaw: 0 }, [saladIds[1]]: { slot: saladSlots[0].id, yaw: 0 },
+  } };
+  await upload(legacy);
+  for (const [i,title] of ['Rampon & lard · 2', 'La Bianca · 3', 'Rampon & lard · 1',
+    'La Bianca · 2', 'La Bianca · 1', 'Rampon & lard · 3'].entries()) {
+    await choose(i);
+    await expect(name).toHaveText(title);
+  }
+  async function exchange(a,b) {
+    if (touch) {
+      await choose(a);
+      await button('Déplacer').tap();
+      await choose(b);
+    } else {
+      await page.mouse.move(...await front(a));
+      await page.mouse.down();
+      await page.mouse.move(...await front(b),{steps:5});
+      await expect(page.locator('.noel-placement-note').filter({ hasText: 'Échanger avec' })).toBeVisible();
+      await page.mouse.up();
+    }
+  }
+  await exchange(0,1);
+  const first = await saved();
+  expect(first.crates['takeaway-rampon-002'].slot).toBe('ta-deck-2-1:2');
+  expect(first.crates['takeaway-bianca-002'].slot).toBe('ta-deck-1-1:2');
+  await exchange(1,2);
+  const next = await saved();
+  expect(next.crates['takeaway-rampon-002'].slot).toBe('ta-deck-3-1:2');
+  expect(next.crates['takeaway-rampon-004'].slot).toBe('ta-deck-2-1:2');
+  await button('Annuler la dernière modification').click();
+  expect(await saved()).toEqual(first);
+  await button('Rétablir la modification annulée').click();
+  expect(await saved()).toEqual(next);
+  await upload({ ...next, crates: { ...next.crates, 'takeaway-rampon-004': { slot:'ta-deck-3-1:2' } } });
+  await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
+  expect(await saved()).toEqual(next);
+  await page.reload();
+  await ready();
+  await button('Mode déplacement').click();
+  await choose(2);
+  await expect(name).toHaveText('Rampon & lard · 2');
+  await page.getByLabel('Actions de la scène', { exact: true }).click();
+  const reset = 'Rétablir les salades à emporter';
+  await button(reset).click();
+  await confirm(page,reset);
+  expect(await saved()).toEqual(legacy);
+  await button('Annuler la dernière modification').click();
+  expect(await saved()).toEqual(next);
   expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
   expect(errors).toEqual([]);
 });

@@ -10,6 +10,7 @@ import { roomFixtures } from '../src/features/visit/room/kit.js';
 import { roomPlan, roomViews } from '../src/features/visit/room/plan.js';
 import { placeTakeAway } from '../src/features/visit/room/takeAway/display.js';
 import { charcuterie, inTakeAway, sectionPose } from '../src/features/visit/room/takeAway/layout.js';
+import { fixedGauges, sampleSlots } from '../src/features/visit/room/takeAway/saladSample.js';
 import { bowlGauge, gaugeLayout } from '../src/features/visit/room/takeAway/gauges.js';
 import {
   caseProfile, heatedShelves, panelJoints, saladBay, saladShelves, sideBaskets, trayRecess, wireRadius,
@@ -71,6 +72,28 @@ test('the runs, plinths, shelves and cap meet on both 45° cuts', () => {
   }
 });
 
+test('every glass clip, folded rail and light stays on its own side of the mitre', () => {
+  const { room, editor } = scene(.6);
+  const transform = new Matrix4(), point = new Vector3();
+  for (const { id, a, b, span, offset, shift } of room.takeAway.cases) {
+    const { node } = editor.entries.get(id);
+    node.traverse(mesh => {
+      if (!mesh.isInstancedMesh) return;
+      const vertices = mesh.geometry.attributes.position;
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, transform);
+        for (let j = 0; j < vertices.count; j++) {
+          point.fromBufferAttribute(vertices, j).applyMatrix4(transform);
+          const depth = offset - point.z, u = point.x + span / 2 + shift;
+          if (a) assert.ok(u + 1e-6 >= a * depth, id + ' left');
+          if (b) assert.ok(u - 1e-6 <= span - b * depth, id + ' right');
+        }
+      }
+    });
+  }
+  editor.dispose();
+});
+
 test('the four clear fields keep the open deck and a single row above the stepped rails', () => {
   const [base, second, third, top] = saladShelves;
   assert.equal(saladShelves.length, 4);
@@ -98,7 +121,9 @@ test('full-size envelopes clear each other, the grille, wires, returns and the n
   const [base, second, third, top] = saladShelves;
   const checks = gaugeLayout();
   const on = (level, kind = 'bowl') => checks.filter(c => c.level === level && c.kind === kind);
-  assert.deepEqual(bowlGauge, { diameter: .186, height: .0586, step: .052 });
+  near(bowlGauge.diameter, .186);
+  near(bowlGauge.height, .0586);
+  near(bowlGauge.step, .052);
   for (const level of saladShelves) {
     const shapes = sideBaskets(level).map(b => [b.left - wireRadius, b.right + wireRadius,
       b.front - wireRadius, b.end + wireRadius]);
@@ -144,7 +169,10 @@ test('the third shelf extends under both rear stacks, but the recess stops at th
   const { editor, at } = scene(.6);
   const { node } = editor.entries.get('traiteur');
   const [, , third] = saladShelves;
-  const panels = node.children.filter(child => child.geometry.type === 'BufferGeometry');
+  const panels = [];
+  node.traverse(child => {
+    if (child.geometry?.type === 'BufferGeometry' && !child.material.transparent) panels.push(child);
+  });
   const ray = new Raycaster();
   function distance(pos, vec) {
     ray.set(pos, vec);
@@ -168,7 +196,7 @@ test('the third shelf extends under both rear stacks, but the recess stops at th
   editor.dispose();
 });
 
-test('the rendered deck has four rows and stacked gauges seat at the specified pitch', () => {
+test('only the remaining gauges occupy the rear deck and unconverted upper positions', () => {
   const { editor, space, at, room } = scene(.60);
   const { node } = editor.entries.get('traiteur');
   const [, second, , top] = saladShelves;
@@ -187,9 +215,13 @@ test('the rendered deck has four rows and stacked gauges seat at the specified p
       caps.push([room.takeAway.origin.x - point.x, depth, point.y + bounds.max.y]);
     }
   });
-  assert.deepEqual([...rows], [148, 341, 534, 727]);
+  assert.deepEqual([...rows], [727]);
+  for (const seat of sampleSlots) {
+    if (seat.level === saladShelves[0] && seat.kind === 'bowl') rows.add(Math.round(seat.depth * 1000));
+  }
+  assert.deepEqual([...rows].sort(), [148, 341, 534, 727]);
   assert.ok(341 + 93 < second.lip * 1000 && 727 - 93 > second.lip * 1000);
-  const bowls = gaugeLayout().filter(g => g.kind === 'bowl');
+  const bowls = fixedGauges.filter(g => g.kind === 'bowl');
   assert.equal(caps.length, bowls.reduce((n, g) => n + g.count, 0));
   for (const g of bowls) for (let k = 0; k < g.count; k++) {
     const h = g.level.y + .0586 + k * .052;
@@ -254,7 +286,9 @@ test('heated shelves and their stops tilt together towards the customer', () => 
 test('walk both ways past the column, bevels and bin with the actual desktop and touch obstacles', () => {
   for (const pitch of pitches) {
     const { room, editor, space, at, labels } = scene(pitch);
-    assert.deepEqual(labels, ['Plats cuisinés', 'Salades', 'Plats cuisinés', 'Desserts', 'Conveniences']);
+    assert.deepEqual(labels, ['Plats cuisinés', 'Plats cuisinés', 'Desserts', 'Conveniences']);
+    const { proxy } = editor.entries.get('traiteur');
+    assert.ok(proxy.children.some(mesh => mesh.userData.parts?.includes('salades') && mesh.geometry.type === 'ExtrudeGeometry'));
     const path = [[-1.79, 2.81], [-1.59, .30], [-.74, -.54], [.37, -.78], [6.10, -.78],
       [7.39, .46], [7.42, 2.96], [6.2, 2.96], [5.13, 2.917], [4.15, 2.55], [1.12, 2.47]];
     let p = at(...path[0]);

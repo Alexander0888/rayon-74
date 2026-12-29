@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { createCollisionSpace } from '../../mobile/collision.js';
 import { fixtureVolumes, overheadObstacles } from '../../mobile/obstacles.js';
 import { Model, cylinder, rounded } from '../../model.js';
@@ -102,7 +102,21 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
   function put(spec, model) {
     const { id, w, d, height, hitBoxes } = spec;
     const pose = sectionPose(plan, spec);
-    place(id, model, pose, w, d, height, { fixed: true, hitBoxes });
+    const options = { fixed: true, hitBoxes };
+    if (id === 'traiteur' || id === 'emporter-angle-salades') {
+      // Reuse the same solid meshes for selection. The clear guards
+      // stay visible in front of the PET without intercepting the ray.
+      const node = model.finish(id, false);
+      const proxy = new Group();
+      for (const mesh of [...node.children]) {
+        if (mesh.material.transparent) mesh.renderOrder = mesh.material === m.edge || mesh.material === m.glassLip ? 11 : 10;
+        else proxy.add(mesh);
+      }
+      node.add(proxy);
+      options.proxy = proxy;
+      model = node;
+    }
+    place(id, model, pose, w, d, height, options);
     volumes.push(...fixtureVolumes(spec, pose));
   }
   for (const spec of plan.cases) put(spec, coldCounter(m, spec));

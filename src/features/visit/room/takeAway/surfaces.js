@@ -1,4 +1,5 @@
 import { DoubleSide } from 'three';
+import { coldFinishes } from './coldFinishes.js';
 
 // Local materials share the department's lifetime and texture cache. A
 // broad reflected strip separates adjacent steel faces without extra lights.
@@ -18,7 +19,7 @@ export function takeAwaySurfaces(stock, m) {
     `);
   };
   return {
-    ...m, steel,
+    ...m, ...coldFinishes(stock, m), steel,
     gauge: stock.material({ color: 0xffffff, roughness: .86 }),
     endPanel: stock.material({ color: 0x222325, roughness: .37, side: DoubleSide }),
     backPanel: stock.material({ color: 0x484c50, roughness: .48, metalness: .22 }),

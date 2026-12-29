@@ -106,10 +106,10 @@ function ObjectToolbar({ selection, viewer, onDuplicate }) {
   const crate = kind === 'crate' || kind?.endsWith('-crate');
   const label = departmentVisit.productSelection[kind]?.label ?? (crate ? departmentVisit.crateSelection : copy.selection);
   const crateName = departmentVisit.crateTypes[type] ?? departmentVisit.pearTypes[type] ?? departmentVisit.vegetableTypes[type];
-  const name = kind === 'fixture' ? (type === 'fence' ? departmentVisit.fenceName((source ?? id).slice(-2)) : departmentVisit.fixtureTypes[type]) :
-    crate ? crateName : departmentVisit.pastryTypes[type] ?? departmentVisit.oliveTypes[type] ?? herbById[type]?.name ?? copy.objects[type];
+  const name = departmentVisit.productSelection[kind]?.name?.(selection) ?? (kind === 'fixture' ? (type === 'fence' ? departmentVisit.fenceName((source ?? id).slice(-2)) : departmentVisit.fixtureTypes[type]) :
+    crate ? crateName : departmentVisit.pastryTypes[type] ?? departmentVisit.oliveTypes[type] ?? herbById[type]?.name ?? copy.objects[type]);
   return (
-    <div className="noel-object-toolbar" role="group" aria-label={label}>
+    <div className="noel-object-toolbar" role="group" aria-label={label} data-salad={kind === 'takeaway-salad' || undefined}>
       <div className="noel-object-name" title={name}>
         <span>{label}</span>
         <strong>{name}</strong>
@@ -121,6 +121,11 @@ function ObjectToolbar({ selection, viewer, onDuplicate }) {
           {moving ? <X size={17} aria-hidden="true" /> : <Move size={17} aria-hidden="true" />}
           {moving ? copy.cancelMove : copy.move}
         </button>
+        {selection.stackable && !moving && (
+          <button type="button" className="noel-stack" onClick={() => viewer.current?.aimForPlacement(true)}>
+            {decemberVisit.stack}
+          </button>
+        )}
         <button type="button" className="noel-duplicate" onClick={onDuplicate} disabled={moving}>
           <Copy size={16} aria-hidden="true" />{copy.duplicate}
         </button>
@@ -440,7 +445,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const kind = selection?.kind;
   const crate = kind === 'crate' || kind?.endsWith('-crate');
   const product = departmentVisit.productSelection[kind];
-  const placementHelp = product?.help ?? (kind === 'fixture' ? copy.fixturePlaceHelp : crate ? departmentVisit.cratePlaceHelp : copy.placeHelp);
+  const placementHelp = product?.preview?.(selection) ?? product?.help ?? (kind === 'fixture' ? copy.fixturePlaceHelp : crate ? departmentVisit.cratePlaceHelp : copy.placeHelp);
   const placementBlocked = product?.blocked ?? (crate ? departmentVisit.cratePlaceBlocked : copy.fixturePlaceBlocked);
   const placementNote = selection?.placementBlocked ? placementBlocked : selection?.moving ? placementHelp : '';
   const layoutNotice = publication.notice?.message || (publication.loadFailed ? visitPublication.loadFailed : '') ||
@@ -522,7 +527,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                   <button type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm('restore')}>
                     <RotateCcw size={16} aria-hidden="true" />{scene.restore}
                   </button>
-                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', ...(december ? ['restoreChoux', 'restoreSoleil', 'restoreTropical', 'restoreBerries', 'restoreClementines', 'restoreAgrumes', 'restoreBulbes'] : []),
+                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', ...(december ? ['restoreChoux', 'restoreSoleil', 'restoreTropical', 'restoreBerries', 'restoreClementines', 'restoreAgrumes', 'restoreBulbes', 'restoreTakeAway'] : []),
                     'restoreGroceries', 'restorePastry'].map((action) => (
                     <button key={action} type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm(action)}>
                       <RotateCcw size={16} aria-hidden="true" />{scene[action]}
@@ -632,6 +637,10 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           )}
           {showSticks && <Joysticks viewer={viewer.current} canvas={canvas.current} mode={mode} settings={settings}
             onJoystickGesture={onJoystickGesture} />}
+          {kind === 'takeaway-salad' && placementNote && (
+            <div className="noel-placement-note noel-salad-note" data-blocked={selection.placementBlocked || undefined}
+              role="status">{placementNote}</div>
+          )}
           <div className="noel-stage-bottom" inert={Boolean(focus)}>
             {ready && !touchNavigation && mode === 'walk' && (
               <div className="noel-directions" data-hud-motion role="group" aria-label={visit.walkControls}>
@@ -654,7 +663,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             {((ready && selection) || placementNote || layoutNotice) && (
               <div className="noel-stage-context">
                 {ready && selection && <ObjectToolbar selection={selection} viewer={viewer} onDuplicate={duplicate} />}
-                {placementNote && <div className="noel-placement-note" role="status">{placementNote}</div>}
+                {kind !== 'takeaway-salad' && placementNote && <div className="noel-placement-note" role="status">{placementNote}</div>}
                 {layoutNotice && <div className="noel-placement-note" role={publication.notice?.error ? 'alert' : 'status'}>{layoutNotice}</div>}
               </div>
             )}

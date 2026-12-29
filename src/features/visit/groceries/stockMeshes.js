@@ -74,6 +74,11 @@ export function stockMeshes(root, pieces, templates) {
   }
 
   return {
+    // Consumers that split a batch for rendering can retain the product
+    // association without guessing from a slot, material or draw order.
+    forEachInstance(index, visit) {
+      for (const { batch, slot } of refs[index]) visit(batch.mesh, slot);
+    },
     raycast(index, caster, hits) {
       // Test just this product's instances, using the current draw range.
       for (const { batch, slot } of refs[index]) {
