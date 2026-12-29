@@ -154,24 +154,24 @@ export function onWedge(wedge, data) {
   const rng=randomSource(2657+281*wedge.index), paths=[];
   const a=wedge.angle;
   // Raised pith where the segment pulled away from the central cord.
-  for (let i=0;i<14;i++) {
-    const offset=(rng()-.5)*7.8, phase=rng()*tau;
-    const radius=.048+rng()*.139;
-    const start=i<2?.013:.012+.754*rng();
-    const run=i<2?.962:.106+(.878-start)*rng();
+  for (let i=0;i<9;i++) {
+    const offset=(rng()-.5)*9.3, phase=rng()*tau;
+    const radius=.079+rng()*.121;
+    const start=i<2?.022:.017+.753*rng();
+    const run=i<2?.137+.221*rng():.038+(.932-start)*rng()**2.2;
     paths.push(arc(Math.ceil(run*158),t=>{
       const v=start+t*run;
-      const sample=onSegment(data,offset+1.16*sin(v*32+phase)+.67*sin(v*51+i)+.19*cos(37*t),v);
-      const r=.014+.112*sin(t*23+phase)+.066*sin(71*t+i);
+      const sample=onSegment(data,offset+1.61*sin(v*34+phase)+.82*sin(v*63+i)+.41*cos(49*t)+.29*sin(106*t+i),v);
+      const r=-.076+.085*sin(t*21+phase)+.047*sin(57*t+i)+.062*sin(v*226+phase);
       sample.point.x-=.001*r*sin(a);
       sample.point.z-=.001*r*cos(a);
-      return { ...sample,width:radius*(.021+sin(PI*t)**.57)*(.90+.24*sin(t*44+phase)),flat:.63,rough:.36 };
+      return { ...sample,width:radius*(.021+sin(PI*t)**.57)*(.90+.24*sin(t*44+phase)),flat:.67,rough:.43,tone:.93 };
     }));
   }
   // At a few torn ends, two thinner strands part from the same thread.
-  for (let j=0;j<45;j++) {
+  for (let j=0;j<29;j++) {
     const start=.017+.948*rng(), sign=rng()<.5?-1:1, reach=.025*rng();
-    const tall=.05+.54*rng()**1.56, w=.056+.097*rng();
+    const tall=.05+.36*rng()**1.56, w=.04+.080*rng();
     const side=sign*(.6+2.7*rng());
     paths.push(arc(8,t=>{
       const k=side+t*sign*(1.1+sin(t*5+j));
@@ -180,38 +180,39 @@ export function onWedge(wedge, data) {
       sample.point.x-=length*sin(a);
       sample.point.z-=length*cos(a);
       sample.point.y+=.000061*cos(9*t+j);
-      return { ...sample,width:w*(1-.76*t)*(.03+sin(PI*t)**.4),rough:.29 };
+      return { ...sample,width:w*(1-.76*t)*(.03+sin(PI*t)**.4),rough:.29,tone:.74 };
     }));
   }
   // Irregular longitudinal bundles on the back. Some bifurcate, some
   // end abruptly, with a short curled filament stranded on one face.
-  for (let i=0;i<11;i++) {
+  for (let i=0;i<7;i++) {
     const h=i<2 ? (i?76:40) : 42+rng()*32;
-    const ph=rng()*tau, w=.046+.133*rng()**1.46;
+    const ph=rng()*tau, w=.061+.137*rng()**1.46;
     const low=i<2?.021:.015+rng()*.789;
-    const length=i<2?.951:.053+min(.64,.933-low)*rng();
-    const bias=rng()*9-4.5;
+    const length=i<2?.231+.23*rng():.035+min(.34,.933-low)*rng();
+    const bias=rng()*11-5.5;
     function piece(t,fork=0) {
       const v=low+t*length;
-      const k=h+1.41*sin(13*v+ph)+.52*sin(37*v+2*ph)+.237*cos(74*v+i)+bias*t+fork;
+      const k=h+1.54*sin(26*v+ph)+.91*sin(43*v+2*ph)+.504*cos(103*v+i)+bias*t
+        +.281*sin(172*v+i)+.136*sin(327*v+ph)+fork;
       const result=onSegment(data,k,v);
-      const rise=-.012+.083*cos(45*v+ph)+.056*cos(93*v+3*ph);
+      const rise=-.098+.082*cos(57*v+ph)+.054*cos(197*v+3*ph);
       result.point.setLength(result.point.length()+.001*rise);
-      return { ...result,width:w*(.044+sin(PI*t)**.41)*(.81+.21*sin(53*v+ph)+.16*cos(108*v+i)),flat:.75,rough:.28 };
+      return { ...result,width:w*(.044+sin(PI*t)**.41)*(.84+.32*sin(109*v+ph)+.24*cos(174*v+i)),flat:.62,rough:.39 };
     }
-    paths.push(arc(Math.ceil(length*152),piece));
-    const div=.17+.24*rng(), side=(rng()-.5)*15;
+    paths.push(arc(Math.ceil(length*257),piece));
+    const div=.17+.24*rng(), side=(rng()-.5)*12;
     paths.push(arc(22,t=>{
       const pieceOf=piece(div+t*.45,t*t*side);
       pieceOf.width*=.67*(.015+sin(PI*t)**.44);
       return pieceOf;
     }));
   }
-  for (let i=0;i<52;i++) {
+  for (let i=0;i<29;i++) {
     const high=i%3===0;
-    const start=i<28?(high?.83:.013)+rng()*.16:.035+rng()*.88;
+    const start=i<24?(high?.83:.013)+rng()*.16:.035+rng()*.88;
     const k=38+40*rng(), sign=rng()<.5?-1:1, h=rng()**3*.612+.17;
-    const w=.036+.094*rng(), length=.007+.016*rng();
+    const w=.029+.047*rng(), length=.007+.014*rng();
     paths.push(arc(7,t=>{
       const result=onSegment(data,k+sign*t*(1.16+.184*sin(t*14+i)),start+length*t);
       result.point.setLength(result.point.length()+.001*(h*t+.061*sin(9*t+i)-.056));

@@ -15,6 +15,14 @@ export const fibrous = studio + /* glsl */`
     vec3 diffuse=veil*(roll+(light*warm+through*vec3(1.,.85,.64))*(.28+.81*lit)*intensity);
     diffuse+=.34*veil*max(0.,dot(N,edge));
     diffuse+=.064*pow(1.-view,2.)*warm*lit;
+    #ifdef FASCICLE
+      // These are wet threads lying in contact with the membrane.
+      // Their shaded rims receive orange light from the pulp below.
+      float rim=1.-smoothstep(.08,.72,view);
+      vec3 filtered=veil*vec3(1.,.708,.451)*(.56+.43*lit);
+      diffuse=mix(diffuse,filtered,.41+.28*rim);
+      diffuse+=intensity*vec3(.53,.413,.22)*st.y*smoothstep(.62,.94,st.y)*(.74+.26*lit);
+    #endif
     gl_FragColor=printColour(diffuse*(.852+.16*speck.x+.132*fibre.w));
   }
 `;
