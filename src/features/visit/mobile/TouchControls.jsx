@@ -1,5 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
-import { ArrowDown, ArrowUp, Eye, Footprints, Grid2X2, Move, Orbit, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Footprints, Grid2X2, Move, Orbit, X } from 'lucide-react';
 import { mobileVisit as copy, visit } from '../../../content/fr.js';
 import { bindTouchControls } from './input.js';
 import { defaults, saveSettings, sliders } from './settings.js';
@@ -21,11 +21,11 @@ export const touchViews = [
   ['top', Grid2X2, visit.top],
 ];
 
-function Joystick({ axis, icon: Icon }) {
+function Joystick() {
   return (
-    <div className="touch-stick" data-stick={axis} role="group" aria-label={copy[axis]}>
+    <div className="touch-stick" data-stick="move" role="group" aria-label={copy.move}>
       <div className="touch-ring">
-        <div className="touch-knob"><Icon aria-hidden="true" strokeWidth={1.9} /></div>
+        <div className="touch-knob"><Move aria-hidden="true" strokeWidth={1.9} /></div>
       </div>
     </div>
   );
@@ -42,7 +42,7 @@ function LiftButton({ axis, icon: Icon, controls }) {
     }
   }
   return (
-    <button type="button" data-lift={axis} aria-label={copy[axis]} title={copy[axis]}
+    <button type="button" data-lift={axis} aria-label={copy[axis]} draggable={false}
       onKeyDown={e => key(e, true)} onKeyUp={e => key(e, false)}
       onBlur={() => {
         if (keyboard.current) controls.input(axis, false, 0, true);
@@ -61,8 +61,7 @@ export function Joysticks({ viewer, canvas, mode, settings, onJoystickGesture })
   return (
     <div className="touch-controls" ref={root} role="group" aria-label={visit.walkControls}
       style={{ '--stick-size': settings.size, '--stick-opacity': settings.opacity, '--stick-inset': settings.inset + 'px' }}>
-      <Joystick axis="move" icon={Move} />
-      <Joystick axis="look" icon={Eye} />
+      <Joystick />
       {mode === 'fly' && <div className="touch-lift">
         <LiftButton axis="up" icon={ArrowUp} controls={viewer.mobile} />
         <LiftButton axis="down" icon={ArrowDown} controls={viewer.mobile} />

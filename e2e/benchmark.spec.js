@@ -137,6 +137,10 @@ test('test button survives a collapsed meter and gives the original tour back', 
   await expect(trigger).toBeVisible({timeout:65_000});
   const stats=page.getByRole('button',{name:'Statistiques de performance'});
   await expect(stats).toHaveAttribute('aria-expanded', info.project.use.hasTouch ? 'false' : 'true');
+  if (info.project.use.hasTouch) {
+    await expect(trigger).toHaveText('');
+    expect(await trigger.locator('svg').boundingBox()).toMatchObject({width:18,height:18});
+  }
   if (info.project.use.hasTouch) await stats.click();
   await expect(page.locator('.visit-performance dl')).toBeVisible();
   await stats.click();
@@ -153,6 +157,8 @@ test('test button survives a collapsed meter and gives the original tour back', 
   await page.getByRole('slider',{name:'Position de la caméra'}).fill('135');
   await expect(page.locator('.bm-running')).toHaveAttribute('data-stage','planet');
   await expect(page.locator('canvas')).toHaveCount(1);
+  await expect(page.locator('.visit-performance')).toBeHidden();
+  await expect(page.locator('.room-views')).toBeHidden();
   if(screenshotDir)await page.screenshot({path:join(screenshotDir,info.project.name+'-borrowed.png')});
   expect(await layoutValue()).toEqual(layout);
   if (info.project.use.hasTouch) await page.keyboard.press('Escape');

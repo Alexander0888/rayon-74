@@ -77,6 +77,17 @@ async function checkLayout(page) {
     return problems;
   });
   expect(errors).toEqual([]);
+  const stats = button(page, 'Statistiques de performance');
+  const benchmark = button(page, 'Test 3D');
+  await expect(benchmark).toHaveText('');
+  const fpsBox = await stats.boundingBox();
+  const testBox = await benchmark.boundingBox();
+  expect(testBox.width).toBe(fpsBox.width);
+  expect(testBox.height).toBe(fpsBox.height);
+  expect(testBox.x - fpsBox.x - fpsBox.width).toBeGreaterThanOrEqual(8);
+  for (const control of [stats, benchmark]) {
+    expect(await control.locator('svg').boundingBox()).toMatchObject({ width: 18, height: 18 });
+  }
   await noOverflow(page);
 }
 
@@ -99,12 +110,15 @@ test('December controls respect the device, preserve the lens and distinguish bo
   await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
   await selected(page, 'Vol');
   await checkLayout(page);
-  await expect(page.locator('.touch-stick')).toHaveCount(2);
+  await expect(page.locator('.touch-stick')).toHaveCount(1);
+  await expect(page.locator('[data-stick=look]')).toHaveCount(0);
+  await expect(page.locator('.room-views')).toHaveCount(0);
   await expect(page.locator('[data-lift]')).toHaveCount(2);
   expect(await height(page)).toBe(2.1);
   const before = await sample(page);
   await button(page, 'À pied').tap();
   await selected(page, 'À pied');
+  await expect(page.locator('.room-views')).toHaveCount(0);
   await expect.poll(() => height(page)).toBe(1.57);
   await expect(page.locator('[data-lift]')).toHaveCount(0);
   await button(page, 'Vol').tap();
@@ -113,6 +127,8 @@ test('December controls respect the device, preserve the lens and distinguish bo
   const from = await sample(page);
   expect(from.eye).toEqual(before.eye);
   await button(page, 'Vue libre').tap();
+  await expect(chooser).toHaveValue('aisle');
+  await expect(page.locator('.room-views button')).toHaveCount(2);
   await expect.poll(async () => (await sample(page)).frame).toBeGreaterThan(from.frame);
   const free = await sample(page);
   free.eye.forEach((v,i) => expect(v).toBeCloseTo(from.eye[i],6));
@@ -170,7 +186,9 @@ test('December controls respect the device, preserve the lens and distinguish bo
   // Turn the camera so the real trigger is in the pad's extended hit area.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1024, height: 768 });
+  await button(page, 'Vue libre').tap();
   await chooser.selectOption('exotiques');
+  await button(page, 'Vol').tap();
   await expect.poll(async () => (await sample(page)).eye[0]).toBeCloseTo(roomViews().exotiques.eye[0], 5);
   const pose = await sample(page);
   await page.mouse.move(512,390);
@@ -198,7 +216,9 @@ test('December controls respect the device, preserve the lens and distinguish bo
 
   // Fly over the actual orchard, then make sure the walking body lands
   // on clear tiles on the near side, not inside the fruit or the wood.
+  await button(page, 'Vue libre').tap();
   await chooser.selectOption('apples');
+  await button(page, 'Vol').tap();
   await expect.poll(async () => (await sample(page)).eye[2]).toBeCloseTo(roomViews().apples.eye[2], 5);
   await page.mouse.move(joystick.x,joystick.y);
   await page.mouse.down();
@@ -220,7 +240,7 @@ test('touch controls calibrate locally, reset and stay reachable at the shortest
   const open = button(page, 'Réglages des commandes');
   const dialog = page.getByRole('dialog', { name: 'Réglages des commandes' });
   const stick = page.locator('[data-stick=move]');
-  const size = page.getByRole('slider', { name: 'Taille des joysticks' });
+  const size = page.getByRole('slider', { name: 'Taille du joystick' });
   const before = await stick.boundingBox();
   await open.tap();
   await expect(dialog.getByRole('slider')).toHaveCount(5);
@@ -245,13 +265,18 @@ test('touch controls calibrate locally, reset and stay reachable at the shortest
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
     await checkLayout(page);
-    if (width === 568) {
-      const toggle = button(page, 'Statistiques de performance');
-      await toggle.tap();
-      await expect(page.locator('.visit-performance dl')).toBeVisible();
-      await checkLayout(page);
-      await toggle.tap();
-    }
+    const toggle = button(page, 'Statistiques de performance');
+    const benchmark = button(page, 'Test 3D');
+    const position = await benchmark.boundingBox();
+    await toggle.tap();
+    await expect(page.locator('.visit-performance dl')).toBeVisible();
+    await checkLayout(page);
+    expect(await benchmark.boundingBox()).toEqual(position);
+    await toggle.tap();
+    await button(page, 'Vue libre').tap();
+    await expect(page.locator('.room-views select')).toBeVisible();
+    await checkLayout(page);
+    await button(page, 'Vol').tap();
   }
   await open.tap();
   await dialog.getByRole('button',{name:'Réinitialiser'}).tap();
@@ -262,16 +287,17 @@ test('touch controls calibrate locally, reset and stay reachable at the shortest
   expect(errors).toEqual([]);
 });
 
-test('two fingers steer independently, fly at level pitch, lift on the move and cancel without drift', async ({page},info) => {
+test('one stick and a swipe steer independently, lift on the move and cancel without drift', async ({page},info) => {
   test.skip(info.project.name !== 'tablet-large', 'Needs actual multi-pointer events over CDP');
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 844, height: 390 });
   const errors = await observe(page);
   const first = await center(page.locator('[data-stick=move]'),1);
-  const second = await center(page.locator('[data-stick=look]'),2);
+  // The former right stick position must behave like any other swipe.
+  const second = { x: 844 - first.x, y: first.y, id: 2 };
   const lift = await center(page.locator('[data-lift=up]'),2);
   const forward = { ...first, y:first.y-80 };
-  const turn = { ...second, x:second.x+24, y:second.y+24 };
+  const turn = { ...second, x:second.x+24, y:second.y-24 };
   const cdp = await page.context().newCDPSession(page);
   const dispatch = (type,...touchPoints) => cdp.send('Input.dispatchTouchEvent', {type,touchPoints});
   const held = page.locator('.touch-stick[data-active]');
@@ -280,12 +306,15 @@ test('two fingers steer independently, fly at level pitch, lift on the move and 
     const origin = await sample(page);
     await dispatch('touchStart',first,second);
     await dispatch('touchMove',forward,turn);
-    await expect(held).toHaveCount(2);
+    await expect(held).toHaveCount(1);
     await expect.poll(z).toBeLessThan(origin.eye[2]-.1);
     const turning = await sample(page);
     expect(turning.rotation).not.toEqual(origin.rotation);
     expect(turning.fov).toBe(origin.fov);
     expect(turning.eye[1]).toBe(origin.eye[1]);
+    // Holding the finger still cannot keep rotating like a joystick.
+    await page.waitForTimeout(180);
+    expect((await sample(page)).rotation).toEqual(turning.rotation);
     await dispatch('touchEnd',turn);
     await expect(held).toHaveCount(1);
     await expect(page.locator('.noel-page')).toHaveAttribute('data-fullscreen', 'viewport');
@@ -387,7 +416,7 @@ test('fullscreen is native on a user tap, preserves the camera and restores the 
     expect(await stage.evaluate(el => document.fullscreenElement === el)).toBe(true);
     expect(await page.evaluate(() => window.requestedNavigation)).toBe('hide');
     await checkLayout(page);
-    await expect(page.locator('.touch-stick')).toHaveCount(2);
+    await expect(page.locator('.touch-stick')).toHaveCount(1);
     await button(page, 'Quitter le plein écran').tap();
     await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
     await button(page, 'Plein écran').tap();
@@ -395,7 +424,7 @@ test('fullscreen is native on a user tap, preserves the camera and restores the 
     await page.evaluate(() => document.exitFullscreen());
     await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
     await expect(button(page, 'Plein écran')).toBeVisible();
-    const stick = await center(page.locator('[data-stick=look]'));
+    const stick = await center(page.locator('[data-stick=move]'));
     await page.touchscreen.tap(stick.x, stick.y);
     await expect(stage).toHaveAttribute('data-fullscreen', 'viewport');
     expect((await sample(page)).eye).toEqual(before.eye);
@@ -414,7 +443,7 @@ test('fullscreen is native on a user tap, preserves the camera and restores the 
   }
   await expect(stage).not.toHaveAttribute('data-fullscreen');
   await expect(viewport).not.toHaveAttribute('content', /viewport-fit=cover/);
-  await expect(page.locator('.touch-stick')).toHaveCount(2);
+  await expect(page.locator('.touch-stick')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
@@ -424,7 +453,6 @@ test('the first real joystick gesture expands the tour once, including when walk
   const errors = await observe(page);
   const stage = page.locator('.noel-page');
   const left = await center(page.locator('[data-stick=move]'));
-  const right = await center(page.locator('[data-stick=look]'));
   const supports = await nativeAvailable(page);
   await stage.evaluate(el => {
     window.stickRequests = [];
@@ -444,12 +472,11 @@ test('the first real joystick gesture expands the tour once, including when walk
   await selected(page,'À pied');
   await expect(stage).toHaveAttribute('data-fullscreen','viewport');
   expect(await page.evaluate(() => window.stickRequests)).toEqual([]);
-  await page.touchscreen.tap(right.x,right.y);
+  await page.touchscreen.tap(left.x,left.y);
   await expectStickFullscreen(page);
   await button(page,'Vue libre').tap();
   await button(page,'À pied').tap();
   await page.touchscreen.tap(left.x,left.y);
-  await page.touchscreen.tap(right.x,right.y);
   await expect(stage).toHaveAttribute('data-fullscreen','viewport');
   expect(await page.evaluate(() => window.stickRequests)).toEqual(supports ? ['hide'] : []);
   expect(errors).toEqual([]);
@@ -461,7 +488,6 @@ test('denied joystick fullscreen stays optional and never retries on the next st
   const errors = await observe(page);
   const stage = page.locator('.noel-page');
   const left = await center(page.locator('[data-stick=move]'), 1);
-  const right = await center(page.locator('[data-stick=look]'), 2);
   await stage.evaluate(el => {
     const request = el.requestFullscreen.bind(el);
     window.autoAttempts = 0;
@@ -481,7 +507,7 @@ test('denied joystick fullscreen stays optional and never retries on the next st
     await expect(page.locator('[data-stick=move]')).toHaveAttribute('data-active','moving');
     await touch('touchEnd');
     await expect(page.locator('.touch-fullscreen-error')).toBeVisible();
-    await page.touchscreen.tap(right.x,right.y);
+    await page.touchscreen.tap(left.x,left.y);
     await expect(stage).toHaveAttribute('data-fullscreen','viewport');
     expect(await page.evaluate(() => window.autoAttempts)).toBe(1);
     await button(page,'Plein écran').tap();
@@ -490,4 +516,46 @@ test('denied joystick fullscreen stays optional and never retries on the next st
     await button(page,'Quitter le plein écran').tap();
   } finally { await cdp.detach(); }
   expect(errors).toEqual([]);
+});
+
+test('height holds suppress the browser long press without losing lift or drifting', async ({ page }, info) => {
+  test.skip(info.project.name !== 'tablet-large', 'Requires multi-pointer touch input over CDP');
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 854, height: 394 });
+  const errors = await observe(page);
+  const session = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await page.evaluate(() => {
+    window.preventedTouches = [];
+    document.addEventListener('touchstart', event => {
+      if (event.target.closest('[data-lift]')) window.preventedTouches.push(event.defaultPrevented);
+    }, { passive: true });
+  });
+  try {
+    for (const axis of ['up', 'down']) {
+      const control = page.locator('[data-lift="' + axis + '"]');
+      const start = await height(page);
+      const point = await center(control, 1);
+      await send('touchStart',point);
+      await expect(control).toHaveAttribute('data-held','true');
+      await page.waitForTimeout(2100);
+      await expect(control).toHaveAttribute('data-held','true');
+      // Request the browser menu separately: headless Chrome may not
+      // generate Android's native long-click action for a held touch.
+      expect(await control.evaluate(el => !el.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles:true, cancelable:true })))).toBe(true);
+      const current = await height(page);
+      if (axis === 'up') expect(current).toBeGreaterThan(start + .5);
+      else expect(current).toBeLessThan(start - .5);
+      await send('touchEnd');
+      await expect(control).not.toHaveAttribute('data-held');
+      await page.waitForTimeout(400);
+      const settled = await sample(page);
+      await page.waitForTimeout(220);
+      expect(await sample(page)).toEqual(settled);
+    }
+    expect(await page.evaluate(() => window.preventedTouches)).toEqual([true,true]);
+    await expect(page.locator('.noel-page')).toHaveAttribute('data-fullscreen', 'viewport');
+    expect(errors).toEqual([]);
+  } finally { await session.detach(); }
 });

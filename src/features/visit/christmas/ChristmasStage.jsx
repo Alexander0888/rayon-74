@@ -571,6 +571,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
               fullscreen={fullscreen} exitControl={exitControl} toggleFullscreen={toggleFullscreen} />
           )}
           {december && <PerformancePanel ref={frameMeter} ready={ready} defaultExpanded={!publication.shared && !touchNavigation} inspecting={Boolean(focus)}
+            compact={touchNavigation}
             onTest={() => {
               closeOperations();
               const surface = viewer.current?.borrowForBenchmark();
@@ -609,7 +610,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                 {blocked > 0 && <span className="touch-blocked" role="status" key={blocked}
                   onAnimationEnd={() => setBlocked(0)}>{mobileVisit.blocked}</span>}
               </>}
-              {december && <RoomViews active={activeSpot} goTo={(id) => {
+              {december && (!touchNavigation || mode === 'free') && <RoomViews active={activeSpot} goTo={(id) => {
                 viewer.current?.goTo(id);
                 if (mode === 'walk') canvas.current?.focus({ preventScroll: true });
               }} />}

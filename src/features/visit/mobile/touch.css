@@ -28,7 +28,7 @@
 }
 .noel-page[data-touch-tour] .noel-stage { user-select: none; -webkit-user-select: none; }
 .noel-page[data-touch-tour] .noel-canvas { -webkit-touch-callout: none; }
-.noel-page[data-touch-tour] .noel-stage :is(.noel-views, .room-views, .noel-camera-actions),
+.noel-page[data-touch-tour]:not([data-benchmark]) .noel-stage :is(.noel-views, .room-views, .noel-camera-actions),
 .noel-page[data-touch-tour] .noel-heading-actions {
   display: flex;
   align-items: center;
@@ -132,15 +132,11 @@
   padding: 3px;
   background: var(--glass);
 }
-.noel-page[data-touch-tour]:not([data-focus]) .noel-stage .visit-performance {
-  top: calc(var(--hud-end) + 5px);
-  right: var(--noel-ui-right);
-}
 .noel-page[data-touch-tour][data-touch-editor] .noel-views button:disabled { display: none; }
 .noel-page[data-touch-tour][data-touch-editor] .noel-heading-actions > button:first-child { display: none; }
 
 @media (max-width: 649px) {
-  .noel-page[data-touch-tour] { --hud-end: calc(var(--second) + 58px); }
+  .noel-page[data-touch-tour] .noel-stage:has(.room-views) { --hud-end: calc(var(--second) + 58px); }
   .noel-page[data-touch-tour] .noel-stage .noel-views {
     left: var(--noel-ui-left);
     transform: none;
@@ -189,51 +185,63 @@
     right: calc(var(--noel-ui-right) + 115px);
   }
 }
-/* Keep the benchmark alongside the meter, clear of both thumb controls. */
-.noel-page[data-touch-tour] .visit-performance .visit-test-trigger {
-  min-height: 44px;
-  top: -7px;
-  right: 41px;
+/* Both icons have an 18px badge inside a 44px target. The readout
+   expands independently so the benchmark never moves under the finger. */
+.noel-page[data-touch-tour]:not([data-focus],[data-benchmark]) .noel-stage .visit-performance {
+  top: var(--hud-end);
+  left: var(--noel-ui-left);
+  right: auto;
+  display: flex;
+  gap: 12px;
+  z-index: 2;
 }
-.noel-page[data-touch-tour] .visit-performance dl ~ .visit-test-trigger {
-  top: calc(100% + 5px);
-  right: 0;
+.noel-page[data-touch-tour]:not([data-focus]) .visit-performance button {
+  position: static;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: white;
+}
+.noel-page[data-touch-tour]:not([data-focus]) .visit-performance button svg {
+  padding: 3px;
+  background: var(--stats-bg);
+  opacity: .78;
+}
+.noel-page[data-touch-tour] .visit-performance button:is(:active,:hover,:focus-visible) svg {
+  opacity: 1;
+  background: var(--glass);
+}
+.noel-page[data-touch-tour]:not([data-focus]) .visit-performance dl {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: max-content;
+  padding: 5px 7px;
+}
+@media (min-width: 650px) {
+  .noel-page[data-touch-tour]:not([data-focus]) .noel-stage:not(:has(.room-views)) .visit-performance {
+    top: calc(var(--noel-ui-top) + 4px);
+  }
 }
 @media (orientation: portrait) and (max-width: 599px) {
   .noel-page[data-touch-tour] .touch-orientation { top: calc(var(--hud-end) + 49px); }
   .noel-page[data-touch-tour] .noel-stage:has(.visit-performance dl) :is(.touch-mode, .touch-orientation) { display: none; }
 }
 @media (max-height: 430px) {
-  .noel-page[data-touch-tour] .visit-performance .visit-test-trigger { left: 41px; right: auto; }
-  .noel-page[data-touch-tour] .visit-performance dl ~ .visit-test-trigger {
-    right: auto;
-    left: calc(100% + 5px);
-    top: 0;
-  }
   .noel-page[data-touch-tour] .noel-heading-actions .noel-scene-actions > div { max-height: 65dvh; }
-  .noel-page[data-touch-tour]:not([data-focus]) .noel-stage .visit-performance {
-    right: auto;
-    left: var(--noel-ui-left);
-  }
-  .noel-page[data-touch-tour]:not([data-focus]) .visit-performance button[aria-expanded] {
-    right: auto;
-    left: -7px;
-    padding: 7px 19px 19px 7px;
-  }
-  .noel-page[data-touch-tour]:not([data-focus]) .visit-performance dl { padding-inline: 22px 5px; }
 }
-@media (min-width: 460px) and (max-width: 649px) and (max-height: 430px) {
-  .noel-page[data-touch-tour] .visit-performance dl ~ .visit-test-trigger { top: 58px; }
-}
-/* Share the second toolbar row with the expanded FPS readout on short
-   phones. Keep the two lower corners available for both thumbs. */
-@media (min-width: 460px) and (max-width: 649px) and (max-height: 430px) {
-  .noel-page[data-touch-tour]:not([data-focus]) .noel-stage:has(.visit-performance dl) .room-views {
-    left: calc(var(--noel-ui-left) + 177px);
+@media (max-width: 649px) and (max-height: 430px) {
+  .noel-page[data-touch-tour]:not([data-focus]) .visit-performance dl {
+    top: 0;
+    left: calc(100% + 5px);
   }
-  .noel-page[data-touch-tour]:not([data-focus]) .noel-stage .visit-performance:has(dl) {
-    top: calc(var(--second) + 1px);
-  }
+  .noel-page[data-touch-tour] .noel-stage:has(.visit-performance dl) .touch-mode { display: none; }
 }
 
 .touch-controls {
@@ -251,20 +259,19 @@
 .touch-controls > * {
   --height: calc(100cqh - var(--hud-end) - var(--noel-ui-bottom) - 59px);
   --diam: min(32cqw, 34cqh, var(--diameter) * var(--stick-size), var(--height) - 5px);
-  --side: clamp(5px, var(--gutter) + var(--stick-inset), 45cqw - var(--diam));
+  --side: clamp(5px, var(--gutter) + var(--stick-inset), 45cqw - max(102px, var(--diam)));
   --edge: clamp(4px, var(--gutter) + var(--stick-inset), min(13cqh, var(--height) - var(--diam)));
   --right: calc(var(--noel-ui-right) + var(--side));
   --bottom: calc(var(--noel-ui-bottom) + var(--edge));
   position: absolute;
 }
 .touch-stick {
+  left: calc(var(--noel-ui-left) + var(--side));
   bottom: var(--bottom);
   height: var(--diam);
   width: var(--diam);
   border-radius: 50%;
 }
-.touch-stick[data-stick=move] { left: calc(var(--noel-ui-left) + var(--side)); }
-.touch-stick[data-stick=look] { right: var(--right); }
 .touch-ring, .touch-knob { display: grid; place-items: center; border-radius: 50%; }
 .touch-ring {
   position: absolute;
@@ -306,12 +313,19 @@
   z-index: -1;
 }
 .touch-lift {
-  bottom: calc(var(--bottom) + var(--diam) + 13px);
-  right: max(var(--noel-ui-right), var(--right) + var(--diam) / 2 - 51px);
+  bottom: var(--bottom);
+  right: var(--right);
   display: flex;
   gap: 10px;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .touch-lift button {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
   touch-action: none;
   pointer-events: auto;
   display: grid;
@@ -325,6 +339,7 @@
   background: rgb(12 40 34 / 76%);
   box-shadow: 0 2px 6px #0002;
 }
+.touch-lift svg { pointer-events: none; }
 .touch-lift button:is([data-held], :active) { color: #0b3527; background: var(--mint); }
 .touch-mode, .touch-blocked, .touch-orientation, .touch-fullscreen-error {
   position: absolute;

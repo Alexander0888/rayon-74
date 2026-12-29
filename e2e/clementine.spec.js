@@ -194,7 +194,8 @@ test('Calabrian leaves require a visible tap and return to a single unchanged to
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto('/#/visit/decembre?vue=clementines');
     await expect(page.getByRole('button', { name: 'Vol', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.touch-stick')).toHaveCount(2);
+    await expect(page.locator('.touch-stick')).toHaveCount(1);
+    await expect(page.locator('[data-stick="move"]')).toBeVisible();
     await page.waitForFunction(() => window.citrus.aim?.(0) != null);
     const [x, y] = (await aim(0)).map(Math.round);
     const edge = [x - 4, y + 3];
@@ -205,7 +206,8 @@ test('Calabrian leaves require a visible tap and return to a single unchanged to
     await expect(page.locator('.touch-stick')).toHaveCount(0);
     await expect(root).toHaveAttribute('data-focus', 'inspect', { timeout: 18000 });
     await close();
-    await expect(page.locator('.touch-stick')).toHaveCount(2);
+    await expect(page.locator('.touch-stick')).toHaveCount(1);
+    await expect(page.locator('[data-stick="move"]')).toBeVisible();
   }
   expect(errors).toEqual([]);
 });

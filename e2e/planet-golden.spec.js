@@ -172,6 +172,11 @@ test('December links and history wait for Golden to close and apply only the las
   const closeAt = async (id) => {
     await button('Fermer l’inspection').click();
     await expect(tools).toHaveCount(0);
+    if (info.project.use.hasTouch) {
+      await expect(page.getByRole('button',{name:'Vol',exact:true})).toHaveAttribute('aria-pressed','true');
+      await expect(views).toHaveCount(0);
+      await page.getByRole('button',{name:'Vue libre',exact:true}).tap();
+    }
     await expect(views).toHaveValue(id);
     expect(await room()).not.toEqual(initial);
     expect(await original.evaluate((el) => el === document.querySelector('.noel-canvas[data-ready=true]'))).toBe(true);

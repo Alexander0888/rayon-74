@@ -22,7 +22,7 @@ function formatFps(frameTime) {
   return fps.toFixed(fps < 10 ? 1 : 0);
 }
 
-export function PerformancePanel({ ref, ready, defaultExpanded = true, inspecting = false, onTest }) {
+export function PerformancePanel({ ref, ready, defaultExpanded = true, inspecting = false, onTest, compact = false }) {
   const [inTour, setExpanded] = useState(() => initiallyExpanded(defaultExpanded));
   const [inFocus, setInFocus] = useState(false);
   const expanded = inspecting ? inFocus : inTour;
@@ -63,8 +63,8 @@ export function PerformancePanel({ ref, ready, defaultExpanded = true, inspectin
         <Icon size={12} aria-hidden="true" />
       </button>
       {onTest && !inspecting && (
-        <button type="button" className="visit-test-trigger" onClick={onTest} title="Test de performance 3D">
-          <Gauge size={14} aria-hidden="true" /> Test 3D
+        <button type="button" className="visit-test-trigger" onClick={onTest} title="Test de performance 3D" aria-label="Test 3D">
+          <Gauge size={compact ? 12 : 14} aria-hidden="true" />{!compact && 'Test 3D'}
         </button>
       )}
     </div>

@@ -37,7 +37,7 @@ test('zone links use Vol and all other links keep the authored lens', () => {
   }
 });
 
-test('both sticks have a circular dead zone, quadratic response and a common diagonal limit', () => {
+test('the movement stick has a circular dead zone, quadratic response and a common diagonal limit', () => {
   near(analog(.05, .05).length(), 0);
   near(analog(0, -.08).length(), 0);
   for (const r of [.25, .5, .75, 1]) {

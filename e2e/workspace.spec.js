@@ -565,13 +565,21 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   const canvas = page.locator('canvas.noel-canvas');
   await expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
   const views = page.getByRole('combobox', { name: 'Se placer dans le rayon' });
+  const free = page.getByRole('button', { name: 'Vue libre', exact: true });
   if (info.project.use.hasTouch) {
     await expect(page.getByRole('button', { name: 'Vol', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(views).toHaveCount(0);
+    await free.click();
   }
   if (info.project.name === 'ipad-mini') {
     await expect(views).toHaveValue('door');
     for (const spot of ['baies', 'muresEtGroseilles', 'raisinRose', 'kakis']) {
       await page.goto('/#/visit/decembre?vue=' + spot);
+      if (spot === 'baies') {
+        await expect(page.getByRole('button', { name: 'Vol', exact: true })).toHaveAttribute('aria-pressed', 'true');
+        await expect(views).toHaveCount(0);
+        await free.click();
+      }
       await expect(views).toHaveValue(spot);
       await expect(canvas).toHaveAttribute('data-ready', 'true');
     }
@@ -624,9 +632,21 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   await expect(views).toHaveValue('cross');
   await page.getByRole('button', { name: 'À pied', exact: true }).click();
   await expect(page.getByRole('button', { name: 'À pied', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  if (info.project.use.hasTouch) {
+    await expect(page.locator('.room-views')).toHaveCount(0);
+    await free.click();
+  }
   await views.selectOption('door');
+  if (info.project.use.hasTouch) {
+    await page.getByRole('button', { name: 'À pied', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'À pied', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  }
   await page.keyboard.press('ArrowUp');
   await page.getByRole('button', { name: 'Vue de dessus' }).click();
+  if (info.project.use.hasTouch) {
+    await expect(page.locator('.room-views')).toHaveCount(0);
+    await free.click();
+  }
   await views.selectOption('apples');
   await expect(page.getByRole('button', { name: 'Vue libre', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await noOverflow(page);
@@ -646,9 +666,9 @@ test('December imports stay local and restores are independent across produce st
   await page.goto('/#/visit/decembre?vue=tropical');
   await expect(page.locator('canvas.noel-canvas')).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
   const views = page.getByRole('combobox', { name: 'Se placer dans le rayon' });
-  await expect(views).toHaveValue('tropical');
   const operations = page.getByLabel('Actions de la scène', { exact: true });
   await page.getByRole('button', { name: 'Mode déplacement', exact: true }).click();
+  await expect(views).toHaveValue('tropical');
   const file = page.locator('input[type=file]');
   const upload = async (text) => {
     await file.setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(text) });
@@ -1219,6 +1239,7 @@ test('only the original December cart wheel enters inspection and releases the w
   // A pending free-view frame can arrive just before the preset change.
   // Only the frame rendered at the new eye can locate a 14 mm nut.
   const eye = roomViews().rouesCharrette.eye;
+  if (info.project.use.hasTouch) await button('Vue libre').tap();
   await page.locator('.room-views select').selectOption('rouesCharrette');
   await expect.poll(async () => {
     const actual = await page.evaluate(() => window.paintedEye);

@@ -2,10 +2,11 @@ const dragThreshold = 6;
 const tapDuration = 480;
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
-function padsAt(root, event) {
+function movementStickAt(root, event) {
   const container = root.getBoundingClientRect();
-  const side = event.clientX < container.x + container.width / 2 ? 'move' : 'look';
-  const pad = root.querySelector('[data-stick="' + side + '"]');
+  const split = container.left + container.width / 2;
+  if (event.clientX >= split) return null;
+  const pad = root.querySelector('[data-stick="move"]');
   const bounds = pad.getBoundingClientRect();
   const radius = bounds.width / 2;
   const x = bounds.x + radius, y = bounds.y + radius;
@@ -15,14 +16,9 @@ function padsAt(root, event) {
   const near = distance > radius;
   // Only the visual base is clamped near an edge. The gesture still starts
   // at the point of contact, so the first movement cannot reverse direction.
-  const split = container.x + container.width / 2;
-  const left = side === 'move' ? container.left : split;
-  const right = side === 'move' ? split : container.right;
-  const lift = side === 'look' && root.querySelector('.touch-lift');
-  const top = lift ? lift.getBoundingClientRect().bottom + 5 : container.top;
-  const offsetX = clamp(dx, left + radius - x, right - radius - x);
-  const offsetY = clamp(dy, top + radius - y, container.bottom - radius - y);
-  return { side, pad, radius, x, y, near, offsetX, offsetY };
+  const offsetX = clamp(dx, container.left + radius - x, split - radius - x);
+  const offsetY = clamp(dy, container.top + radius - y, container.bottom - radius - y);
+  return { pad, radius, x, y, near, offsetX, offsetY };
 }
 
 function center(pad) {
@@ -83,13 +79,13 @@ export function bindTouchControls(root, canvas, viewer, onJoystickGesture) {
     if (e.target !== canvas && !height) return;
     e.preventDefault();
     e.stopPropagation();
-    const stick = height ? null : padsAt(root, e);
+    const stick = height ? null : movementStickAt(root, e);
     const p = { element: height ?? canvas, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY,
       time: e.timeStamp, stick, height };
     p.element.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, p);
     if (height) own(p, height.dataset.lift, e);
-    else if (stick && !stick.near) own(p, stick.side, e);
+    else if (stick && !stick.near) own(p, 'move', e);
     else if (pointers.size === 1 && e.isPrimary) p.target = viewer.touchTarget(e);
   }
   function moved(p, e) {
@@ -103,7 +99,7 @@ export function bindTouchControls(root, canvas, viewer, onJoystickGesture) {
     if (p.axis) update(p, e);
     else if (moved(p, e)) {
       p.target = null;
-      own(p, p.stick?.side ?? 'look', e);
+      own(p, p.stick ? 'move' : 'look', e);
     }
   }
   function release(p, id) {
@@ -137,6 +133,15 @@ export function bindTouchControls(root, canvas, viewer, onJoystickGesture) {
   listen(document, 'pointerdown', () => {
     for (const p of pointers.values()) p.target = null;
   });
+  // These are hold controls. Suppress the browser's long-press gesture on
+  // them alone, while pointer capture continues to handle lift and release.
+  const lift = root.querySelector('.touch-lift');
+  if (lift) {
+    const suppress = event => { if (event.cancelable) event.preventDefault(); };
+    lift.addEventListener('touchstart', suppress, { signal: listeners.signal, passive: false });
+    listen(lift, 'contextmenu', suppress);
+    listen(lift, 'dragstart', suppress);
+  }
   listen(stage, 'pointerdown', down);
   listen(stage, 'pointermove', move);
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(stage, event, end);
