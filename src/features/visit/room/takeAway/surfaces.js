@@ -22,7 +22,7 @@ export function takeAwaySurfaces(stock, m) {
     endPanel: stock.material({ color: 0x222325, roughness: .37, side: DoubleSide }),
     backPanel: stock.material({ color: 0x484c50, roughness: .48, metalness: .22 }),
     shelf: stock.material({ color: 0x95a4b5, roughness: .51, metalness: .38, vertexColors: true, emissive: 0x181e2c }),
-    warm: stock.material({ color: 0xab7d50, roughness: .48, metalness: .30, emissive: 0x3d1c09 }),
+    warm: stock.material({ color: 0x714738, roughness: .34, metalness: .60, emissive: 0x2d150b }),
     warmLamp: stock.material({ color: 0xffdda0, emissive: 0xffbf6f, emissiveIntensity: 2 }),
     wood: stock.material({ map: m.wood.map, roughness: .54, emissiveMap: m.wood.map,
       emissive: 0xffd4a0, emissiveIntensity: .36 }),

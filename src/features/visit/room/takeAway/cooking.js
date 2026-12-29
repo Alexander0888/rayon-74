@@ -1,4 +1,5 @@
-import { Model, cylinder, rounded } from '../../model.js';
+import { ExtrudeGeometry, Shape } from 'three';
+import { Model, cylinder } from '../../model.js';
 import { cupboard } from './worktops.js';
 
 function frame(model, m, w, d, top) {
@@ -107,33 +108,59 @@ export function cooking(model, m, spec) {
   }
 }
 
-// The existing overhead traversal derives per-part flight volumes and
-// removes the whole canopy with the suspended ceiling in the top view.
-export function canopy(m, { origin, hood }, ceiling) {
+
+// The visible hood and its overhead obstacles share the same extent.
+// Its front rolls over the three intakes. The narrow flue on the grill
+// is independent of both black risers on top of the canopy.
+export function canopy(m, { origin, hood, units }, ceiling) {
   const root = new Model().part('emporter-hotte');
-  const { u0, u1, front, rear, bottom, top } = hood;
-  const w = u1 - u0, depth = rear - front;
+  const { u0, u1, front, rear, bottom, top, filterCenters, filterDepth, filterDrop } = hood;
+  const width = u1 - u0, depth = rear - front, h = top - bottom;
   const center = (u1 + u0) / 2;
-  const hoodBody = root.child([center, bottom, -(front + rear) / 2]);
-  hoodBody.put(rounded, m.steel, [0,(top - bottom) / 2,0], [w,top - bottom,depth]);
-  hoodBody.box(m.satin, [0,-.016,0], [w - .066,.032,depth - .066]);
-  for (const x of [-1,0,1]) {
-    hoodBody.box(m.steel, [x * w / 3,.216,depth / 2 + .002], [w / 3 - .009,.413,.008]);
-    for (const z of [-.616,.657]) hoodBody.put(cylinder, m.led, [x * 1.24,-.038,z], [.087,.012,.087]);
+  const body = root.child([center, bottom, -(front + rear) / 2]);
+  const half = width / 2;
+  const shape = new Shape();
+  shape.moveTo(-half, 0);
+  shape.lineTo(half, 0);
+  shape.lineTo(half, h - .106);
+  shape.bezierCurveTo(half * .53, h + .035, -half * .53, h + .035, -half, h - .106);
+  shape.closePath();
+  const cover = new ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 });
+  body.put(cover, m.steel, [0, 0, -depth / 2]);
+  body.box(m.satin, [0, -.016, 0], [width - .066, .032, depth - .066]);
+  for (const sign of [-1, 1]) {
+    body.put(cylinder, m.led, [sign * .568, -.038, depth / 2 - .216], [.077, .012, .077]);
+    body.box(m.steel, [0, -.014, sign * (depth / 2 - .015)], [width, .028, .030]);
+    body.box(m.satin, [sign * half, .282, 0], [.005, .009, depth]);
+    for (const at of [-1, 1]) {
+      const x = center + sign * (half - .117), z = -(front + rear) / 2 + at * (depth / 2 - .073);
+      root.rod(m.steel, [x, top - .098, z], [x, ceiling, z], .006);
+    }
   }
-  for (const u of [3.55,4.10,4.65,5.20,5.75,6.30]) {
-    const filter = root.part('emporter-filtre').child([u,bottom,-2.965]);
-    filter.put(cylinder, m.satin, [0,-.157,0], [.112,.254,.112]);
-    for (const y of [-.05,-.279]) filter.put(cylinder, m.steel, [0,y,0], [.126,.026,.126]);
-    filter.put(cylinder, m.frame, [0,-.294,0], [.104,.008,.104]);
+  for (const u of filterCenters) {
+    const filter = root.part('emporter-filtre').child([u, bottom, -filterDepth]);
+    const span = filterDrop - .056;
+    filter.put(cylinder, m.satin, [0, -.038 - span / 2, 0], [.093, span, .093]);
+    for (const side of [-1, 1]) {
+      filter.box(m.steel, [0, -.038 - span / 2, side * .092], [.009, span, .005]);
+    }
+    for (const y of [-.042, -filterDrop + .013]) {
+      filter.put(cylinder, m.steel, [0, y, 0], [.105, .024, .105]);
+    }
+    filter.put(cylinder, m.frame, [0, -filterDrop + .004, 0], [.086, .008, .086]);
   }
   const ducts = root.part('emporter-conduits');
-  for (const u of [3.83,5.96]) {
-    ducts.put(cylinder, m.satin, [u,(ceiling + top) / 2,-3.25], [.258,ceiling - top,.258]);
-    ducts.put(cylinder, m.frame, [u,top + .028,-3.25], [.286,.056,.286]);
+  for (const u of hood.risers) {
+    const z = -hood.riserDepth;
+    ducts.rod(m.charcoal, [u, top - .035, z], [u, ceiling, z], .168);
+    ducts.put(cylinder, m.frame, [u, top + .007, z], [.181, .075, .181]);
   }
+  const grill = units.find(unit => unit.id === 'emporter-rotissoire');
+  const pipe = root.part('emporter-conduit-rotissoire').child([grill.u - .052, grill.height, -grill.depth]);
+  pipe.put(cylinder, m.steel, [0, .035, 0], [.093, .070, .093]);
+  pipe.rod(m.satin, [0, .07, 0], [0, ceiling - grill.height, 0], .056);
   const node = root.finish('emporter-hotte', false);
-  node.position.set(origin.x,0,origin.z);
+  node.position.set(origin.x, 0, origin.z);
   node.rotation.y = origin.yaw;
   return node;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Box3, Group, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three';
+import { Box3, Group, Matrix4, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
 import { containsFootprint, overlapsFootprint, worldOffset } from '../src/features/visit/floorGeometry.js';
 import { eyeHeight, flightHeight } from '../src/features/visit/mobile/motion.js';
@@ -10,7 +10,7 @@ import { roomFixtures } from '../src/features/visit/room/kit.js';
 import { roomPlan, roomViews } from '../src/features/visit/room/plan.js';
 import { placeTakeAway } from '../src/features/visit/room/takeAway/display.js';
 import { charcuterie, inTakeAway, sectionPose } from '../src/features/visit/room/takeAway/layout.js';
-import { caseProfile, saladBay, saladShelves } from '../src/features/visit/room/takeAway/shelves.js';
+import { caseProfile, heatedShelves, saladBay, saladShelves, sideBaskets } from '../src/features/visit/room/takeAway/shelves.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, a + ' ≠ ' + b);
 const pitches = [.58, .6, .624];
@@ -41,7 +41,7 @@ function scene(pitch) {
     const p = inTakeAway(room.takeAway, u, depth);
     return new Vector3(p.x, height, p.z);
   }
-  return { room, labels, editor, space, at, constrainFree };
+  return { room, labels, editor, space, at, overhead, constrainFree };
 }
 
 test('the runs, plinths, shelves and cap meet on both 45° cuts', () => {
@@ -73,15 +73,77 @@ test('six independent sizing positions clear the two side baskets and the rails'
   const [base, upper] = saladShelves;
   const diameter = .184, height = .06;
   assert.ok(base.front > caseProfile.grille[1] && base.front > caseProfile.glass.back);
-  for (const shelf of saladShelves) {
+  for (const [i, shelf] of saladShelves.entries()) {
     assert.ok(shelf.front >= shelf.lip + .02 && shelf.back < caseProfile.rear);
     assert.ok(shelf.left > saladBay.baskets[0][1] && shelf.right < saladBay.baskets[1][0]);
     assert.ok(shelf.width / 6 > diameter);
-    assert.ok(shelf.depth > 3 * diameter);
+    assert.equal(Math.floor(shelf.depth / diameter), [4, 2, 1, 1][i]);
+    if (i) assert.ok(shelf.depth < saladShelves[i - 1].depth);
+    for (const basket of sideBaskets(shelf)) {
+      assert.ok(basket.end < shelf.back && basket.front >= shelf.front);
+      assert.ok(basket.left - .003 > basket.end * Math.tan(Math.PI / 8));
+    }
     assert.ok(shelf.clearance > 2 * height);
   }
   assert.ok(upper.clearance > 3 * height);
+  assert.ok(upper.lip - .0085 - base.front > 2 * diameter);
+  assert.ok(base.back - upper.lip > 2 * diameter);
+  assert.ok(saladShelves[3].depth < 1.2 * diameter);
   near(saladShelves[3].clearance, .194);
+});
+
+test('the deck extends behind the first rail and the top fits one row of lidded gauges', () => {
+  const { editor, space, at, room } = scene(.60);
+  const { node } = editor.entries.get('traiteur');
+  const [deck, second, , top] = saladShelves;
+  const matrix = new Matrix4(), point = new Vector3();
+  const rows = new Set(), upper = new Set();
+  node.traverse(mesh => {
+    if (!mesh.userData.parts || mesh.geometry.type !== 'CylinderGeometry') return;
+    for (let i = 0; i < mesh.count; i++) {
+      if (mesh.userData.parts[i] !== 'emporter-gabarits') continue;
+      mesh.getMatrixAt(i, matrix);
+      if (Math.abs(matrix.elements[0] - .092) > 1e-6) continue;
+      point.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
+      const depth = Math.round((point.z - room.takeAway.origin.z) * 1000);
+      if (point.y < second.y) rows.add(depth);
+      if (point.y > top.y) upper.add(depth);
+    }
+  });
+  assert.deepEqual([...rows], [148, 341, 534, 727]);
+  assert.ok(341 + 92 < second.lip * 1000 && 727 - 92 > second.lip * 1000);
+  assert.equal(upper.size, 1);
+  const [depth] = upper;
+  assert.ok(depth - 92 >= top.front * 1000 && depth + 92 <= top.back * 1000);
+  // The old shallow step must not block approach above the deck.
+  assert.ok(space.clear(at(2, .26, .90)));
+  assert.ok(!space.clear(at(2, second.front, second.y)));
+  assert.ok(!space.clear(at(2, top.front, top.y)));
+  editor.dispose();
+});
+
+test('heated shelves and their stops tilt together towards the customer', () => {
+  const { editor } = scene(.6);
+  const { node } = editor.entries.get('emporter-vitrine-chaude');
+  const plates = [];
+  const matrix = new Matrix4();
+  node.traverse(mesh => {
+    if (!mesh.userData.parts) return;
+    for (let i = 0; i < mesh.count; i++) {
+      if (!/^emporter-vitrine-chaude-\d+$/.test(mesh.userData.parts[i])) continue;
+      mesh.getMatrixAt(i, matrix);
+      const front = new Vector3(0, .5, .5).applyMatrix4(matrix);
+      const back = new Vector3(0, .5, -.5).applyMatrix4(matrix);
+      assert.ok(front.y < back.y);
+      const slope = Math.atan2(back.y - front.y, front.z - back.z);
+      assert.ok(Math.abs(slope - heatedShelves.slope) < 1e-6);
+      if (front.z - back.z > .50 && matrix.elements[0] > 1) plates.push(front.y);
+    }
+  });
+  assert.equal(plates.length, 5);
+  assert.ok(heatedShelves.slope > 0 && heatedShelves.slope < .12);
+  plates.forEach((y, i) => near(y, heatedShelves.frontHeights[i]));
+  editor.dispose();
 });
 
 test('walk both ways past the column, bevels and bin with the actual desktop and touch obstacles', () => {
@@ -125,12 +187,40 @@ test('walk both ways past the column, bevels and bin with the actual desktop and
 
 test('fly over a low counter, land in the aisle and stop below the hood, filters and ducts', () => {
   for (const pitch of pitches) {
-    const { at, space, room, editor } = scene(pitch);
-    const aisle = at(4.65, 2.54);
+    const { at, space, room, editor, overhead } = scene(pitch);
+    const { hood, units, end: returnEnd } = room.takeAway;
+    const oven = units.find(m => m.id === 'emporter-four');
+    const bin = units.find(m => m.id === 'emporter-bac');
+    const grill = units.find(m => m.id === 'emporter-rotissoire');
+    assert.ok(hood.front > Math.max(returnEnd + .015, bin.depth + bin.d / 2));
+    assert.ok(Math.abs(hood.u0 - oven.u) < oven.w / 2);
+    assert.ok(hood.u0 > grill.u + grill.w / 2);
+    const aisle = at(5.76, 2.94);
     assert.ok(space.clear(aisle, true));
-    assert.ok(!space.path(aisle, at(4.65, 2.54, 2.63)));
-    assert.ok(!space.clear(at(4.65, 2.965, 2.10)));
-    assert.ok(!space.clear(at(3.83, 3.25, 2.97)));
+    assert.ok(!space.path(aisle, at(5.76, 2.94, 2.63)));
+    assert.ok(space.path(at(5.55, 2.54, 1.6), at(5.55, 2.54, 3.08)));
+    assert.ok(space.clear(at(3.83, 3.25, 2.97)));
+    assert.ok(!space.clear(at(grill.u - .052, grill.depth, 2.97)));
+    assert.equal(hood.filterCenters.length, 3);
+    const centers = [];
+    overhead.traverse(mesh => {
+      if (!mesh.userData.parts) return;
+      for (let i = 0; i < mesh.count; i++) {
+        if (mesh.userData.parts[i] !== 'emporter-filtre') continue;
+        const matrix = new Matrix4();
+        mesh.getMatrixAt(i, matrix);
+        if (matrix.elements[5] > .16 && matrix.elements[0] > .08) {
+          centers.push(matrix.elements[12]);
+          assert.ok(Math.abs(matrix.elements[14] + hood.filterDepth) < 1e-6);
+        }
+      }
+    });
+    assert.equal(centers.length, 3);
+    centers.forEach((u, i) => {
+      assert.ok(Math.abs(u - hood.filterCenters[i]) < 1e-6);
+      assert.ok(!space.clear(at(u, hood.filterDepth, 2.10)));
+    });
+    for (const u of hood.risers) assert.ok(!space.clear(at(u, hood.riserDepth, 2.97)));
     assert.ok(!space.path(at(2, -.65, .62), at(2, .50, .62)));
     assert.ok(!space.path(at(5, 2.7), at(5, 3.98)));
     const from = at(2.4, .72, flightHeight);
@@ -187,14 +277,14 @@ test('free camera travel stops before a shelf, but selecting another named view 
   camera.position.z -= .35;
   constrainFree(camera, orbit, true);
   near(camera.position.z, stop.z - .35);
-  const kitchen = at(4.65, 2.52);
+  const kitchen = at(5.76, 2.94);
   camera.position.copy(kitchen);
   constrainFree(camera, orbit, false);
   near(camera.position.distanceTo(kitchen), 0);
   camera.position.y = 4;
   constrainFree(camera, orbit, true);
   assert.ok(camera.position.y > 2 && camera.position.y < 2.28);
-  const overview = at(4.65, 2.52, 60);
+  const overview = at(5.76, 2.94, 60);
   camera.position.copy(overview);
   constrainFree(camera, orbit, false);
   camera.position.y += 3;

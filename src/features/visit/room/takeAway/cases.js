@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { Model, cylinder } from '../../model.js';
 import { counterLabels } from './layout.js';
-import { caseProfile, saladBay, saladShelves } from './shelves.js';
+import { caseProfile, heatedShelves, saladShelves, sideBaskets } from './shelves.js';
 
 // At a joint each edge moves by depth * tan(half the change in bearing).
 // Continue all five profiles to the same cut plane, including the inset
@@ -54,14 +54,16 @@ function slopingEnd(model, m, x) {
 
 // Removable size checks, deliberately independent of the salad packaging.
 function gauges(model, m) {
-  const [deck, second] = saladShelves;
+  const [deck, second, , top] = saladShelves;
   for (let i = 0; i < 6; i++) {
     const u = deck.left + (i + .5) * deck.width / 6;
-    for (const level of [deck, second]) {
+    for (const level of [deck, second, top]) {
       if (level === second && i) continue;
-      for (let j = 0; j < (level === deck ? 3 : 1); j++) {
-        const depth = level.front + .096 + .193 * j;
-        const count = level === second ? 3 : (j || i % 3 ? 2 : 1);
+      if (level === top && i < 2) continue;
+      const rows = level === deck ? 4 : 1;
+      for (let j = 0; j < rows; j++) {
+        const depth = level.front + (level === top ? level.depth / 2 : .096 + .193 * j);
+        const count = level === second ? 3 : level === top || j === 3 ? 1 : 2;
         for (let k = 0; k < count; k++) {
           const y = level.y + k * .060;
           model.put(cylinder, m.pack, [u, y + .025, -depth], [.089, .05, .089], undefined, 0xbb9067);
@@ -70,13 +72,14 @@ function gauges(model, m) {
       }
     }
   }
-  for (const [l, r] of saladBay.baskets) {
-    for (const { y, front } of saladShelves) {
+  for (const level of saladShelves) {
+    const { y } = level;
+    for (const { left: l, right: r, front, end } of sideBaskets(level)) {
       for (const lift of [.009, .072]) {
         model.box(m.frame, [(l + r) / 2, y + lift, -front], [r - l, .005, .005]);
-        for (const u of [l, r]) model.box(m.frame, [u, y + lift, -front - .154], [.005, .005, .308]);
+        for (const u of [l, r]) model.box(m.frame, [u, y + lift, -(front + end) / 2], [.005, .005, end - front]);
       }
-      for (const u of [l, r]) for (const t of [front, front + .308]) {
+      for (const u of [l, r]) for (const t of [front, end]) {
         model.box(m.frame, [u, y + .04, -t], [.005, .075, .005]);
       }
     }
@@ -152,16 +155,22 @@ export function hotCounter(m, unit) {
   model.box(m.frame, [0, .05, 0], [w - .054, .10, d - .045]);
   model.box(m.steel, [0, .16, 0], [w, .12, d]);
   model.box(m.steel, [0, height - .032, 0], [w, .064, d]);
-  model.box(m.charcoal, [0, height / 2, -d / 2 + .02], [w, height - .06, .04]);
+  model.box(m.charcoal, [0, height / 2, -d / 2 + .02], [w - .084, height - .06, .04]);
   for (const side of [-1, 1]) {
     model.box(m.glass, [side * (w / 2 - .016), 1.05, 0], [.011, 1.68, d - .045]);
     for (const z of [-1, 1]) model.box(m.steel, [side * (w / 2 - .021), 1.05, z * (d / 2 - .02)], [.042, 1.69, .04]);
   }
-  for (let i = 0; i < 6; i++) {
-    const y = .242 + .277 * i;
-    model.box(m.warm, [0, y, .01], [w - .051, .039, d - .079], undefined, 0xbc9277);
-    model.box(m.steel, [0, y, d / 2 - .027], [w - .05, .046, .02]);
-    model.box(m.warmLamp, [0, y + (i < 5 ? .251 : .233), d / 2 - .103], [w - .095, .012, .023]);
-  }
+  const { frontHeights, slope } = heatedShelves;
+  const run = d - .096;
+  frontHeights.forEach((y, i) => {
+    const tray = model.part(unit.id + '-' + (i + 1)).child([0, y, d / 2 - .04], [slope, 0, 0]);
+    tray.box(m.warm, [0, -.0195, -run / 2], [w - .068, .039, run]);
+    for (const side of [-1, 1]) {
+      tray.box(m.steel, [side * (w / 2 - .031), -.022, -run / 2], [.014, .044, run + .044]);
+    }
+    tray.box(m.steel, [0, -.015, .009], [w - .05, .052, .018]);
+    if (i) tray.box(m.warmLamp, [0, -.045, -.067], [w - .095, .012, .023]);
+  });
+  model.box(m.warmLamp, [0, height - .070, d / 2 - .107], [w - .095, .012, .023]);
   return model;
 }

@@ -1,5 +1,5 @@
 import { worldOffset } from '../../floorGeometry.js';
-import { caseProfile } from './shelves.js';
+import { caseProfile, saladShelves } from './shelves.js';
 
 // Fixed cabinet sizes estimated from the two returns and front panel joints.
 // Only the tie to the pillar changes when the hall tile pitch is recalibrated.
@@ -42,16 +42,36 @@ function counter(id, from, to, miterLeft, miterRight, label) {
   const endPad = miterRight ? b * bumper : .015;
   const offset = (rear - bumper) / 2, shift = (endPad - startPad) / 2;
   const width = w + startPad + endPad;
-  const volume = (front, base, cap) => ({
-    w: width, d: rear - front, z: offset - (rear + front) / 2, base, height: cap,
-  });
+  // A flying camera can approach the recessed rails over the open deck.
+  // Keep the low buffer and the two sloping end panels solid independently.
+  const volume = (front, base, cap) => {
+    const l = miterLeft ? a * front : -.015;
+    const r = miterRight ? b * front : -.015;
+    return {
+      x: (l - r) / 2 - shift, w: w - l - r, d: rear - front,
+      z: offset - (rear + front) / 2, base, height: cap,
+    };
+  };
+  const hitBoxes = [volume(-bumper, 0, .72)];
+  for (let i = 1; i < saladShelves.length; i++) {
+    const next = saladShelves[i + 1];
+    const base = i === 1 ? .72 : saladShelves[i].y - caseProfile.priceRail;
+    const front = Math.min(saladShelves[i].lip - .0085, fascia);
+    hitBoxes.push(volume(front, base, next ? next.y - caseProfile.priceRail : height));
+  }
+  if (!miterLeft || !miterRight) {
+    const x = (miterLeft ? 1 : -1) * w / 2 - shift;
+    for (let i = 0; i < 8; i++) {
+      const front = caseProfile.glass.front + (fascia - caseProfile.glass.front) * i / 8 - .013;
+      const band = (height - .72) / 8;
+      hitBoxes.push({ ...volume(front, .72 + i * band, .72 + (i + 1) * band), x, w: .03 });
+    }
+  }
   return {
     id, from, to, turn, span: w, a, b, label, offset, shift,
     u: u + shift * Math.cos(turn) - offset * Math.sin(turn),
     depth: depth + shift * Math.sin(turn) + offset * Math.cos(turn),
-    w: width, d: rear + bumper, height,
-    hitBoxes: [volume(-bumper, 0, .72), volume(.04, .72, .97),
-      volume(.14, .97, 1.20), volume(.24, 1.20, 1.44), volume(fascia, 1.44, height)],
+    w: width, d: rear + bumper, height, hitBoxes,
   };
 }
 
@@ -122,7 +142,13 @@ export function takeAwayPlan(column, tile) {
   const origin = { x: column.x + .94 * tile, z: column.z + 2.52 * tile, yaw: Math.PI };
   return {
     origin, frontRun, cut, left, right, end, wall, board, top, cases, units, prep,
-    hood: { u0: 3.18, u1: 6.84, front: 2.194, rear: wall, bottom: 2.28, top: 2.73 },
+    // The shared hood stops over the oven's red panel. The rotisserie
+    // has its own narrow flue (17:31:17), outside this canopy.
+    hood: {
+      u0: 4.68, u1: 6.84, front: 2.74, rear: wall, bottom: 2.28, top: 2.73,
+      filterCenters: [5.20, 5.76, 6.32], filterDepth: 3.45, filterDrop: .255,
+      risers: [5.34, 6.18], riserDepth: 3.46,
+    },
   };
 }
 
