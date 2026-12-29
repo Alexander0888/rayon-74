@@ -18,6 +18,7 @@ import { herbViews } from './herbs.js';
 import { entranceViews } from './reserve/layout.js';
 import { equipmentViews } from '../equipment/views.js';
 import { basketPose, filets } from './filets/layout.js';
+import { sushiCorner, sushiViews } from './sushizen/layout.js';
 import { exitPlan, exitViews } from './sortie/layout.js';
 import { shiftMarket } from '../salads/marketPosition.js';
 import { primeurViews } from './primeurs/views.js';
@@ -75,11 +76,8 @@ export function roomPlan(tile = tilePitch) {
   const caps = endCaps(market, vegEnd, stands.vegetables[1]);
   // The wine shelving projects past the side of Sushizen (18:17:38 and 18:17:58).
   const sushi = { x: fruitEnd + grid(1.8) - 2.16, z: appleFace + grid(4.56) + 1.70, yaw: quarter };
-  const wine = { x: citrus + 3.26, z: appleFace + grid(3.08) + 0.245, yaw: Math.PI };
-  const drinksWidth = 3.79;
-  // The small juice rack sits against the end of the drinks case. Its depth
-  // clearance is independent of the floor measurement along the apple aisle.
-  const juice = { x: wine.x - 1.86, z: sushi.z - drinksWidth / 2 - 0.269, yaw: Math.PI };
+  const { wine, juice, ...sushiFixtures } = sushiCorner({ fruitEnd, appleFace, tile, sushi });
+  const drinksWidth = sushiFixtures.cooler.w;
   const ceiling = 3.34;
   const pillarRadius = 0.226;
   const pillars = [
@@ -95,7 +93,7 @@ export function roomPlan(tile = tilePitch) {
   const fishWall = grid(-14);
   const bounds = { left: grid(-26), right: exit.ramp.x + .32, back: grid(-8), front: sushi.z + 2.62 };
   const center = { x: (bounds.left + bounds.right) / 2, z: (bounds.front + bounds.back) / 2 };
-  return { tile, gridOrigin, doorway, face, north, veg, citrus, citrusEnd, fruit, appleFace, fruitEnd, lane,
+  return { tile, gridOrigin, doorway, face, north, veg, citrus, citrusEnd, fruit, appleFace, fruitEnd, lane, sushiFixtures,
     pivot, chilledWidth, pizzaWidth, tallStart, turn, bakeryExtension, exit, bounds, fishWall, center, market, pastry, stands, tree,
     cart, ...caps, takeAway, scale, christmasX, christmasZ, ceiling, pillarRadius, pillars, woodEdge, sushi, wine, drinksWidth, juice };
 }
@@ -259,6 +257,7 @@ export function roomViews(plan = room) {
     ...exoticViews(plan, view),
     appleLane: view(citrus - 1.67, appleFace + 0.827, 1.88, citrus + 1.33, appleFace + 0.854, 0.784, 58),
     sushi: view(sushi.x + 4.58, sushi.z - 2.22, 1.96, sushi.x + 1.63, sushi.z - 1.67, 1.47, 84.4),
+    ...sushiViews(plan, view),
     ...equipmentViews(plan, {
       'herb-scale': inRoom(herbScale, false, plan),
       'mushroom-stand': fungi,
