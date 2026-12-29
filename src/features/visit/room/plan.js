@@ -21,6 +21,7 @@ import { basketPose, filets } from './filets/layout.js';
 import { exitPlan, exitViews } from './sortie/layout.js';
 import { shiftMarket } from '../salads/marketPosition.js';
 import { primeurViews } from './primeurs/views.js';
+import { bakeryCartViews, basketViews, endCaps } from './epiphanie/layout.js';
 import { worldOffset } from '../floorGeometry.js';
 
 export const tilePitch = 0.60; // Metres, provisional until the on-site measurement.
@@ -71,9 +72,7 @@ export function roomPlan(tile = tilePitch) {
   const tree = { x: christmasX + 0.24, z: christmasZ };
   // Low baskets face the main aisle. The two pine boxes back onto the pears.
   const cart = { x: fruitEnd + 0.61, z: fruit, yaw: quarter };
-  // Register the short side of the gift cart between the corner of the
-  // broccoli bin and the column, keeping the deck clear of the oak cheek.
-  const gift = { x: vegEnd + 0.683, z: veg + 0.811, yaw: 1.233, size: [0.81, 1, 0.824] };
+  const caps = endCaps(market, vegEnd, stands.vegetables[1]);
   // The wine shelving projects past the side of Sushizen (18:17:38 and 18:17:58).
   const sushi = { x: fruitEnd + grid(1.8) - 2.16, z: appleFace + grid(4.56) + 1.70, yaw: quarter };
   const wine = { x: citrus + 3.26, z: appleFace + grid(3.08) + 0.245, yaw: Math.PI };
@@ -98,7 +97,7 @@ export function roomPlan(tile = tilePitch) {
   const center = { x: (bounds.left + bounds.right) / 2, z: (bounds.front + bounds.back) / 2 };
   return { tile, gridOrigin, doorway, face, north, veg, citrus, citrusEnd, fruit, appleFace, fruitEnd, lane,
     pivot, chilledWidth, pizzaWidth, tallStart, turn, bakeryExtension, exit, bounds, fishWall, center, market, pastry, stands, tree,
-    cart, gift, takeAway, scale, christmasX, christmasZ, ceiling, pillarRadius, pillars, woodEdge, sushi, wine, drinksWidth, juice };
+    cart, ...caps, takeAway, scale, christmasX, christmasZ, ceiling, pillarRadius, pillars, woodEdge, sushi, wine, drinksWidth, juice };
 }
 
 export const room = roomPlan();
@@ -106,6 +105,7 @@ export const room = roomPlan();
 // Turn each linked set around its existing anchor. The crate and product editors
 // receive the resulting stand transforms through the same follow() as in a drag.
 export function inRoom(pose, bakery = false, plan = room) {
+  if (!bakery && pose.id === mushroomStand.id) return { ...plan.mushrooms };
   const origin = bakery ? refrigeratedStand : shiftMarket(carrotStand);
   const target = bakery ? plan.pastry : plan.market;
   return { ...worldOffset(target, pose.x - origin.x, pose.z - origin.z), yaw: (pose.yaw ?? 0) + target.yaw };
@@ -115,15 +115,7 @@ export function roomViews(plan = room) {
   const { north, fruit, lane, veg, citrus, citrusEnd, face, appleFace, fruitEnd, sushi, tree, cart, pivot, turn } = plan;
   const mx = plan.market.x;
   const [cx, cz] = plan.stands.greens;
-  function jar(back) {
-    const eye = worldOffset(plan.gift, back ? 0.156 : 0.045, back ? -0.71 : 0.302);
-    const target = worldOffset(plan.gift, 0.0545, back ? -0.263 : -0.155);
-    const shot = view(eye.x, eye.z, 1.598, target.x, target.z, 1.538, 24, 'gift-cart');
-    // Both close-ups look over the deck. Step off it into the sweets aisle to walk.
-    const start = worldOffset(plan.gift, 0.0545, 1.18);
-    return { ...shot, followYaw: true, frameWidth: 0.149,
-      start: { ...start, yaw: plan.gift.yaw, pitch: -0.12 } };
-  }
+  const { courges, champignonsSecs, potimarrons, butternut, paniersDeChoux, cimeDiRapa } = basketViews(plan, view);
   // x, z, y at the observation point, then x, z, y at the gaze target.
   function view(x, z, y, tx, tz, ty, fov, fixture) {
     return {
@@ -158,19 +150,14 @@ export function roomViews(plan = room) {
     };
     return pose;
   }
-  // The mushroom display faces the aisle with three baskets on its left.
-  const fungi = inRoom(mushroomStand, false, plan);
-  function mushrooms(x, z, height, tx, tz, ty, fov, frameWidth, baskets = false) {
-    const pose = view(fungi.x + z, fungi.z - x, height, fungi.x + tz, fungi.z - tx, ty, fov,
-      baskets ? 'pumpkin-baskets' : mushroomStand.id);
-    pose.frameWidth = frameWidth;
-    // Close-ups can sit above the crates. Enter the walk on the clear tiles.
-    const dx = (baskets ? 1.46 : 1.24) - tz, dz = baskets ? tx + 1.76 : 0;
-    pose.start = {
-      x: fungi.x + tz + dx, z: fungi.z - tx + dz, yaw: Math.atan2(dx, dz),
-      pitch: Math.atan2(ty - 1.57, Math.hypot(dx, dz)),
-    };
-    return pose;
+  const fungi = plan.mushrooms;
+  function mushrooms(x, z, height, tx, tz, ty, fov, frameWidth) {
+    const pose = view(fungi.x + z, fungi.z - x, height, fungi.x + tz, fungi.z - tx, ty, fov, mushroomStand.id);
+    // The cabinet now faces the banana scale. Enter on the open tile between them.
+    const dx = 1.24 - tz;
+    return { ...pose, frameWidth, followYaw: true, start: {
+      x: fungi.x + 1.24, z: fungi.z - tx, yaw: quarter, pitch: Math.atan2(ty - 1.57, dx),
+    } };
   }
   const stand = inRoom(oliveStand, false, plan);
   function olives(x, z, height, tx, tz, ty, fov, frameWidth) {
@@ -216,7 +203,7 @@ export function roomViews(plan = room) {
     salads: view(mx + 2.93, face + 0.69, 1.81, mx + 2.61, north - 0.57, 0.72, 66, 'salad-stand'),
     ...packViews(view, inRoom(shiftMarket(carrotStand), false, plan), inRoom(saladStand, false, plan)),
     champignons: mushrooms(-0.03, 1.78, 2.34, .023, .086, .811, 42.53, 1.839),
-    champignonsEtCourges: mushrooms(-1.104, 2.784, 1.61, -0.471, 0.245, 0.678, 48.4, 3.529),
+    champignonsEtCourges: mushrooms(-1.462, 1.903, 1.735, -.54, .043, .687, 57.2, 3.65),
     parisVrac: mushrooms(0.068, 0.938, 1.481, 0, 0.41, 0.733, 52.8, 0.712),
     champignonsBio: mushrooms(0.163, 0.028, 1.648, 0.201, -0.522, 1.039, 40.9, 0.959),
     champignonsSuisses: mushrooms(-0.462, 0.183, 1.824, -0.391, -0.316, 0.947, 49.3, 0.731),
@@ -224,10 +211,7 @@ export function roomViews(plan = room) {
     pleurotes: mushrooms(0.467, 0.178, 1.429, 0.397, -0.148, 0.912, 48.6, 0.584),
     chanterelles: mushrooms(0.304, 0.586, 1.204, 0.414, 0.223, 0.775, 48.8, 0.614),
     shiitakes: mushrooms(0.339, 0.998, 1.067, 0.411, 0.594, 0.679, 46.2, 0.548),
-    courges: mushrooms(-2.79, 1.977, 1.877, -1.265, 0.38, 0.527, 39.2, 1.941, true),
-    champignonsSecs: mushrooms(-1.553, 0.473, 1.604, -1.148, 0.154, 0.896, 46.7, 0.89, true),
-    potimarrons: mushrooms(-1.426, 1.346, 1.275, -1.089, 0.665, 0.699, 38.7, 0.802, true),
-    butternut: mushrooms(-2.302, 0.669, 1.223, -1.602, 0.463, 0.567, 37, 0.75, true),
+    courges, champignonsSecs, potimarrons, butternut,
     groceries: view(mx + 2.06, veg - 1.79, 1.67, mx + 2.59, north + 0.49, 0.75, 67, 'olive-stand'),
     olives: olives(0, 1.99, 2.26, 0, 0.13, 0.876, 38.5, 2.84),
     olivesNoires: olives(-0.949, 0.888, 1.22, -0.82, 0.532, 0.657, 22.7, 0.364),
@@ -239,6 +223,7 @@ export function roomViews(plan = room) {
     ...herbViews(inRoom(herbStand, false, plan), view),
     veg: view(mx + 5.15, north + 1.79, 1.79, mx + 2.32, veg - 0.42, 0.7, 60, 'vegetables'),
     ...tomatoViews(plan, view),
+    paniersDeChoux, cimeDiRapa,
     choux: greens(-0.127, 2.79, 2.206, 0, 0.067, 0.805, 43.7, 4.756),
     racines: greens(-1.527, 1.089, 1.789, -1.321, 0.019, 0.764, 54.4, 1.278),
     feuilles: greens(-0.478, 1.069, 1.786, -0.533, 0.03, 0.789, 54.5, 1.282),
@@ -249,9 +234,7 @@ export function roomViews(plan = room) {
     balance: greens(-1.161, 1.356, 1.914, -2.017, 0.072, 0.787, 59.3),
     cardons: greens(1.174, 1.425, 1.94, 1.93, 0.101, 0.877, 58.8),
     emporter: view(cx - 1.206, cz + 1.761, 1.90, cx + 1.788, cz + 1.57, -0.358, 58.4),
-    gifts: view(plan.gift.x + 1.872, plan.gift.z + 0.783, 1.677, plan.gift.x, plan.gift.z, 0.918, 53.7, 'gift-cart'),
-    bocalCardons: jar(false),
-    dosCardons: jar(true),
+    ...bakeryCartViews(plan, view),
     tropical: fruits(-0.18, 2.36, 2.83, -0.103, 0.086, 0.714, 40, 5.93),
     fruitsDepuisCharrette: fruits(-3.29, 1.768, 1.613, -1.038, 0.066, 0.73, 57.7, 3.62),
     fruitsDepuisBalance: fruits(3.334, 1.821, 1.704, 1.052, 0.123, 0.73, 56.4, 3.61),

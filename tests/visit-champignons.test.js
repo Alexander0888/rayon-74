@@ -16,6 +16,7 @@ import { inRoom, room, roomViews } from '../src/features/visit/room/plan.js';
 import { trays } from '../src/features/visit/room/champignons/trays.js';
 import { mushroomMaterials } from '../src/features/visit/room/champignons/surface.js';
 import { selection, mushroomCrate } from '../src/features/visit/room/champignons/crates.js';
+import { floorBaskets } from '../src/features/visit/room/epiphanie/layout.js';
 import { baskets, pumpkinBaskets } from '../src/features/visit/room/champignons/baskets.js';
 
 const stock = {
@@ -73,7 +74,7 @@ test('the 24 December assortment fills all twelve cases and uses a single ticket
   assert.equal(seen.size, 10);
 });
 
-test('the three separate baskets contain whole squash and labelled dried morels and bolets', () => {
+test('the December 24 reference baskets contain whole squash and labelled dried morels and bolets', () => {
   assert.equal(baskets.length, 3);
   for (const [i, a] of baskets.entries()) {
     assert.ok(Math.abs(a.x) + a.r <= 0.545 && Math.abs(a.z) + a.r <= 0.551);
@@ -235,7 +236,7 @@ test('rack picking, swapping, loading, copying and resetting preserve the Decemb
   editor.dispose();
 });
 
-test('the full rack and three basket views fit desktop, phone and tablet', () => {
+test('the relocated rack and four basket views fit desktop, phone and tablet', () => {
   const camera = new THREE.PerspectiveCamera(),
     orbit = new OrbitControls(camera);
   const nav = createCameraNavigation({
@@ -271,13 +272,13 @@ test('the full rack and three basket views fit desktop, phone and tablet', () =>
       [rack.x + 0.759, 0.493, rack.z + s * 0.6],
     ]);
     check('champignons', corners);
-    const points = baskets.flatMap(({ x, z, r, h }) => {
-      const cx = room.market.x + 5.521 + x,
-        cz = room.north + 0.687 + z;
+    const points = floorBaskets.flatMap(({ id, r, h }) => {
+      const { x: cx, z: cz } = room.baskets[id];
       return [
         [cx, 0, cz],
         [cx + r, h, cz],
         [cx - r, h, cz],
+        [cx, h, cz - r],
         [cx, h, cz + r],
         [cx, h + 0.166, cz],
       ];

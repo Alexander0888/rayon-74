@@ -1,7 +1,7 @@
 import { loadDisplayTextures } from '../../texture.js';
 import { mushroomMaterials } from './surface.js';
 import { selection, mushroomCrate } from './crates.js';
-import { pumpkinBaskets } from './baskets.js';
+import { marketBaskets } from './marketBaskets.js';
 
 const urls = import.meta.glob('./assets/*.webp', { eager: true, query: '?url', import: 'default' });
 
@@ -18,6 +18,6 @@ export async function mushroomDisplay(stock, renderer, signal) {
   return {
     types: selection,
     makeCrates: (materials) => selection.map((_, index) => mushroomCrate(index, m, materials)),
-    baskets: pumpkinBaskets(m),
+    makeBaskets: (tomatoes, contact) => marketBaskets(m, tomatoes, contact),
   };
 }

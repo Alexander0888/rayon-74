@@ -18,12 +18,11 @@ import { cartBaskets } from './tropical/baskets.js';
 import { loadOrchardTextures } from '../pear/display.js';
 import { orchardMaterials } from '../pear/fruit.js';
 import { cabbageEditors } from './choux/display.js';
-import { vegetableBaskets } from './tomates/baskets.js';
 import { fillTomatoes } from './tomates/display.js';
 import { loadTomatoes } from './tomates/materials.js';
 import { room } from './plan.js';
 
-export async function createIslands(materials, m, renderer, signal, vegetables) {
+export async function createIslands(materials, m, renderer, signal, vegetables, mushrooms) {
   const textures = await loadOrchardTextures(materials, renderer, signal);
   if (!textures) return null;
   const tropical = await loadTropical(materials, renderer, signal);
@@ -75,11 +74,12 @@ export async function createIslands(materials, m, renderer, signal, vegetables) 
     fixture.follow = (pose) => display.forEach((editor) => editor.setStandPose(pose));
     fixtures.push(fixture);
   }
-  const baskets = vegetableBaskets(m, vegetables, tomatoes);
-  baskets.position.set(room.market.x + 5.27, 0, room.veg - 0.801);
-  baskets.name = 'gift-baskets';
-  root.add(baskets);
-  fixtures.push({ id: baskets.name, node: baskets, w: 0.984, d: 0.97, height: 0.994 });
+  for (const basket of mushrooms.makeBaskets(tomatoes, vegetables.contact)) {
+    const { x, z } = room.baskets[basket.id];
+    basket.node.position.set(x, 0, z);
+    root.add(basket.node);
+    fixtures.push(basket);
+  }
   fixtures.push(...cartBaskets(root, room.cart, tropical));
   return { root, fixtures, editors, hudSources: [],
     dispose() { editors.forEach((editor) => editor.dispose()); } };

@@ -201,7 +201,7 @@ test('packed vegetables touch the right liner in each layer, including trimmed p
   }
 });
 
-test('wicker, foliage, film and signs fit the existing basket obstacle', () => {
+test('the earlier tomato-end basket model fits its original footprint', () => {
   const reed = stock.paint(0xc19d73), wicker = stock.paint(0xffeecc);
   const baskets = vegetableBaskets({ wicker, reed }, { contact() {} }, m);
   const footprints = [];
@@ -276,8 +276,14 @@ test('the new walk starts all stay in the aisle, including at alternative tile p
     for (const id of keys) {
       assert.ok(decemberVisit.views[id]);
       assert.ok(views[id].followYaw);
-      assert.ok(views[id].start.z < plan.stands.vegetables[1] - 0.92);
-      assert.ok(views[id].start.z > plan.north + 1.262 + 0.2);
+      const { x, z } = views[id].start;
+      if (views[id].fixture === 'gift-baskets') {
+        assert.ok(x > plan.mushrooms.x + .94 && x < plan.citrus - .69);
+        assert.ok(z > plan.stands.greens[1] + .45 && z < plan.takeAway.z - .88);
+      } else {
+        assert.ok(z < plan.stands.vegetables[1] - .92);
+        assert.ok(z > plan.north + 1.262 + .2);
+      }
     }
   }
 });

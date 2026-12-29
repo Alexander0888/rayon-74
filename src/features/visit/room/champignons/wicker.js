@@ -6,7 +6,7 @@ import { shape } from './surface.js';
 const { sin, cos, PI } = Math;
 const pairs = 14;
 
-// Alternating over-under weave. All courses and all three baskets share
+// Alternating over-under weave. All courses and all the baskets share
 // one curved strand. Rotating it one stake reverses the crossings.
 const strand = shape('Osier', (add, far) => {
   add(
@@ -63,8 +63,11 @@ const bed = shape('Paille', (add, far) => {
   );
 });
 
-function lining(radius, height, foot, rows) {
-  const curve = (v) => radius * (0.606 + 0.356 * v + 0.038 * v ** 8);
+function lining(radius, height, foot, rows, flared) {
+  // The December 28 baskets have a shallow bowl resting on a tall wicker base.
+  const curve = flared ? (v) => radius * (.602 + .233 * v + .165 * v ** 8 -
+    .061 * Math.exp(-((v - .784) ** 2) / .00085)) :
+    (v) => radius * (0.606 + 0.356 * v + 0.038 * v ** 8);
   const base = shape('Corbeille', (add, far) => {
     add(
       12,
@@ -120,24 +123,26 @@ function fibres(rand) {
   return tubes(paths, 0.0026, 3);
 }
 
-export function basket(model, m, random, { x, z, r, h, level, tag, yaw }) {
+export function basket(model, m, random, { x, z, r, h, level, tag, yaw, flared = false, floorY = 0 }) {
   const shell = model.child([x, 0, z]),
-    foot = 0.066,
+    foot = flared ? .009 : .066,
     rows = Math.round((h - foot) / 0.0125);
-  const { curve, base, ribs } = lining(r, h, foot, rows);
+  const { curve, base, ribs } = lining(r, h, foot, rows, flared);
   const black = r * 1.057;
-  shell.box(m.charcoal, [0, foot * 0.5, 0], [black, foot, black]);
+  if (flared) shell.put(cylinder, m.reed, [0, (foot + floorY) / 2, 0], [r * .602, foot - floorY, r * .602]);
+  else shell.box(m.charcoal, [0, foot * 0.5, 0], [black, foot, black]);
   shell.put(base, m.paper, [0, 0, 0]);
   shell.put(ribs, m.reed, [0, 0, 0], undefined, undefined, 0xb1947c);
   for (let j = 0; j < rows; j++) {
     const v = (j + 0.5) / rows,
       radius = curve(v);
-    const color = new THREE.Color(0xc0b39e).multiplyScalar((0.657 + random() * 0.6) * (0.75 + 0.315 * v));
+    const color = new THREE.Color(flared ? 0xb8b7bb : 0xc0b39e)
+      .multiplyScalar((.657 + random() * .6) * (.75 + .315 * v));
     shell.put(
       strand,
       m.paper,
       [0, foot + (h - foot) * v, 0],
-      [radius, 0.0061, radius],
+      [radius, flared ? .00685 : .0061, radius],
       [(random() - 0.5) * 0.007, ((j % 2) * PI) / pairs, (random() - 0.5) * 0.007],
       color,
     );
@@ -149,13 +154,14 @@ export function basket(model, m, random, { x, z, r, h, level, tag, yaw }) {
       [0, h - 0.004, 0],
       [r, 0.0067, r],
       [0, (i * PI) / (2 * pairs), 0],
-      [0xd4c4b9, 0xa89789, 0xdaccb4, 0xb4ad9a][i],
+      (flared ? [0xc6bfc0, 0xa5a0a1, 0xc6c3c0, 0xb2b4b4] : [0xd4c4b9, 0xa89789, 0xdaccb4, 0xb4ad9a])[i],
     );
   }
   const top = shell.child([0, h, 0]);
-  const floor = curve(1 + (level - 0.044) / (h - foot)) - 0.013;
-  top.put(cylinder, m.charcoal, [0, level - 0.022, 0], [floor, 0.038, floor]);
-  top.put(bed, m.paper, [0, level, 0], [floor + 0.014, 1, floor + 0.014]);
+  const floor = curve(1 + (level - (flared ? 0 : .044)) / (h - foot)) - .013;
+  const inner = flared ? floor - .022 : floor;
+  top.put(cylinder, m.charcoal, [0, level - .022, 0], [inner, .038, inner]);
+  top.put(bed, m.paper, [0, level + (flared ? .008 : 0), 0], [floor + .014, flared ? .13 : 1, floor + .014]);
   top.put(fibres(random), m.reed, [0, level, 0], [floor + 0.006, 1, floor + 0.006], undefined, 0xbaa179);
   if (tag == null) return top;
   const clip = top.child([0, 0, 0], [0, yaw, 0]);

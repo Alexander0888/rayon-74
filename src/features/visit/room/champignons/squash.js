@@ -89,8 +89,8 @@ function gourd(musquee) {
   });
 }
 
-const musquee = gourd(true),
-  potimarron = gourd(false);
+const musquee = gourd(true);
+export const potimarron = gourd(false);
 const butternut = shape('Butternut', (add, far) => {
   // A round seed cavity tapering into the narrower, slightly curved neck.
   const profile = [
