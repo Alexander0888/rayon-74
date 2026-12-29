@@ -4,7 +4,7 @@ import path from './strip.bin?url';
 import { drops } from '../macro/dew.js';
 import { vertex } from '../macro/studio.js';
 import { turnAt } from './chart.js';
-import { stripRig, columns, duration, freeEdge, opening } from './rig.js';
+import { stripRig, columns, duration, freeEdge } from './rig.js';
 import { stripDepth, stripVertex } from './deform.js';
 import { pith, flesh } from './materials.js';
 import { fibrous } from './fibrous.js';
@@ -14,6 +14,7 @@ import { aperture } from './aperture.js';
 import { spray } from './oil.js';
 import { openWedge, relax, coreRelease } from './opening.js';
 import { wedges } from './wedges.js';
+import { measureGaps } from './separation.js';
 
 export { timeline } from './timeline.js';
 export { createTrack } from './foley.js';
@@ -71,7 +72,7 @@ export async function developSpiral(detail, signal) {
   return assemble(detail,sections,stripRig(new Int16Array(data)));
 }
 
-function assemble(detail, { cut, inside, wall, sections, core, floss, veins }, rig) {
+function assemble(detail, { cut, inside, wall, sections, core, floss, veins, pulp }, rig) {
   const { model,parts } = detail;
   const { rind, waterMeshes, lenses, crown, scar, add, skin, common, impulses,stem,foliage,base } = parts;
   const lens = aperture();
@@ -113,18 +114,25 @@ function assemble(detail, { cut, inside, wall, sections, core, floss, veins }, r
   mounted(add(carrier,'Lèvre déchirée',geometry(wall),pith,transport,{ RIBBON:1, WALL:1 }));
   mounted(add(carrier,'Barbes de l’albédo',geometry(floss),fibrous,transport,{ RIBBON:1 },false));
   const column=add(group,'Columelle',geometry(core),fibrous);
-  const opened = { value:0 };
+  const filling = new THREE.DataArrayTexture(pulp.data,pulp.width,pulp.height,pulp.depth);
+  filling.generateMipmaps = true;
+  filling.minFilter = THREE.LinearMipmapLinearFilter;
+  filling.magFilter = THREE.LinearFilter;
+  filling.needsUpdate = true;
+  const gaps = wedges.map(() => new THREE.Vector3());
   const fruit = sections.map((data,i) => {
     const wedge = wedges[i];
     const mesh = add(group,wedge.id,geometry(data),flesh,{
-      variation: { value:wedge.seed }, opened,
-      heading:{ value:new THREE.Vector2(Math.cos(wedge.angle),-Math.sin(wedge.angle)) },
+      variation: { value:wedge.seed },
+      leftGap:{ value:gaps[i] }, rightGap:{ value:gaps[(i+1)%gaps.length] },
+      filling:{ value:filling }, page:{ value:i*2 },
     },{VESICLES:1});
     mesh.matrixAutoUpdate = false;
-    const lace = add(mesh,'Faisceaux '+(i+1),geometry(veins[i]),fibrous,{}, {},false);
+    const lace = add(mesh,'Faisceaux '+(i+1),geometry(veins[i]),fibrous,{}, { FASCICLE:1 },false);
     lace.morphTargetInfluences = mesh.morphTargetInfluences;
     return mesh;
   });
+  const measure=measureGaps(fruit,gaps);
   const mist=spray(group,add,skin,rig);
   const bonds=bridges({ skin,cut,inside,wall,sections,core },rig);
   const ties=add(group,'Filaments en tension',geometry(bonds.geometry),fibrous,{}, {},false);
@@ -175,13 +183,13 @@ function assemble(detail, { cut, inside, wall, sections, core, floss, veins }, r
     }
     bend(time,stem,impulses);
     detail.bend(rest,zero,1);
-    opened.value = smooth(time,opening,opening+1.78);
     fruit.forEach((mesh,i) => {
       openWedge(wedges[i],time,mesh.matrix);
       mesh.morphTargetInfluences[0] = relax(i,0,time);
       mesh.morphTargetInfluences[1] = relax(i,1,time);
       mesh.matrixWorldNeedsUpdate = true;
     });
+    measure();
   }
   return {
     group, rig, fruit, setPose, links:bonds.links, lens,
@@ -194,6 +202,7 @@ function assemble(detail, { cut, inside, wall, sections, core, floss, veins }, r
         node.material.dispose();
       });
       lens.dispose();
+      filling.dispose();
       charts.dispose();
       depth.dispose();
     },

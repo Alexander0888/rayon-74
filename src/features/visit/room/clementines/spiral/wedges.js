@@ -1,6 +1,6 @@
 import { surface } from '../macro/surface.js';
 
-const { PI, sin, cos, max, min, hypot } = Math;
+const { PI, sin, cos, max, min, hypot, sqrt } = Math;
 const smooth = t => (t = min(1, max(0, t))) * t * (3 - 2*t);
 const tau = 2*PI;
 
@@ -58,7 +58,10 @@ export function contour(q) {
 export function membrane(wedge, v, shape, radii) {
   const { x, b } = shape, { index, seed } = wedge;
   const c = cord(v);
-  const fade = sin(PI*v), end = smooth(24*min(v,1-v));
+  const m=min(v,1-v), fade=sin(PI*v), end=sqrt(smooth(21*m));
+  const pole=1-smooth((m-.068)/.127), sign=v<.5?-1:1;
+  const apex=(v<.5?25.03:24.34);
+  const coreY=c.y-sign*pole*((v<.5?.26:.39)+.77*(1-Math.exp(-42*m)));
   const l = septum(index,v,b), right = septum(index+1,v,b)+(index===9?tau:0);
   const middle = .5*(l+right);
   const radius = c.radius + b*28*fade;
@@ -67,7 +70,7 @@ export function membrane(wedge, v, shape, radii) {
   const angle = middle + x*(.5*(right-l) - seal + swell/radius)*end;
   const sn = sin(angle), cs = cos(angle);
   if (v === 0 || v === 1) {
-    return [(c.x+sn*c.radius)*.001,c.y*.001,(c.z+cs*c.radius)*.001];
+    return [(c.x+sn*c.radius)*.001,coreY*.001,(c.z+cs*c.radius)*.001];
   }
   const length = .0216+.9567*v;
   const [px,py,pz] = surface(angle/tau,length,radii);
@@ -80,14 +83,84 @@ export function membrane(wedge, v, shape, radii) {
   const taper = .56*(1-smooth(8*min(v,1-v)));
   const depth = 2.568 + taper + x*x*(.61+.32*seed) - plump - rumple;
   const skin = 1000*(1-depth/r);
-  const across = b*end;
   const inner = .167*(1-Math.abs(x))*sin(4*v+index)*fade;
   const run = c.radius+inner;
+  const reach=89*m;
+  const roll=sign<0 ? .157-.019*reach : .318-.024*reach;
+  const h=apex+reach*(roll-.042*x*x);
+  const rx=run+b*reach;
+  const a=1-pole;
   return [
-    ((1-across)*(c.x+sn*run) + across*skin*px)*.001,
-    ((1-across)*c.y + across*skin*py)*.001,
-    ((1-across)*(c.z+cs*run) + across*skin*pz)*.001,
+    ((1-b)*(c.x+sn*run) + b*skin*px)*.001*a+(c.x+sn*rx)*.001*pole,
+    ((1-b)*coreY + b*(skin*py*a+sign*h*pole))*.001,
+    ((1-b)*(c.z+cs*run) + b*skin*pz)*.001*a+(c.z+cs*rx)*.001*pole,
   ];
+}
+
+function curve(x,a,b,c,d) {
+  const y=1-x;
+  return a*y*y*y+3*x*y*(b*y+c*x)+d*x*x*x;
+}
+
+// A closed segment fits the axial dimple. As its membranes separate,
+// the compressed end recovers a rounded contour. Its inner and outer
+// profiles meet with opposite tangents at the same vertex.
+function roundEnd(wedge, v, {x,b,back}, position, left, right, k) {
+  const near=min(v,1-v);
+  if(near>=.246) return;
+  const t=near/.246, blend=1-smooth((t-.29)/.71);
+  const sign=v<.5?-1:1;
+  const phase=wedge.index*3.8+sign*1.72;
+  const radius=5.92+.62*cos(phase);
+  const height=23.36+.79*sin(phase);
+  const ir=curve(t,radius,radius-3.22,2.52,5.12);
+  const outerR=curve(t,radius,radius+3.22,15.49,21.41);
+  const iy=curve(t,height,height-2.24,19.72,16.36);
+  const oy=curve(t,height,height+2.24,27.56,19.12);
+  const lip=sqrt(sin(t*PI*.5));
+  const rim=x*x*lip*lip;
+  const r=ir+(outerR-ir)*b-rim*(.22+.69*back);
+  const y=sign*(iy+(oy-iy)*b-rim*.39);
+  const sn=sin(wedge.angle), cs=cos(wedge.angle);
+  const breadth=lip*(.47+4.09*b+1.71*sin(PI*b)*(.51+.49*t))*wedge.span/.628;
+  const side=x*breadth+cos(phase+t*5.64)*.47;
+  const goal=[r*sn+side*cs,y,r*cs-side*sn];
+  for(let j=0;j<3;j++) {
+    const delta=.5*blend*(goal[j]*.001-position[k+j]-left[k+j]-right[k+j]);
+    left[k+j]+=delta;
+    right[k+j]+=delta;
+  }
+}
+
+// Six times the signed volume of a closed surface, using its oriented
+// faces. Ratios are independent of winding and of the choice of origin.
+function volume6(p, index) {
+  let volume=0;
+  for (let k=0;k<index.length;k+=3) {
+    const i=3*index[k], j=3*index[k+1], l=3*index[k+2];
+    volume+=p[i]*(p[j+1]*p[l+2]-p[j+2]*p[l+1])
+      +p[i+1]*(p[j+2]*p[l]-p[j]*p[l+2])
+      +p[i+2]*(p[j]*p[l+1]-p[j+1]*p[l]);
+  }
+  return volume;
+}
+
+// The two faces regain their convexity at the expense of the broad
+// shoulders. Redistribute the excess before creating normals or fibres.
+// The three principal stretches multiply to the measured volume ratio.
+function balance(wedge, position, index, left, right) {
+  const free=position.slice();
+  for (let k=0;k<free.length;k++) free[k]+=left[k]+right[k];
+  const ratio=volume6(position,index)/volume6(free,index);
+  const sn=sin(wedge.angle), cs=cos(wedge.angle);
+  const depth=.5*(ratio**.19-1), breadth=.5*(ratio**.61-1), height=.5*(ratio**.20-1);
+  for(let k=0;k<free.length;k+=3) {
+    const radial=depth*(free[k]*sn+free[k+2]*cs-.008);
+    const tangent=breadth*(free[k]*cs-free[k+2]*sn);
+    const dx=radial*sn+tangent*cs, dy=height*free[k+1], dz=radial*cs-tangent*sn;
+    left[k]+=dx; left[k+1]+=dy; left[k+2]+=dz;
+    right[k]+=dx; right[k+1]+=dy; right[k+2]+=dz;
+  }
 }
 
 export function wedgeGrid(wedge, radii, count = bands) {
@@ -114,9 +187,15 @@ export function wedgeGrid(wedge, radii, count = bands) {
         const grain = .097*cos(35*v+7*wedge.seed)+.066*sin(21*b+34*v+13*wedge.seed)
           + .045*cos(49*v+17*b+5*wedge.index);
         const travel = smooth(20*min(v,1-v));
-        const belly = sin(v*PI)**.72;
-        const height = x*.001 * (1-back)*travel*belly*sin(b*PI)**.61*
-          (1.53+.33*cos(wedge.index*4+v*6.3)+.21*sin(13*v+.55*b+wedge.index)+grain);
+        // The membrane is held flat while it touches its neighbour.
+        // Pressure rounds the exposed flank, including the ends and
+        // the roll where it turns onto the outer shoulder.
+        const belly = sin(v*PI)**.54;
+        // Leave the lower hinge compressed where the first two
+        // segments slide past one another.
+        const foot = .58 + .42*smooth((v-.126)*4.68);
+        const height = x*.001*(1-back)*travel*belly*foot*sin(b*PI)**.57*
+          (2.54+.29*cos(wedge.index*4+v*6.3)+.17*sin(13*v+.55*b+wedge.index)+grain);
         yieldAt[3*j] = height*cos(a);
         yieldAt[3*j+2] = -height*sin(a);
         // Pressure at the vascular bundle eases too. The inner rim
@@ -124,19 +203,20 @@ export function wedgeGrid(wedge, radii, count = bands) {
         const f = b*travel;
         const tip = (1-smooth(6.6*min(v,1-v)));
         const phase = 5.9*wedge.index+v*4;
-        const inward = .0005*((3.74+.69*cos(wedge.index*2.54)+.63*sin(11*v+wedge.index)
-          +.154*cos(47*v+phase))*belly**2.41*(1-f)**2
-          +tip*(1.51+.73*cos(phase))*(1-.68*f));
+        const inward = .0005*((6.42+.924*cos(wedge.index*2.54)+.56*sin(11*v+wedge.index)
+          +.119*cos(47*v+phase))*belly**3.91*(1-f)**2.08
+          +tip*(.962+.48*cos(phase))*(1-.64*f));
         // Each tip retains a slight curl from the pedicel. Neither
         // twist nor shortening is applied to a closed membrane.
         const curl = .0005*(.81*cos(v*8.2+phase)+.46*sin(23*v+7*wedge.seed)+.087*sin(49*v+phase))*(1-.68*f);
-        const end = .0005*tip*(v<.5 ? 1 : -1)*(.97+.53*cos(phase))*(1-.38*f);
+        const end = .0005*tip*(v<.5 ? 1 : -1)*(1.36+.43*cos(phase))*(1-.27*f);
         for (const side of [left,rightSide]) {
           side[3*j] += inward*sin(wedge.angle)+curl*cos(wedge.angle);
           side[3*j+1] += end;
           side[3*j+2] += inward*cos(wedge.angle)-curl*sin(wedge.angle);
         }
       }
+      roundEnd(wedge,v,shape,position,left,rightSide,3*j);
       if (row>0 && row<count) {
         const right = k+1===ring ? j+1-ring : j+1;
         if (row===1) {
@@ -152,5 +232,6 @@ export function wedgeGrid(wedge, radii, count = bands) {
       j++;
     }
   }
+  balance(wedge,position,index,left,rightSide);
   return { position, uv, flank, index, left, rightSide };
 }
