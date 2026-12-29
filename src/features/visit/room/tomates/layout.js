@@ -1,7 +1,7 @@
 import { cellDepth, cellWidth, crateSize } from '../../carrot/layout.js';
 import { worldOffset } from '../../floorGeometry.js';
 
-// From the gift cart to potatoes. One step is a half-depth crate. In bay
+// From the mushroom rack to potatoes. One step is a half-depth crate. In bay
 // four the full crate bridges the middle of the two nominal rack slots.
 export const bays = [
   [['courgette', 2], ['courgettePack', 2]],
@@ -29,10 +29,10 @@ export const positions = bays.flatMap((bay, col) => {
 export function tomatoViews(plan, view) {
   const [x, z, yaw] = plan.stands.vegetables;
   const offset = ([dx, , dz]) => worldOffset({ x, z, yaw }, dx, dz);
-  function camera(eye, aim, fov, frameWidth, basket = false) {
+  function camera(eye, aim, fov, frameWidth) {
     const from = offset(eye), to = offset(aim);
     const step = worldOffset({ x, z, yaw }, aim[0], 1.34);
-    const args = [to.x, to.z, aim[1], fov, basket ? 'gift-baskets' : 'vegetables'];
+    const args = [to.x, to.z, aim[1], fov, 'vegetables'];
     const shot = view(from.x, from.z, eye[1], ...args);
     shot.start = view(step.x, step.z, 1.57, ...args).start;
     return { ...shot, frameWidth, followYaw: true };
@@ -53,7 +53,5 @@ export function tomatoViews(plan, view) {
     tomatesAnciennes: camera([1.381, 1.343, 0.644], [1.589, 0.782, 0.325], 50, 0.674),
     tomatesDatterini: camera([0.673, 1.614, 0.094], [0.825, 0.994, -0.213], 43, 0.566),
     tomatesCerises: camera([0.944, 1.095, 0.664], [0.982, 0.703, 0.395], 37.6, 0.429),
-    paniersDeChoux: camera([-3.257, 1.533, 1.627], [-2.205, 0.52, 0.18], 49.7, 2.102, true),
-    cimeDiRapa: camera([-2.526, 1.639, 0.796], [-2.343, 0.784, 0.101], 53, 1.305, true),
   };
 }

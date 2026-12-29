@@ -103,7 +103,7 @@ test('the cut stems and rear stalk stay inside the pressed glass in every jar', 
   }
 });
 
-test('moving, turning, copying and resetting the gift cart keeps both jar views and stock attached', () => {
+test('the former cardoon cart still supports copies and the two bookmarked camera positions', () => {
   const node = cart.clone(), initial = room.gift;
   node.position.set(initial.x, 0, initial.z);
   node.rotation.y = initial.yaw;

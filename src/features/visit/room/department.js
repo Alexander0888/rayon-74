@@ -23,7 +23,9 @@ import { finishDisplay } from './champignons/surface.js';
 import { createCarrotPacks } from './emballages/carrots.js';
 import { createBeanPacks } from './emballages/beans.js';
 import { fillEndivePackCrate } from './emballages/endives.js';
+import { loadCartLight } from './epiphanie/light.js';
 import { cartsAndScales } from './carts.js';
+import { floorY } from './exotics/layout.js';
 import { loadExotics } from './exotics/materials.js';
 import { cartCleanup } from './exotics/cleanup.js';
 import { floorDetails } from './exotics/wicker.js';
@@ -107,9 +109,11 @@ export async function createDepartment(materials, renderer, signal) {
     if (!cold) return null;
     const dairy = await dairyMaterials(materials, cold, renderer, signal);
     if (!dairy) return null;
-    const vegetables = await vegetableMaterials(materials, cold, renderer, signal);
-    if (!vegetables) return null;
-    const islands = await createIslands(materials, m, renderer, signal, vegetables);
+    const [vegetables, cartLight] = await Promise.all([
+      vegetableMaterials(materials, cold, renderer, signal), loadCartLight(materials, signal),
+    ]);
+    if (!vegetables || !cartLight) return null;
+    const islands = await createIslands(materials, m, renderer, signal, vegetables, mushrooms);
     if (!islands) return null;
     sections.push(islands);
     const bags = await loadBagBasket(materials, renderer, signal);
@@ -128,6 +132,13 @@ export async function createDepartment(materials, renderer, signal) {
           spec.node.position.set(x, 0, z);
           spec.node.rotation.y = yaw;
         }
+        if (spec.id === 'mushroom-stand') {
+          // Bridge the room's 5 mm tile offset below the existing plinth.
+          // The shelf, crate pivots and the statistics tour stay unchanged.
+          const base = new Model();
+          base.box(m.charcoal, [0, floorY / 2, .018], [spec.w - .081, -floorY, spec.d - .094]);
+          spec.node.add(base.finish('Socle du présentoir', false));
+        }
         if (spec.id === 'herb-column') spec.fixed = true;
         fixtures.push(spec);
       }
@@ -141,7 +152,7 @@ export async function createDepartment(materials, renderer, signal) {
     perimeter(m, place, overhead, vegetables);
     if (!await buildExit({ corner, place, overhead, room }, materials, m, renderer, signal)) return null;
     place(filets.id, bags, basketPose(room), 2 * filets.radius, 2 * filets.radius, filets.height, { radius: filets.radius });
-    const exotic = cartsAndScales(m, place, vegetables, mushrooms.baskets, fruit);
+    const exotic = cartsAndScales(m, place, materials, cartLight, fruit);
     return {
       room, reserve, overhead, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
       focusObjects: decemberFocusObjects(corner, cleanup.release),

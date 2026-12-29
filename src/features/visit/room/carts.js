@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Model, cylinder, lathe, randomSource, tau } from '../model.js';
 import { exoticCart } from './exotics/display.js';
 import { cartSize } from './exotics/layout.js';
-import { giftCart } from './choux/giftCart.js';
+import { bakeryCart } from './epiphanie/cart.js';
 import { makeScale, scaleBounds } from '../equipment/balance.js';
 import { islandScales, scaleSize } from '../equipment/layout.js';
 import { quarter, room } from './plan.js';
@@ -39,17 +39,17 @@ function nutBasket(model, m, x, z, r, h, seed) {
   top.box(m.cream, [0, 0.026, r + 0.009], [0.086, 0.006, 0.004]);
 }
 
-export function cartsAndScales(m, place, vegetables, pumpkins, fruit) {
-  const { cart, gift, citrus, north, market } = room;
+export function cartsAndScales(m, place, materials, cartLight, fruit) {
+  const { cart, gift, citrus, north } = room;
   const exotic = exoticCart(m, fruit);
   place('charrette', exotic, cart, cartSize.w, cartSize.d, cartSize.height, { hudHost: true });
-  place('gift-cart', giftCart(m, vegetables, gift.size), gift, 2.144 * gift.size[0], 1.126 * gift.size[2], 1.61);
+  place('gift-cart', bakeryCart(m, materials, gift.size, cartLight), gift, 2.144 * gift.size[0], 1.126 * gift.size[2], 1.68,
+    { pickSurfaces: true });
   for (const [id, pose] of Object.entries(islandScales(room))) {
     place(id, makeScale(m, pose.sample), pose, scaleSize.w, scaleSize.d, scaleSize.y,
       { type: 'scale', ...scaleBounds, pickSurfaces: id === 'choux-scale' });
   }
   const nuts = new Model();
-  place('pumpkin-baskets', pumpkins, { x: market.x + 5.521, z: north + 0.687 }, 1.09, 1.101, 1.071);
   nutBasket(nuts, m, 0, -0.221, 0.219, 0.895, 372);
   nutBasket(nuts, m, 0, 0.248, 0.214, 0.657, 532);
   place('nut-baskets', nuts, { x: citrus + 4.505, z: north + 1.001 }, 0.446, 0.924, 1.02);
