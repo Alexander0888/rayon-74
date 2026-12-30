@@ -104,10 +104,11 @@ function pack(type, n, variant = n % 3, angle = 0) {
     { id: 'takeaway-'+type+'-'+n, type, variant, yaw: angle*Math.PI/180 };
 }
 
-export const samplePieces = [];
+// Sparse ta2 exports refer to this exact cde3e07 order and arrangement.
+export const previousPieces = [];
 function fill(tier, left, row, ...items) {
   const slot = slotId(tier, left, row);
-  items.forEach((piece,layer) => samplePieces.push({ ...piece, slot, layer }));
+  items.forEach((piece,layer) => previousPieces.push({ ...piece, slot, layer }));
 }
 
 // Photo 1: five round lines and avocado trays. Leave the rightmost
@@ -157,3 +158,34 @@ fill(3,576,0,r(15),pack('maison',2,1));
 fill(3,768,0,r(12),pack('maison',3,2));
 fill(3,960,0,pack('rolls',1,0));
 fill(3,1084,0,pack('square',6,3),pack('square',7,4));
+
+// Restock the front only for a fresh visit. Keep the full identity,
+// variant, rotation and array order of each parcel. The row behind
+// the second avocado line remains usable for a large parcel.
+const placed = new Map();
+function seat(tier,left,row,...items) {
+  items.forEach(({id},layer)=>placed.set(id,{ slot:slotId(tier,left,row), layer }));
+}
+seat(0,1152,0,a(2),a(5));
+seat(0,1152,1,a(6));
+seat(0,960,2,r(8),r(6));
+seat(1,0,1,b(16),b(10));
+
+// From the triple Rampon stack, four lanes of semolina, three of Greek
+// salad, then pasta. Alternate the visible batches along the counter.
+const cups = [
+  ['taboule',1,2], ['taboule',5,3], ['taboule',8,7], ['taboule',4,9],
+  ['grecque',13,14,21], ['grecque',20,15], ['grecque',23,19,22], ['fantaisie',25,26,27],
+];
+cups.forEach(([type,first,second,rear],i) => {
+  const x=192+i*124;
+  seat(1,x,0,pack(type,first),pack(type,second));
+  if(rear)seat(1,x,1,pack(type,rear));
+});
+
+// Four lanes, five recipes and the two original pairs behind. Display
+// both right-hand boxes separately under the canopy.
+seat(2,688,0,pack('square',2),pack('square',5));
+seat(3,1276,0,pack('square',7));
+
+export const samplePieces = previousPieces.map(piece=>({ ...piece,...placed.get(piece.id) }));

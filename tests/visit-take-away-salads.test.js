@@ -10,9 +10,9 @@ import { bowlSize, stackHeight } from '../src/features/visit/room/saladBowls/dim
 import { findSalad } from '../src/features/visit/room/saladBowls/shelf.js';
 import { placeTakeAway } from '../src/features/visit/room/takeAway/display.js';
 import { createSaladSection } from '../src/features/visit/room/takeAway/saladEditor.js';
-import { cellAt, fitsCell, formerPieces, packageSize, samplePieces as pieces, slotId, stackLimit }
+import { cellAt, fitsCell, formerPieces, previousPieces, packageSize, samplePieces as pieces, slotId, stackLimit }
   from '../src/features/visit/room/takeAway/saladSample.js';
-import { encodePosition, initialPositions, lanesFor, moveOne, openCells, poseAt, readSample, sampleRecord, validPositions, withoutCopy }
+import { encodePosition, initialPositions, isFormerSample, lanesFor, moveOne, openCells, poseAt, readSample, sampleRecord, validPositions, withoutCopy }
   from '../src/features/visit/room/takeAway/saladMoves.js';
 import { saladPlan } from '../src/features/visit/room/takeAway/saladPlan.js';
 import { pieceTemplate } from '../src/features/visit/groceries/stockMeshes.js';
@@ -24,8 +24,64 @@ const first = item(slotId(0,384,0),1), second = item(slotId(0,768,0),1), third =
 const swap = (positions, index, other, stack = false) =>
   moveOne(pieces, positions, index, { other, slot: positions[other].slot, stack });
 
+test('the full front is packed without changing any 02.1 identity, variant, angle or grid', () => {
+  assert.equal(pieces.length,97);
+  assert.deepEqual(pieces.map(({id,type,variant,yaw})=>[id,type,variant,yaw]),
+    previousPieces.map(({id,type,variant,yaw})=>[id,type,variant,yaw]));
+  const positions=initialPositions();
+  const lanes=lanesFor(pieces,positions);
+  assert.deepEqual(lanes.map(s=>s.length),[7,9,8,8]);
+  for(const [tier,shelf] of lanes.entries()) {
+    let edge=0;
+    for(const lane of shelf){
+      assert.equal(lane.left,edge);
+      assert.ok(lane.rows[0].length);
+      edge=lane.right;
+      const i=lane.rows[0][0];
+      const p=cellAt(pieces[i],positions[i].slot);
+      close(p.depth-p.pitch*.5,levels[tier].front);
+    }
+  }
+  assert.equal(lanes[1][0].rows[0].length,3);
+  assert.equal(lanes[1].slice(1).filter(c=>c.format==='small' && c.rows[0].length===2).length,8);
+  const trays=lanes[2].slice(4).flatMap(c=>c.rows[0]);
+  assert.deepEqual(trays.map(i=>pieces[i].variant).sort(),[0,1,2,3,4]);
+  assert.deepEqual(sampleRecord(pieces,positions),{});
+});
+
+test('a sparse 02.1 rotation or copy starts from exactly the previous display, even on unchanged lanes',()=>{
+  const id='takeaway-rampon-004', copy='copy-case';
+  const old={ [id]:{slot:'ta2-1-384-1:2',yaw:.43},[copy]:{slot:'ta2-2-384-1:1',yaw:-.46} };
+  const copies={ [copy]:id };
+  assert.ok(isFormerSample(old));
+  const loaded=readSample(old,copies);
+  assert.equal(loaded.pieces.length,98);
+  for(const [i,p] of previousPieces.entries()){
+    assert.deepEqual(loaded.positions[i],{slot:p.slot,layer:p.layer,yaw:p.id===id?.43:p.yaw});
+  }
+  const current=sampleRecord(loaded.pieces,loaded.positions);
+  assert.equal(isFormerSample(current),false);
+  assert.deepEqual(readSample(current,copies),loaded);
+  assert.equal(readSample({...current,[copy]:old[copy]},copies),null);
+  assert.equal(readSample({...old,[id]:current[id]},copies),null);
+  assert.equal(readSample({'unknown':{slot:'ta3-3-0-1:1'}}),null);
+  assert.deepEqual(readSample({unrelated:{slot:'other',yaw:.33}}).positions,initialPositions());
+  const newCopy={ [copy]:encodePosition({slot:slotId(0,1152,2),layer:0,yaw:.3}) };
+  assert.deepEqual(readSample(newCopy,copies).positions.slice(0,-1),initialPositions());
+});
+
+// Free two whole lanes by legitimate one-at-a-time moves. No initial
+// calibration holes are needed to test all 97 × 4 destinations.
+function freeLanes(){
+  const upper=swap(initialPositions(),item(slotId(3,1276,0)),item(slotId(3,1084,0)),true);
+  const stacked=swap(upper,item(slotId(0,1152,1)),item(slotId(0,960,1)),true);
+  const top=item(slotId(0,1152,0),1);
+  const moved=moveOne(pieces,stacked,top,{slot:slotId(2,496,1)});
+  return swap(moved,item(slotId(0,1152,0)),top,true);
+}
+
 test('every physical package has a permanent identity, shelf support and a destination on all four levels', () => {
-  const start = initialPositions();
+  const start = freeLanes();
   assert.equal(new Set(pieces.map(p => p.id)).size, pieces.length);
   assert.equal(formerPieces.length,49);
   for (const old of formerPieces) {
@@ -39,9 +95,9 @@ test('every physical package has a permanent identity, shelf support and a desti
   }
   assert.deepEqual([...new Set(pieces.filter(p => p.type === 'square').map(p => p.variant))].sort(),[0,1,2,3,4]);
   for (const [i,p] of pieces.entries()) {
-    const size = packageSize(p), seat = cellAt(p,p.slot);
-    const { y } = poseAt(p,p);
-    close(y,seat.level.y+p.layer*size.stackStep);
+    const size = packageSize(p), seat = cellAt(p,start[i].slot);
+    const { y } = poseAt(p,start[i]);
+    close(y,seat.level.y+start[i].layer*size.stackStep);
     assert.ok(y+size.height < seat.level.y+seat.level.clearance);
     const empty = openCells(pieces,start,p);
     for (let tier=0; tier<4; tier++) {
@@ -53,7 +109,7 @@ test('every physical package has a permanent identity, shelf support and a desti
       assert.equal(move[i].slot,cell.slot);
     }
   }
-  assert.deepEqual(start,initialPositions());
+  assert.deepEqual(start,freeLanes());
 });
 
 test('row depth and layer limits are hard constraints for every package, even in front of the overhang', () => {
@@ -159,7 +215,7 @@ test('extracting a bottom or middle layer settles everything above it and reject
   const original = initialPositions();
   for (const layer of [0,1]) {
     const index = item(slotId(1,0,0),layer);
-    const next = moveOne(pieces,original,index,{ slot:slotId(1,384,0) });
+    const next = moveOne(pieces,original,index,{ slot:slotId(1,0,2) });
     assert.ok(validPositions(pieces,next));
     assert.equal(next[index].layer,0);
     const formerTop = item(slotId(1,0,0),2);
@@ -188,10 +244,10 @@ test('square and avocado trays can take bowl lanes, with all corners inside, and
     }
   }
   const tray = item(slotId(2,496,0)), positions = initialPositions();
-  const loose = moveOne(pieces,positions,first,{slot: slotId(1,384,0)});
+  const loose = moveOne(pieces,positions,first,{slot: slotId(1,0,2)});
   assert.ok(swap(loose,first,tray));
   assert.equal(swap(loose,first,tray,true),null);
-  const square = moveOne(pieces,positions,tray,{slot:slotId(1,384,0)});
+  const square = moveOne(pieces,positions,tray,{slot:slotId(1,0,2)});
   const two = swap(square,item(slotId(2,688,0)),tray,true);
   const three = swap(two,item(slotId(2,880,0)),item(slotId(2,688,0)),true);
   assert.equal(three[item(slotId(2,880,0))].layer,2);
@@ -223,7 +279,7 @@ test('old sparse exports keep all former products, edits, variants, copies and o
   assert.equal(saved.positions.at(-1).yaw,-.5);
   assert.equal(saved.pieces.at(-1).variant,saved.pieces.find(p=>p.id===copies['copy-1']).variant);
   const encoded = sampleRecord(saved.pieces,saved.positions);
-  assert.ok(Object.values(encoded).every(p=>p.slot.startsWith('ta2-')));
+  assert.ok(Object.values(encoded).every(p=>p.slot.startsWith('ta3-')));
   assert.deepEqual(readSample(encoded,copies),saved);
   assert.equal(readSample({...legacy,'copy-1':{slot:'ta-middle-3:3'}},copies),null);
 });
@@ -302,6 +358,9 @@ test('rays reach every front pack through glass, but stop on the first shell, me
   close(editor.display.readPose(first).elements[12],1.364);
   editor.preview(first,null);
   close(editor.display.readPose(first).elements[12],.98);
+  // The once-empty third position is now a narrow lane, not a bowl target.
+  assert.equal(editor.destination(ray(origin,[1.055,.494,.741]),first,()=>false),null);
+  editor.load({ 'takeaway-rampon-004':{slot:'ta2-1-384-1:2',yaw:.08} });
   assert.equal(editor.destination(ray(origin,[1.055,.494,.741]),first,()=>false)?.action,'move');
   let wires = 0;
   proxy.traverse(node => { wires += node.userData.parts?.filter(tag=>tag==='emporter-paniers').length ?? 0; });
@@ -410,8 +469,8 @@ test('switching lenses after a move never revives a stale instance of a lid, bow
     });
     assert.ok(checked>=2);
   }
-  const cup = item(slotId(1,576,0),1);
-  const moved = moveOne(pieces,initialPositions(),cup,{slot:slotId(0,1152,0)});
+  const cup = item(slotId(1,192,0),1);
+  const moved = moveOne(pieces,freeLanes(),cup,{slot:slotId(0,1152,0)});
   const next = swap(moved,first,second);
   for (const height of [5200,1630,420]) display.prepareView(camera,height);
   editor.commit(next);
