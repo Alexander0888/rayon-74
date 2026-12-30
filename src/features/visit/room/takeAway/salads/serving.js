@@ -9,7 +9,7 @@ import { rosette } from '../../saladBowls/rampon.js';
 
 export const skin = {
   ...surface, lentil:14, corn:15, carrot:16, chicken:17, toast:18, shaving:19, grain:20,
-  pasta:21, cucumber:22, olive:23, rind:24, avocado:25, fish:26, rice:27, sesame:28, sauce:29, spinach:30,
+  pasta:21, cucumber:22, olive:23, rind:24, avocado:25, fish:26, rice:27, sesame:28, sauce:29, spinach:30, bresaola:31,
 };
 
 const {sin, cos, sqrt, abs, min, max, pow, PI, hypot} = Math;

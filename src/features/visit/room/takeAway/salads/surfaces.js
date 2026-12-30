@@ -51,16 +51,41 @@ const finish = `
       rough=.87;
       relief=.66;
       wet=.009;
-    } else if (kind == ${skin.shaving}. || kind == ${skin.grain}. || kind == ${skin.rice}.) {
+    } else if (kind == ${skin.grain}.) {
+      // Broken highlights at approximately one millimetre across. The
+      // finer grain texture is filtered together with the larger clumps.
+      vec2 b=localMM.xz;
+      if (length(b)>41. && localMM.y<51.) b=vec2(49.*atan(b.y,b.x),localMM.y);
+      diffuseColor.rgb*=vec3(1.14,.94,.81);
+      vec4 grit=texture2D(crumb,b*.00345)-.5;
+      float ridge=1.-smoothstep(.025,.18,abs(grit.g+.28*grain.y));
+      fresher+=.56*grit.r+.16*cloudy+.11*grain.x-.22*ridge;
+      jitter=.75*grit.xyz+.16*mottle.xyz;
+      rough=.62;
+      relief=.47;
+      wet=.047;
+      glow=.026;
+    } else if (kind == ${skin.shaving}. || kind == ${skin.rice}.) {
       fresher+=.24*grain.g+.09*cloudy+.053*fib;
       rough=.59;
       relief=.29;
       glow=.059;
     } else if (kind == ${skin.pasta}.) {
       fresher+=.09*fib*clear+.065*grain.r;
+      ao=.21+.79*ao;
+      diffuseColor.rgb*=vec3(1.09,1.03,.91);
       wet=.18;
       relief=.09;
       rough=.36;
+    } else if (kind == ${skin.bresaola}.) {
+      float fleck=smoothstep(.18,.48,grain.r+.3*mottle.z);
+      float vein=abs(sin(9.*st.x+4.2*st.y+.83*mottle.g+.36*grain.x+sin(st.y*7.)));
+      float thread=1.-smoothstep(.012,.092,vein+.11*mottle.r);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.99,.62,.42),(.31*thread+.22*fleck)*clear);
+      fresher+=.29*mottle.x+.16*grain.y+.28*cloudy;
+      wet=.21;
+      relief=.22;
+      rough=.37;
     } else if (kind == ${skin.cucumber}. || kind == ${skin.olive}.) {
       wet=.235;
       rough=.248;

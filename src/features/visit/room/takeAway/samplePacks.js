@@ -9,6 +9,7 @@ import { servingMaterial } from './salads/surfaces.js';
 import { avocadoTray } from './salads/avocado.js';
 import { packTray, trayMould, trayPrint } from './salads/trays.js';
 import { ticket } from './salads/tickets.js';
+import { littleSalad } from './salads/cups.js';
 import { carrotPot } from './salads/carrots.js';
 import { clearPotMaterial, packPot, potMould, potTicket } from './salads/pots.js';
 import { sampleFood } from './sampleFood.js';
@@ -117,8 +118,8 @@ export function createSamplePacks(shelf) {
       if (!labels.has(type)) labels.set(type,keep(potTicket(shape,type)));
       const pack=packPot(size,shape,art,{pet,shell:shellGlass,ink,seal},labels.get(type),piece);
       const carrot=type.startsWith('carottes');
-      const batch=keep(carrot?carrotPot(piece,size):sampleFood(type,variant,size));
-      pack.part('food').put(batch,carrot?ingredients:food,origin);
+      const batch=keep(carrot?carrotPot(piece,size):littleSalad(piece,size));
+      pack.part('food').put(batch,ingredients,origin);
       return pack;
     }
     if (type === 'avocado') {

@@ -5,6 +5,7 @@ import { Model } from '../src/features/visit/model.js';
 import { insideRadius, lidClearance } from '../src/features/visit/room/saladBowls/dimensions.js';
 import { packageSize, samplePieces } from '../src/features/visit/room/takeAway/saladSample.js';
 import { saladShelves, sideBaskets, wireRadius } from '../src/features/visit/room/takeAway/shelves.js';
+import { littleSalad } from '../src/features/visit/room/takeAway/salads/cups.js';
 import { carrotPot } from '../src/features/visit/room/takeAway/salads/carrots.js';
 import { potMould } from '../src/features/visit/room/takeAway/salads/pots.js';
 import { avocadoTray } from '../src/features/visit/room/takeAway/salads/avocado.js';
@@ -141,4 +142,30 @@ test('both carrot sizes show separate shreds, retain the snap ridge and fit thei
     }
   }
   assert.equal(seen.size,5);
+});
+
+test('all nineteen small salads retain three distinct batches per recipe and food under the seal',()=>{
+  const items=samplePieces.filter(p=>['taboule','grecque','fantaisie'].includes(p.type));
+  assert.equal(items.length,19);
+  for(const [type,required] of Object.entries({
+    taboule:['semoule','grains','menthe','poivrons','cherry'],
+    grecque:['cherry','concombres','olives','feta','persil','huile de tournesol'],
+    fantaisie:['farfalle','cherry','mozzarella','bresaola'],
+  })){
+    const variants=new Map(items.filter(p=>p.type===type).map(p=>[p.variant,p]));
+    assert.deepEqual([...variants.keys()].sort(),[0,1,2]);
+    const counts=new Set();
+    for(const p of variants.values()){
+      const size=packageSize(p),g=littleSalad(p,size);
+      checkMesh(g,size);
+      const kinds=g.userData.spans.map(s=>s.kind);
+      for(const k of required)assert.ok(kinds.includes(k),type+' · '+k);
+      g.computeBoundingBox();
+      assert.ok(g.boundingBox.max.y<size.height-.0042);
+      assert.ok(g.boundingBox.min.y<.004);
+      counts.add(g.attributes.position.count);
+      g.dispose();
+    }
+    assert.equal(counts.size,3);
+  }
 });

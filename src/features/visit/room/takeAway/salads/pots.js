@@ -4,7 +4,7 @@ import { labelArt } from '../../saladBowls/printing.js';
 import { plastic, printed } from '../../saladBowls/packMaterials.js';
 import { wrapper } from './trays.js';
 
-const flat=[-Math.PI/2,0,0],zero=[0,0,0];
+const flat=[-Math.PI/2,0,Math.PI/2],zero=[0,0,0];
 const clamp=x=>Math.max(0,Math.min(1,x));
 const until='29.12.2026';
 const labels={
@@ -40,7 +40,19 @@ const labels={
 // continues below the curved side, with a narrow return under the base.
 export function potTicket(shape,type){
   const h=Math.round(768*shape.label.userData.lengthMM/58);
-  return printed(768,h,(c,w,height)=>labelArt(c,w,height,{until,...labels[type]}));
+  return printed(768,h,(c,w,height)=>{
+    labelArt(c,w,height,{until,...labels[type]});
+    // A faint glossy fold below the snap lip, with warmer paper lower down.
+    const wash=c.createLinearGradient(0,0,0,196);
+    for(const [t,alpha] of [[0,.19],[.07,.06],[.21,.17],[.38,.08],[.51,.16],[.58,.04],[.68,.12],[1,.045]]){
+      wash.addColorStop(t,'rgba(116,83,46,'+alpha+')');
+    }
+    c.fillStyle=wash;c.fillRect(0,0,w,height);
+    for(let y=2;y<119;y+=4) {
+      c.fillStyle='rgba(255,255,240,'+(.15+.08*Math.cos(.9*y))+')';
+      c.fillRect(0,y,w,2.2);
+    }
+  });
 }
 
 function shell(mm) {
@@ -79,7 +91,7 @@ function sideLabel(h) {
   return wrapper(path,([r,y],u,i)=>{
     const v=2*u-1,angle=v*28.9/54;
     const bow=(1-clamp((y-6)/15))*v*v;
-    const radius=r+.32+.054*Math.sin(12*u+.47*i)+.83*bow;
+    const radius=r+.32+.054*Math.sin(12*u+.47*i)+(1.41+.66*v)*bow+.16*Math.sin(11*u+2*i);
     const flat=clamp((i-8)/4);
     return [radius*Math.sin(angle)*(1-flat)+v*23*flat,y,
       radius*Math.cos(angle)*(1-flat)+r*flat];
@@ -95,7 +107,7 @@ function tape(h) {
   ];
   const path=[...half.slice(1).reverse().map(([x,y])=>[-x,y]),...half];
   return wrapper(path,([x,y],u)=>{
-    const z=(u-.5)*15.6, t=clamp((Math.abs(x)-35)/15);
+    const z=(.5-u)*15.6, t=clamp((Math.abs(x)-35)/15);
     return [Math.sign(x)*Math.sqrt(Math.max(0,x*x-t*z*z)),y,z];
   },12,true);
 }
@@ -132,21 +144,27 @@ export function clearPotMaterial(){
       {
       float dist=length(wrapMM.xz);
       float isSide=smoothstep(48.,54.,dist);
-      vec2 beadCoord=(wrapMM.xz+wrapMM.y*vec2(.47,.88))*1.84;
+      vec2 beadCoord=wrapMM.xz*1.63;
+      if(dist>48.)beadCoord=vec2(53.*atan(wrapMM.x,wrapMM.z),wrapMM.y)*1.79;
       vec2 cell=floor(beadCoord);
       vec3 a=fract(vec3(cell.xyx)*vec3(.1031,.1077,.0973));
       a+=dot(a,a.yzx+33.33);
       vec2 rnd=fract((a.xx+a.yz)*a.zy);
       vec2 offset=fract(beadCoord)-mix(vec2(.18),vec2(.82),rnd);
-      float radius=.034+.247*pow(rnd.y,5.);
+      float radius=.075+.26*pow(rnd.y,2.7);
       float aa=min(.5,.54*length(fwidth(beadCoord)));
       float dew=(1.-smoothstep(radius-aa,radius+aa+.001,length(offset)))*(1.-smoothstep(.12,.7,aa));
       float direct=smoothstep(.26,.62,normal.z);
       float gloss=smoothstep(.92,.998,cos(8.7*R.x-1.2*R.z))*(.3+.7*sky);
       float streak=smoothstep(.78,1.,sin(12.*R.z+R.y*3.));
-      float drop=dew*(.19+.26*direct);
+      float fog=(1.-isSide)*(.62+.34*sin(.10*wrapMM.x+.057*wrapMM.z))
+        *(.71+.23*sin(.34*wrapMM.z+.07*wrapMM.x));
+      float shadow=(1.-smoothstep(.02,.16,abs(length(offset)-radius)))*smoothstep(.04,.22,offset.y);
+      float drop=dew*(.38+.19*direct+.28*fog)+fog*(.061+.11*rnd.x);
+      drop+=isSide*.021*(1.+cos(.14*wrapMM.y));
+      outgoingLight*=1.-.55*shadow*(1.-smoothstep(.19,.47,aa));
       float sideGlint=.34*isSide*gloss+.046*streak;
-      outgoingLight=mix(outgoingLight,vec3(.91,.94,.98),.21+.34*dew+.19*gloss);
+      outgoingLight=mix(outgoingLight,vec3(.91,.94,.98),.21+.38*dew+.19*gloss+.15*fog);
       diffuseColor.a=min(.86,diffuseColor.a+sideGlint+drop+.028);
       }
       #include <opaque_fragment>`);
