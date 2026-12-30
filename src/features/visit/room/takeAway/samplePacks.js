@@ -6,6 +6,9 @@ import { saladName } from '../../../../content/fr.js';
 import { packageSize, samplePieces } from './saladSample.js';
 import { largeSalad, labels as bowlLabels } from './salads/large.js';
 import { servingMaterial } from './salads/surfaces.js';
+import { avocadoTray } from './salads/avocado.js';
+import { packTray, trayMould, trayPrint } from './salads/trays.js';
+import { ticket } from './salads/tickets.js';
 import { sampleFood } from './sampleFood.js';
 
 const top = [-Math.PI/2, 0, 0];
@@ -114,6 +117,7 @@ export function createSamplePacks(shelf) {
     return resource;
   }
   const ingredients = keep(servingMaterial());
+  const art = trayPrint(keep);
   const pet = keep(plastic());
   const black = keep(new THREE.MeshStandardMaterial({ color: 0x191920, roughness:.41 }));
   const food = keep(new THREE.MeshStandardMaterial({
@@ -156,6 +160,18 @@ export function createSamplePacks(shelf) {
     if (bowlLabels[type]) {
       const batch = keep(largeSalad(piece,size));
       return shelf.empty({ band, label:bowlLabels[type], fill: group=>group.put(batch,ingredients,origin) });
+    }
+    if (type === 'avocado') {
+      if (!shells.has(size)) shells.set(size,trayMould(size,keep));
+      const shape=shells.get(size);
+      if (!labels.has(type)) labels.set(type,keep(ticket(shape.label,{
+        title:'AVOCAT AUX CREVETTES',
+        lines:['Avocat aux crevettes et à la sauce','cocktail sur feuille de batavia.'],
+        face:60,contents:['Avocat, crevettes, salade batavia,','sauce cocktail (mayonnaise et','ketchup), aneth.'],
+      })));
+      const pack=packTray(size,shape,art,{pet,ink,seal},labels.get(type));
+      pack.part('food').put(keep(avocadoTray(piece,size)),ingredients,origin);
+      return pack;
     }
     const contents = keep(sampleFood(type,variant,size));
     const fill = group => group.put(contents,food,origin);

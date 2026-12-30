@@ -5,6 +5,7 @@ import { Model } from '../src/features/visit/model.js';
 import { insideRadius, lidClearance } from '../src/features/visit/room/saladBowls/dimensions.js';
 import { packageSize, samplePieces } from '../src/features/visit/room/takeAway/saladSample.js';
 import { saladShelves, sideBaskets, wireRadius } from '../src/features/visit/room/takeAway/shelves.js';
+import { avocadoTray } from '../src/features/visit/room/takeAway/salads/avocado.js';
 import { largeSalad } from '../src/features/visit/room/takeAway/salads/large.js';
 import { basketContents, sachetKit, stockBasket } from '../src/features/visit/room/takeAway/salads/sachets.js';
 
@@ -93,4 +94,15 @@ test('each of the nine wire baskets has supported portions inside its taper, cle
     frames++;
   }
   assert.equal(frames,9);
+});
+test('batavia, two skins and sockets, cocktail shrimp and dill share one movable avocado tray',()=>{
+  const stock=samplePieces.filter(p=>p.type==='avocado');
+  assert.equal(stock.length,6);
+  for(const item of stock.slice(0,2)){
+    const size=packageSize(item),mesh=avocadoTray(item,size);
+    checkMesh(mesh,size);
+    const parts=mesh.userData.spans.map(s=>s.kind);
+    assert.deepEqual(parts,['batavia','peel','avocado','cocktail','crevettes','peel','avocado','cocktail','crevettes','aneth']);
+    mesh.dispose();
+  }
 });

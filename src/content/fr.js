@@ -691,7 +691,7 @@ const saladTypes = {
   estivale: 'Salade végétarienne', fermiere: 'La Fermière · 270 g',
   taboule: 'Taboulé · 230 g', grecque: 'La Grèce en salade · 225 g', fantaisie: 'Fantaisie · 175 g',
   carottes150: 'Carottes râpées · 150 g', carottes250: 'Carottes râpées · 250 g',
-  avocado: 'Duo d’avocats', maison: 'Bol sans bande', rolls: 'Petits rouleaux',
+  avocado: 'Avocat aux crevettes', maison: 'Bol sans bande', rolls: 'Petits rouleaux',
   square: ['Barquette · lentilles', 'Barquette · dés rosés', 'Barquette · émincé',
     'Barquette · sauce claire', 'Barquette · pois chiches'],
 };

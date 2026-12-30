@@ -39,8 +39,12 @@ const finish = `
       float fibre=sin(57.*st.y + 4.*sin(2.*st.x+cloudy)+.9*grain.r);
       fresher+=.063*fibre*clear+.27*grain.r+.21*mottle.g;
       relief=.26;
-      wet=.093;
-      rough=.51;
+      if(kind==${skin.fish}.) {
+        wet=.23;
+        rough=.317;
+        ao=.19+.81*ao;
+      } else wet=.093;
+      if(kind==${skin.chicken}.) rough=.51;
     } else if (kind == ${skin.toast}.) {
       float pore=smoothstep(.18,.46,grain.x+.35*mottle.z);
       fresher+=.22*cloudy+.32*grain.r-.54*pore;
@@ -69,7 +73,8 @@ const finish = `
       relief=.66;
       rough=.45;
     } else if (kind == ${skin.avocado}.) {
-      fresher+=.15*grain.z+.12*cloudy+.023*fib;
+      float thread=1.-smoothstep(.012,.092,abs(sin(74.*st.x+4.*st.y+1.75*mottle.x)));
+      fresher+=.18*grain.z+.19*cloudy+.034*fib-.238*thread*smoothstep(.04,.4,cloudy+grain.y)*clear;
       rough=.44;
       relief=.147;
       wet=.095;
