@@ -1,6 +1,8 @@
 import { randomSource, tau } from '../../../model.js';
 import { saladBed } from '../../saladBowls/leaves.js';
-import { Serving, orange, blend, skin, shredded, tomatoes } from './serving.js';
+import { surfaceSupport } from './support.js';
+import { biancaBase } from './biancaBase.js';
+import { Serving, orange, blend, skin, shredded } from './serving.js';
 
 const {abs,cos,sin,max} = Math;
 const lentil=[0x4d3320,0x584632,0x72573b,0x8b6540,0x6c5138,0x754f2c,0x59442c,0x956941];
@@ -114,7 +116,6 @@ function vegetarian(g) {
   const angle=g.variant?.74:-.54;
   const point=(x,z)=>[x*cos(angle)+z*sin(angle),z*cos(angle)-x*sin(angle)];
   const cuts=[[15,16,.17],[46,16,-.22],[15,46,-.16],[47,45,.21]];
-  tomatoes(g,cuts.map(([x,z,t])=>[...point(x,z),t]),27.8,43.5);
   function sector(from,to,count,isCorn){
     g.group(isCorn?'corn':'carrot');
     const crest=(r,t)=>44.7-3.7*r*r-3.8*(2*t-1)**8+1.15*sin(t*18+2*r);
@@ -140,7 +141,7 @@ function vegetarian(g) {
   }
   sector(-Math.PI,0,765,false);
   sector(Math.PI/2,Math.PI,111,true);
-  g.greens();
+  biancaBase(g,cuts.map(([x,z,t])=>[...point(x,z),t]));
 }
 
 // Roast slices have two browned faces, a pale cut and fibres across
@@ -185,10 +186,48 @@ export function shaving(g,x,y,z,tint=0xffedbf) {
   },{wrap:false,medium:2,distant:0});
 }
 
+function parmesan(g) {
+  const rest=surfaceSupport(g,49.78,13);
+  const colours=[0xf6d99a,0xffe7af,0xffedca,0xfae7bc,0xffefc2,0xfff1d6];
+  // Long, irregular curls from the coarse side of the grater. Each
+  // cross-section is a closed strip with distinct cut edges and faces.
+  function flake(x,z,angle,length,width){
+    const a=cos(angle), b=sin(angle),curl=g.between(.6,2.35),warp=g.between(-.95,1.8);
+    const phase=tau*g.rand(),tint=g.pick(colours),taper=g.between(-.42,.42);
+    const fracture=Array.from({length:10},()=>g.between(-1.45,1.45));
+    const notch=g.between(.22,.8);
+    g.patch(12,9,(u,t,i,j)=>{
+      const across=i<6?i/5:(11-i)/5,k=across-.5;
+      const end=j===0||j===9;
+      const bite=.26*Math.exp(-((t-notch)**2)/.002);
+      const dx=(t-.5)*length+(end?fracture[i<6?i:11-i]+k*3.8:.1*sin(17*t));
+      const dz=width*(k*(1+taper*(t-.5)-bite)+.12*sin(5*t+phase))+.32*fracture[j];
+      const rise=warp*(t-.5)+curl*(4*k*k+.39*sin(6*t+phase))+.23*sin(15*t+phase+1.7*k);
+      const thick=(i<6?.43:-.43)*(.72+.22*sin(4*t)+g.rand()*.27);
+      return [x+a*dx-b*dz,rise+thick,z+b*dx+a*dz,tint,(i<6?.99:.72)+.06*sin(13*across),skin.shaving,t,k];
+    },{medium:2,distant:3});
+  }
+  const sites=[[-32,34,.35],[35,20,-.78],[24,-33,.91],[-33,-24,-.6],[1,19,-.11]];
+  g.group('parmesan flakes');
+  for(const [x,z,angle] of sites){
+    for(let i=0;i<5;i++){
+      const u=x+g.between(-12,12),v=z+g.between(-10,10);
+      rest(()=>flake(u,v,angle+g.between(-1.25,1.25),g.between(16,34),g.between(6.7,13.7)));
+    }
+  }
+  g.group('parmesan chips');
+  for(const [x,z] of sites){
+    g.scatter(11,x,z,21,18,(a,b)=>rest(()=>shaving(g,a,0,b,g.pick(colours))));
+    g.scatter(29,x,z,22,21,(a,b,r,i)=>rest(()=>g.piece(a,0,b,g.between(.45,2.1),.59,
+      g.between(.45,1.76),g.pick(colours),skin.shaving,
+      {shape:.55,cols:6,rows:3,distant:0,medium:i%3?0:2,rough:.32})));
+  }
+}
+
 function fermiere(g) {
   const other=!!g.variant;
   // Four cut tomatoes at 12, 3, 6 and 9 relative to the ticket.
-  tomatoes(g,[[0,-63,.18],[68,0,-.31],[0,64,.23],[-64,0,-.12]],26.8,43.6);
+  const halves=[[0,-63,.18],[65,0,-.31],[0,64,.23],[-64,0,-.12]];
   g.group('poulet');
   const angle=other?-.54:.4;
   for (let i=0; i<6; i++) {
@@ -202,14 +241,8 @@ function fermiere(g) {
     const a=i*tau/25+.16*g.rand(), r=g.between(33,54);
     crouton(g,r*cos(a),g.between(34,40),r*sin(a));
   }
-  g.group('copeaux');
-  for(const [x,z] of [[-23,38],[35,16],[14,-36],[-33,-30]]) {
-    g.scatter(10,x,z,24,15,(u,v,r)=>shaving(g,u,43-r*2+g.between(-1.6,1.1),v,
-      g.pick([0xffefc3,0xffe6a3,0xf7e6c0,0xfff6d6])),angle);
-    g.scatter(51,x,z,28,21,(a,b,r,i)=>g.piece(a,43.5+g.between(-2,2),b,g.between(.6,2.35),.63,
-      g.between(.6,2.2),0xffeecb,skin.shaving,{shape:.59,cols:5,rows:3,distant:0,medium:i%3?0:2,rough:.33}));
-  }
-  g.greens();
+  biancaBase(g,halves);
+  parmesan(g);
 }
 
 // Keep the saved type key from 02.1. The owner identified this dish

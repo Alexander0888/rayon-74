@@ -3,6 +3,7 @@ import { coldTrim, finishedRun, linedProfile } from './coldProfile.js';
 import { saladSign } from './saladSign.js';
 import { Model, plane } from '../../model.js';
 import { counterLabels } from './layout.js';
+import { stockBasket } from './salads/sachets.js';
 import { adjacentBoxes } from './gauges.js';
 import { caseProfile, heatedShelves, panelJoints, saladShelves, sideBaskets, wireRadius } from './shelves.js';
 
@@ -56,15 +57,16 @@ function slopingEnd(model, m, x) {
   side.rod(m.frame, v[2], v[3], .011);
 }
 
-// Keep the tapered frames with the cabinet when the sizing forms are removed.
+// Fill the nine existing tapered frames without duplicating their wire.
 function baskets(model, m) {
   const r = wireRadius, rim = .094;
   for (const level of saladShelves) {
-    for (const { left, right, front, end } of sideBaskets(level)) {
+    for (const [index,{ left, right, front, end }] of sideBaskets(level).entries()) {
       const basket = model.child([(left + right) / 2, level.y, -(front + end) / 2]);
       const x = (right - left) / 2, z = (end - front) / 2;
       basket.part('emporter-ombre-panier').put(plane, m.wireShade, [0,.00043,0],
         [x*2+.009,z*2+.009,1], [-Math.PI/2,0,0]);
+      stockBasket(basket,m.sachets,level,index,x*2,z*2);
       const taper = .028;
       for (const t of [0, .35, .68, 1]) {
         const inset = taper * (1 - t), y = r + (rim - r) * t;

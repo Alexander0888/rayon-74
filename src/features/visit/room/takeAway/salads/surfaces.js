@@ -37,7 +37,7 @@ const finish = `
       glow=.014;
     } else if (kind == ${skin.chicken}. || kind == ${skin.fish}.) {
       float fibre=sin(57.*st.y + 4.*sin(2.*st.x+cloudy)+.9*grain.r);
-      fresher+=.133*fibre*clear+.2*grain.r+.17*mottle.g;
+      fresher+=.063*fibre*clear+.27*grain.r+.21*mottle.g;
       relief=.26;
       wet=.093;
       rough=.51;
@@ -48,7 +48,7 @@ const finish = `
       relief=.66;
       wet=.009;
     } else if (kind == ${skin.shaving}. || kind == ${skin.grain}. || kind == ${skin.rice}.) {
-      fresher+=.24*grain.g+.09*cloudy;
+      fresher+=.24*grain.g+.09*cloudy+.053*fib;
       rough=.59;
       relief=.29;
       glow=.059;

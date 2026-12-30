@@ -1,0 +1,96 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MeshStandardMaterial, Vector3 } from 'three';
+import { Model } from '../src/features/visit/model.js';
+import { insideRadius, lidClearance } from '../src/features/visit/room/saladBowls/dimensions.js';
+import { packageSize, samplePieces } from '../src/features/visit/room/takeAway/saladSample.js';
+import { saladShelves, sideBaskets, wireRadius } from '../src/features/visit/room/takeAway/shelves.js';
+import { largeSalad } from '../src/features/visit/room/takeAway/salads/large.js';
+import { basketContents, sachetKit, stockBasket } from '../src/features/visit/room/takeAway/salads/sachets.js';
+
+function checkMesh(mesh,size) {
+  const vertices=mesh.attributes.position;
+  assert.ok(vertices.count>3000 && vertices.count<=65535);
+  for(const a of Object.values(mesh.attributes)) {
+    assert.equal(a.count,vertices.count);
+    for(const v of a.array) assert.ok(Number.isFinite(v));
+  }
+  for(const range of [mesh.index.array,mesh.userData.medium,mesh.userData.distant]) {
+    assert.equal(range.length%3,0);
+    assert.ok(range.every(index=>index<vertices.count));
+  }
+  assert.ok(mesh.userData.medium.length<mesh.index.count);
+  assert.ok(mesh.userData.distant.length<mesh.userData.medium.length);
+  const p=new Vector3();
+  for(let i=0;i<vertices.count;i++){
+    p.fromBufferAttribute(vertices,i);
+    if(size.support==='bowl') {
+      assert.ok(p.y>=.0084 && p.y<=lidClearance());
+      assert.ok(Math.hypot(p.x,p.z)<insideRadius(p.y));
+    } else {
+      assert.ok(p.y>=.002 && p.y<size.height-.002);
+      if(size.diameter)assert.ok(Math.hypot(p.x,p.z)<.056);
+      else assert.ok(Math.abs(p.x)<size.width/2-.005 && Math.abs(p.z)<size.depth/2-.005);
+    }
+  }
+}
+
+test('the six composed bowls have the confirmed bases, cuts, and separated parmesan sizes',()=>{
+  for(const p of samplePieces.filter(p=>['terre','fermiere','estivale'].includes(p.type))){
+    const size=packageSize(p),g=largeSalad(p,size);
+    checkMesh(g,size);
+    const spans=g.userData.spans;
+    const count=kind=>spans.filter(s=>s.kind===kind).length;
+    if(p.type==='terre'){
+      assert.ok(count('spinach')>25 && count('lentils') && count('carrot'));
+      assert.equal(count('rosette'),0);
+    }else{
+      assert.ok(count('lettuce') && count('rib') && count('radicchio'));
+      assert.equal(count('egg')+count('mozzarella'),0);
+      assert.equal(count('cherry'),4);
+      if(p.type==='fermiere'){
+        assert.ok(count('poulet') && count('croûtons'));
+        const flakes=spans.findIndex(s=>s.kind==='parmesan flakes');
+        assert.ok(flakes>=0 && spans[flakes+1].kind==='parmesan chips');
+        assert.ok(spans[flakes+1].start-spans[flakes].start>=5*120);
+        for(const [n,s] of spans.filter(s=>s.kind==='cherry').entries()){
+          const p=new Vector3().fromBufferAttribute(g.attributes.position,s.start);
+          const a=n*Math.PI/2;
+          assert.ok(Math.hypot(p.x-.064*Math.sin(a),p.z+.064*Math.cos(a))<.01);
+        }
+      } else {
+        assert.ok(count('corn') && count('carrot'));
+        assert.equal(count('poulet'),0);
+      }
+    }
+    g.dispose();
+  }
+});
+
+test('each of the nine wire baskets has supported portions inside its taper, clear of the grid',()=>{
+  const kit=sachetKit({material:m=>new MeshStandardMaterial(m)},{});
+  const bounds=new Vector3();let frames=0;
+  for(const level of saladShelves)for(const [i,b] of sideBaskets(level).entries()){
+    const w=b.right-b.left,d=b.end-b.front;
+    const packed=new Model();
+    const count=stockBasket(packed,kit,level,i,w,d);
+    assert.ok(count>=12);
+    let low=Infinity,high=0;
+    for(const {geometry,entries,parts} of packed.batches.values()) {
+      const p=geometry.attributes.position;
+      for(const [k,[m]] of entries.entries()){
+        assert.equal(parts[k],'salades-portion-'+basketContents[level.index][i]);
+        for(let j=0;j<p.count;j++){
+          bounds.fromBufferAttribute(p,j).applyMatrix4(m);
+          const inset=.028*Math.max(0,1-(bounds.y-wireRadius)/(.094-wireRadius))+wireRadius;
+          assert.ok(Math.abs(bounds.x)+inset < w/2 && Math.abs(bounds.z)+inset < d/2);
+          low=Math.min(low,bounds.y);high=Math.max(high,bounds.y);
+        }
+      }
+    }
+    assert.ok(low>.004 && low<.006);
+    assert.ok(high>.075 && high<level.clearance);
+    frames++;
+  }
+  assert.equal(frames,9);
+});
