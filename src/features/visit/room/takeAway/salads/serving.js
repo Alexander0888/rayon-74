@@ -77,13 +77,30 @@ export class Serving extends FoodGeometry {
     },{medium:2,distant:4});
   }
 
+  // At a distance the narrow edges of a wet strand are sub-pixel.
+  // Reuse the two outward corners of each cross-section. The close range
+  // still includes its full thickness, twist and both cut ends.
+  strand(steps,side,sample,{medium,distant,deform}) {
+    const start=this.positions.length/3+side;
+    this.patch(4,steps,sample,{medium:0,distant:0,deform});
+    function face(range,step){
+      if(!step)return;
+      for(let j=0;j<steps;j+=step){
+        const a=start+j*4, b=start+min(steps,j+step)*4;
+        range.push(a,a+1,b+1,a,b+1,b);
+      }
+    }
+    face(this.medium,medium);
+    face(this.distant,distant);
+  }
+
   // Flat, slightly twisted julienne. Four sides give the cut a glint
   // along its damp edge, plus thickness in profile.
   strip(x,y,z,angle,length,width,tint,kind,opts={}) {
     const { bend=this.between(-3,3), lift=this.between(-1.5,1.5), slope=0, twist=this.between(-1,1),
       depth=.45*width, steps=5, medium=2, distant=0, limit }=opts;
     const c=cos(angle),s=sin(angle),phase=this.between(-.55,.55);
-    this.patch(4,steps,(u,v,i)=>{
+    this.strand(steps,1,(u,v,i)=>{
       const t=v-.5,bow=(1-4*t*t),roll=t*twist+phase;
       const w=(i<2?-.5:.5)*width*(1-.58*abs(t));
       const h=(i===0||i===3?-.5:.5)*depth;

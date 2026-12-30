@@ -27,7 +27,7 @@ function semolina(g){
   function grain(x,y,z,i) {
     const r=g.between(.76,1.47);
     g.piece(x,y,z,r,g.between(.73,1.12)*r,r*.89,g.pick(ivory),skin.grain,{
-      shape:.68,rough:.21,cols:5,rows:2,pitch:g.between(-.39,.39),medium:i%5?0:1,distant:0,
+      shape:.68,rough:.21,cols:5,rows:2,pitch:g.between(-.39,.39),medium:i%9?0:1,distant:0,
     });
   }
   g.group('grains');

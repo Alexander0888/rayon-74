@@ -44,7 +44,7 @@ export function carrotPot(piece,size) {
     const y0=stray?maxY-2:g.between(max(3,band-6),maxY-band+6);
     const offset=g.between(-3.55,.16), swing=g.between(-4.5,4.5), bend=g.between(-2.2,1.17);
     const twist=g.between(-1.4,1.4);
-    g.patch(4,4,(u,v,i)=>{
+    g.strand(4,0,(u,v,i)=>{
       const t=v-.5, bow=1-4*t*t, roll=t*twist;
       const A=(i===0||i===3?-1:1)*w*(1-.83*t*t);
       const B=(i<2?1:-1)*thick;
@@ -53,7 +53,7 @@ export function carrotPot(piece,size) {
       const d=radius(y,h)+offset+A*sin(roll)+B*cos(roll)+bend*bow;
       const phi=a+(t*length*arc-lane*slope)/r;
       return [sin(phi)*d,y,cos(phi)*d,col,(i<2?1.12:.85)*(.86+.24*y/level),skin.carrot,v,u];
-    },{medium:j%2===0?2:0,distant:j%9===0?3:0});
+    },{medium:j%3?2:0,distant:j%6?0:3});
   }
   g.group('loose strands');
   for(let j=0;j<790;j++){

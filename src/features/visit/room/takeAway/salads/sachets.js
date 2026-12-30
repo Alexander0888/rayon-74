@@ -23,8 +23,8 @@ const paper=key=>key==='couvert'||key==='cuillere';
 // Inflated pouch with two heat seals and a crimp down the sides. Both
 // faces occupy the same texture. The ink follows the film as it folds.
 function packetGeometry(paper) {
-  const xyz=[], uv=[], indices=[], nx=paper?18:10;
-  const rows=[0,.024,.048,.067,.095,.146,.26,.37,.5,.61,.72,.836,.91,.937,.958,.98,1];
+  const xyz=[], uv=[], indices=[], nx=paper?14:8;
+  const rows=[0,.052,.081,.146,.29,.46,.62,.78,.875,.92,.95,1];
   for(const side of [1,-1]){
     for(const [j,v] of rows.entries()) {
       const near=min(v,1-v);

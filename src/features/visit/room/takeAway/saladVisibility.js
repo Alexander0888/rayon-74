@@ -81,11 +81,15 @@ export function saladVisibility(root, stock, pieces) {
     const pixels = .5 * bufferHeight * camera.projectionMatrix.elements[5];
     for (let i = 0; i < pieces.length; i++) {
       const size = sizes[i];
-      const r = (size.diameter || Math.hypot(size.width,size.depth)) / 2 + .001;
+      // The pose contains a yaw and translation. Bound the actual tray
+      // at this angle, including turned rectangular packs.
+      const m = matrices[i].elements;
+      const rx = (size.diameter || Math.abs(m[0])*size.width + Math.abs(m[8])*size.depth) / 2 + .001;
+      const rz = (size.diameter || Math.abs(m[2])*size.width + Math.abs(m[10])*size.depth) / 2 + .001;
       const h = size.height + .001;
       position.setFromMatrixPosition(matrices[i]);
-      box.min.set(position.x-r,position.y-.001,position.z-r);
-      box.max.set(position.x+r,position.y+h,position.z+r);
+      box.min.set(position.x-rx,position.y-.001,position.z-rz);
+      box.max.set(position.x+rx,position.y+h,position.z+rz);
       const width = size.width * pixels / Math.max(.001,eye.distanceTo(position)-.05);
       detail[i] = !frustum.intersectsBox(box) || underShelf() ? -1 : width > 258 ? 0 : width > 88 ? 1 : 2;
     }
