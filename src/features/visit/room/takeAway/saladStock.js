@@ -3,7 +3,7 @@ import { plane, ring, tubes } from '../../model.js';
 import { pieceTemplate, stockMeshes } from '../../groceries/stockMeshes.js';
 import { saladVisibility } from './saladVisibility.js';
 import { lightPackages } from './saladLight.js';
-import { createSaladShelf } from '../saladBowls/shelf.js';
+import { createSaladShelf } from '../saladBowls/accepted/shelf.js';
 import { releaseBowls } from '../saladBowls/packaging.js';
 import { createSamplePacks } from './samplePacks.js';
 import { cellAt, packageSize } from './saladSample.js';
