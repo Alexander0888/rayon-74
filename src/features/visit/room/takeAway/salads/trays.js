@@ -72,7 +72,7 @@ export function trayMould(size,keep) {
   ]);
   const width=size.support==='rolls'?48:57;
   const label=wrapper([
-    [d-54,h-1.17],[d-10.3,h-1.17],[d-9.2,h],[d-6.1,h],[d-5.2,h-.53],
+    [d-(size.support==='rolls'?32:54),h-1.17],[d-10.3,h-1.17],[d-9.2,h],[d-6.1,h],[d-5.2,h-.53],
     [d-3.3,h-.84],[d-2.47,h-1.9],[d-1.9,17.1],[d-.1,15.8],[d-.06,13],[d,9.6],
     [d-2,7],[d-4.35,1.9],[d-5.8,.15],[d-8.8,.12],[d-10,.46],[d-23,.41],
   ],([z,y],u,j)=>[(u-.5)*width,y,z-.19*Math.sin(u*8)**2*(j>7&&j<11?1:0)]);
@@ -170,6 +170,8 @@ export function packTray(size,shape,art,materials,label) {
         [.055,.004,1],[-Math.PI/2,0,a]);
     }
   }
+  if(rolls)for(const s of [-1,1])g.part('stamp').put(plane,art.stamp,[s*(w/2-.013),h-.0012,-.01],
+    [.043,.0034,1],[-Math.PI/2,0,-s*Math.PI/2]);
   if(shape.ribbon) {
     g.part('band').put(shape.ribbon,materials.ink,zero);
     g.part('seal').put(art.circle,materials.seal,[-.052,h-.00101,-.052],undefined,flat);

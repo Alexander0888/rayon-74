@@ -25,7 +25,7 @@ export function saladVisibility(root, stock, pieces) {
   for (const [source, indices] of references) {
     const geometry = source.geometry;
     const stops = [...geometry.userData.detailOffsets, geometry.index.count];
-    const filling = !!geometry.attributes.salad || source.material.userData.filling;
+    const filling = !!geometry.attributes.salad;
     const levels = [0,1,2].map(level => {
       // Share both the vertex and index buffers. The range is set at draw
       // time, exactly as in the original unsplit stock.

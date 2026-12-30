@@ -1,68 +1,23 @@
-import * as THREE from 'three';
-import { Model, plane, rounded } from '../../model.js';
-import { plastic, printed } from '../saladBowls/packMaterials.js';
+import { printed, plastic } from '../saladBowls/packMaterials.js';
 import { bandArt, sealArt } from '../saladBowls/printing.js';
-import { saladName } from '../../../../content/fr.js';
 import { packageSize, samplePieces } from './saladSample.js';
-import { largeSalad, labels as bowlLabels } from './salads/large.js';
+import { fillingFor } from './sampleFood.js';
+import { labels as bowlLabels } from './salads/large.js';
 import { servingMaterial } from './salads/surfaces.js';
-import { squareTray } from './salads/squares.js';
-import { avocadoTray } from './salads/avocado.js';
+import { ricePaper, rollTicket } from './salads/rolls.js';
 import { packTray, trayMould, trayPrint, trayWindow } from './salads/trays.js';
 import { ticket } from './salads/tickets.js';
-import { littleSalad } from './salads/cups.js';
-import { carrotPot } from './salads/carrots.js';
 import { clearPotMaterial, packPot, potMould, potTicket } from './salads/pots.js';
-import { sampleFood } from './sampleFood.js';
 
-const top = [-Math.PI/2, 0, 0];
-const origin = [0, 0, 0];
+const origin = [0,0,0];
+const avocado = {
+  title:'AVOCAT AUX CREVETTES',
+  lines:['Avocat aux crevettes et à la sauce','cocktail sur feuille de batavia.'],
+  face:60,contents:['Avocat, crevettes, salade batavia,','sauce cocktail (mayonnaise et','ketchup), aneth.'],
+};
 
-function cartonLid(width,depth,height) {
-  // Stepped sides, closed top and clear snap rim. Keep the centre smooth.
-  const g = new THREE.BufferGeometry(), positions = [], uv = [], indices = [];
-  const levels = [[.001,.012,.26],[0,.014,.5],[0,.016,.32],[.002,.018,.06],
-    [.003,height-.004,.02],[.005,height-.001,.18],[.008,height,.09],[.011,height-.0004,0]];
-  for (const [inset,y,relief] of levels) {
-    const x = width/2-inset, z = depth/2-inset, a = positions.length/3;
-    positions.push(-x,y,z,x,y,z,x,y,-z,-x,y,-z);
-    for(let k=0; k<4; k++) {
-      uv.push(0, relief);
-      const i = a+k, j = a+(k+1)%4;
-      if (a) indices.push(i-4,j-4,i, i,j-4,j);
-    }
-  }
-  const a = positions.length/3-4;
-  indices.push(a,a+1,a+2,a,a+2,a+3);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
-  g.setIndex(indices);
-  // Split the four corners to keep the reflections straight.
-  const faces = g.toNonIndexed();
-  faces.computeVertexNormals();
-  return faces;
-}
-
-function paper(piece) {
-  return printed(512,420,(c,w,h) => {
-    c.fillStyle = '#fffdf5';
-    c.fillRect(0,0,w,h);
-    c.fillStyle = '#2b2522';
-    c.font = 'bold 30px monospace';
-    c.fillText(saladName(piece).toUpperCase(),25,85,w-50);
-    c.fillRect(25,131,w-50,2);
-    c.font = '26px Georgia, serif';
-    c.fillText('Manor Food',25,187);
-    c.font = '23px monospace';
-    c.fillText('Sion',25,228);
-    for (let i=25; i<w-25; i+=12) c.fillRect(i,268,5,1.6);
-    c.font = 'bold 22px monospace';
-    c.fillText('TAKE AWAY',25,357);
-  });
-}
-
-// Provisional packaging only. The two approved recipes keep their original
-// stock templates. The three other kraft bowls use that same kit unchanged.
+// One resource set for this case. The approved shelf owns the common kraft
+// shells and both accepted fillings. Only the other recipes are registered.
 export function createSamplePacks(shelf) {
   const owned = new Set(), cache = new Map(), labels = new Map(), shells = new Map();
   function keep(resource) {
@@ -70,121 +25,56 @@ export function createSamplePacks(shelf) {
     if (resource.map) owned.add(resource.map);
     return resource;
   }
-  const ingredients = keep(servingMaterial());
-  const art = trayPrint(keep), windowGlass=keep(trayWindow());
-  const pet = keep(plastic()), shellGlass = keep(clearPotMaterial());
-  const black = keep(new THREE.MeshStandardMaterial({ color: 0x191920, roughness:.41 }));
-  const food = keep(new THREE.MeshStandardMaterial({
-    vertexColors:true, side:THREE.DoubleSide, roughness:.77, toneMapped:false,
-  }));
-  food.userData.filling = true;
-  food.customProgramCacheKey = () => 'salad-sample';
-  food.onBeforeCompile = shader => {
-    const varying = 'varying vec3 bits;\n';
-    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nbits = position * 1000.;');
-    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <opaque_fragment>', `
-      vec2 q = bits.xz + vec2(.54, .96)*bits.y;
-      float detail = 1.-smoothstep(.22,1.4,length(fwidth(q)));
-      vec3 seed = fract(floor(vec3(q.xy, q.x-q.y)*.85)*vec3(.7832,.3287,.1767));
-      seed += dot(seed,seed.yzx+19.19);
-      float fleck = fract((seed.x+seed.y)*seed.z);
-      float textureMix = mix(.69,1.0,fleck) + (.15*detail)*(fleck-.5);
-      outgoingLight = (.37 * diffuseColor.rgb + .49*totalDiffuse + .16*totalSpecular) * textureMix;
-      #include <opaque_fragment>
-    `);
+  const band = { side:'right' };
+  const inks = {
+    ink:keep(printed(1024,128,(c,w,h)=>bandArt(c,w,h,band))),
+    seal:keep(printed(512,512,(c,w,h)=>sealArt(c,w,h,band))),
   };
-  const band = { side: 'right' };
-  const ink = keep(printed(1024,128,(c,w,h) => bandArt(c,w,h,band)));
-  const seal = keep(printed(512,512,(c,w,h) => sealArt(c,w,h,band)));
-  const circle = keep(new THREE.CircleGeometry(.015,48));
-
-  function shell(size) {
-    if (!shells.has(size)) {
-      const { width, depth, height } = size;
-      shells.set(size,{ plastic: keep(cartonLid(width,depth,height)) });
-    }
-    return shells.get(size);
-  }
+  const art = trayPrint(keep);
+  const pots = { ...inks, pet:keep(plastic()), shell:keep(clearPotMaterial()) };
+  const trays = { ...inks, pet:keep(trayWindow()) };
+  const ingredients = keep(servingMaterial()), paper=keep(ricePaper());
 
   function build(piece) {
-    const { type, variant } = piece, size = packageSize(piece);
-    if (bowlLabels[type]) {
-      const batch = keep(largeSalad(piece,size));
-      return shelf.empty({ band, label:bowlLabels[type], fill: group=>group.put(batch,ingredients,origin) });
+    const { type }=piece, size=packageSize(piece);
+    const {food,wrap}=fillingFor(piece,size);
+    keep(food);
+    const fill = group => group.put(food,ingredients,origin);
+    if(size.support==='bowl'){
+      if(type==='maison')return shelf.empty({fill});
+      return shelf.empty({band,label:bowlLabels[type],fill});
     }
-    if (size.diameter && size.format==='small') {
-      if (!shells.has(size)) shells.set(size,potMould(size,keep));
-      const shape=shells.get(size);
-      if (!labels.has(type)) labels.set(type,keep(potTicket(shape,type)));
-      const pack=packPot(size,shape,art,{pet,shell:shellGlass,ink,seal},labels.get(type),piece);
-      const carrot=type.startsWith('carottes');
-      const batch=keep(carrot?carrotPot(piece,size):littleSalad(piece,size));
-      pack.part('food').put(batch,ingredients,origin);
+    if(!shells.has(size))shells.set(size,(size.diameter?potMould:trayMould)(size,keep));
+    const shape=shells.get(size);
+    if(size.diameter){
+      if(!labels.has(type))labels.set(type,keep(potTicket(shape,type)));
+      const pack=packPot(size,shape,art,pots,labels.get(type),piece);
+      fill(pack.part('food'));
       return pack;
     }
-    if (type === 'square') {
-      if (!shells.has(size)) shells.set(size,trayMould(size,keep));
-      const pack=packTray(size,shells.get(size),art,{pet:windowGlass,ink,seal});
-      pack.part('food').put(keep(squareTray(piece,size)),ingredients,origin);
-      return pack;
+    if(!labels.has(type)){
+      if(type==='avocado')labels.set(type,keep(ticket(shape.label,avocado)));
+      if(type==='rolls')labels.set(type,keep(rollTicket(shape.label)));
     }
-    if (type === 'avocado') {
-      if (!shells.has(size)) shells.set(size,trayMould(size,keep));
-      const shape=shells.get(size);
-      if (!labels.has(type)) labels.set(type,keep(ticket(shape.label,{
-        title:'AVOCAT AUX CREVETTES',
-        lines:['Avocat aux crevettes et à la sauce','cocktail sur feuille de batavia.'],
-        face:60,contents:['Avocat, crevettes, salade batavia,','sauce cocktail (mayonnaise et','ketchup), aneth.'],
-      })));
-      const pack=packTray(size,shape,art,{pet:windowGlass,ink,seal},labels.get(type));
-      pack.part('food').put(keep(avocadoTray(piece,size)),ingredients,origin);
-      return pack;
-    }
-    const contents = keep(sampleFood(type,variant,size));
-    const fill = group => group.put(contents,food,origin);
-    if (size.support === 'bowl') {
-      if (type === 'maison') return shelf.empty({ fill });
-      if (!labels.has(type)) labels.set(type,{ short:true, title:saladName(piece).toUpperCase() });
-      return shelf.empty({ fill, band, label:labels.get(type) });
-    }
-    const model = new Model(), shape = shell(size);
-    const key = type === 'square' ? type+variant : type;
-    if (!labels.has(key)) labels.set(key,keep(paper(piece)));
-    const label = labels.get(key);
-    model.part('lid').put(shape.plastic, pet, origin);
-    {
-      const { width:w, depth:d, height:h } = size;
-      const base = model.part('tray');
-      base.put(rounded,black,[0,.003,0],[w-.01,.006,d-.01]);
-      for (const s of [-1,1]) {
-        base.box(black,[0,.010,s*(d/2-.004)],[w-.004,.012,.004]);
-        base.box(black,[s*(w/2-.004),.010,0],[.004,.012,d-.012]);
-      }
-      const ticket = model.part('label');
-      ticket.put(plane,label,[0,h,d/2-.026],[.053,.043,1],top);
-      ticket.put(plane,label,[0,(h+.004)/2,d/2-.0003],[.053,h-.004,1]);
-      if (type === 'avocado') {
-        const stamp = model.child([-.044,h-.0001,-.044],[0,-.80,0]);
-        stamp.part('band').put(plane,ink,origin,[.082,.015,1],top);
-        stamp.part('seal').put(circle,seal,[0,.0001,0],undefined,top);
-      }
-    }
-    fill(model.part('food'));
-    return model;
+    const pack=packTray(size,shape,art,trays,labels.get(type));
+    fill(pack.part('food'));
+    if(wrap)pack.part('food').put(keep(wrap),paper,origin);
+    return pack;
   }
 
-  for (const { type } of samplePieces) {
-    if (shelf.templates[type]) continue;
-    shelf.templates[type] = { variant(piece) {
-      const key = type + '/' + piece.variant;
-      if (!cache.has(key)) cache.set(key,build(piece));
+  for(const {type} of samplePieces){
+    if(shelf.templates[type])continue;
+    shelf.templates[type]={variant(piece){
+      const key=type+'/'+piece.variant;
+      if(!cache.has(key))cache.set(key,build(piece));
       return cache.get(key);
-    } };
+    }};
   }
-  return () => {
-    for (const resource of owned) resource.dispose();
-    cache.clear();
+  return ()=>{
+    for(const resource of owned)resource.dispose();
     owned.clear();
+    cache.clear();
+    labels.clear();
+    shells.clear();
   };
 }

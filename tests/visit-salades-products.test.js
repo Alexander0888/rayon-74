@@ -5,6 +5,8 @@ import { Model } from '../src/features/visit/model.js';
 import { insideRadius, lidClearance } from '../src/features/visit/room/saladBowls/dimensions.js';
 import { packageSize, samplePieces } from '../src/features/visit/room/takeAway/saladSample.js';
 import { saladShelves, sideBaskets, wireRadius } from '../src/features/visit/room/takeAway/shelves.js';
+import { upperBowl } from '../src/features/visit/room/takeAway/salads/upper.js';
+import { summerRolls } from '../src/features/visit/room/takeAway/salads/rolls.js';
 import { squareTray } from '../src/features/visit/room/takeAway/salads/squares.js';
 import { trayMould } from '../src/features/visit/room/takeAway/salads/trays.js';
 import { littleSalad } from '../src/features/visit/room/takeAway/salads/cups.js';
@@ -205,5 +207,36 @@ test('five square fillings in seven trays fit below the raised window and land o
       assert.ok(Math.max(-min.z,max.z)<=size.depth/2+1e-7);
       part.dispose();
     }
+  }
+});
+
+test('shrimp rolls keep all three wrappers and one sauce pot inside the original small parcel',()=>{
+  const parcel=samplePieces.find(p=>p.type==='rolls');
+  const size=packageSize(parcel);
+  assert.deepEqual([size.width,size.depth,size.height],[.105,.118,.058]);
+  const {food,wrap}=summerRolls(parcel,size);
+  for(const g of [food,wrap]){
+    checkMesh(g,size);
+    g.computeBoundingBox();
+    assert.ok(g.boundingBox.min.y>=.00449 && g.boundingBox.max.y<.055);
+    g.dispose();
+  }
+  for(const kind of ['vermicelles','crevettes','coriandre']){
+    assert.equal(food.userData.spans.filter(s=>s.kind===kind).length,3);
+  }
+  assert.deepEqual(wrap.userData.spans.map(s=>s.kind),[...Array(3).fill('galette de riz'),'coupelle']);
+});
+
+test('all three unbanded servings fit the accepted bowl with its tongue and recessed base',()=>{
+  const items=samplePieces.filter(p=>p.type==='maison');
+  assert.equal(items.length,3);
+  const features=[['pulpe','violet','rubans violets'],['grains rouges','sésame','agrume'],
+    ['tomate entière','concombre','dés jaunes','tranches claires','sauce rouge']];
+  for(const p of items) {
+    const size=packageSize(p),g=upperBowl(p,size);
+    checkMesh(g,size);
+    const parts=g.userData.spans.map(span=>span.kind);
+    for(const f of features[p.variant])assert.ok(parts.includes(f));
+    g.dispose();
   }
 });
