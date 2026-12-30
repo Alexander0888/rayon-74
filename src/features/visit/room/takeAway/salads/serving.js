@@ -2,18 +2,14 @@ import { randomSource, tau } from '../../../model.js';
 import { FoodGeometry, blend, surface } from '../../saladBowls/foodGeometry.js';
 import { insideRadius, lidClearance } from '../../saladBowls/dimensions.js';
 import { contactLight } from '../../saladBowls/contact.js';
-import { halfEgg, cherry, mozzarella } from '../../saladBowls/bianca.js';
-import { saladRecipe } from '../../saladBowls/recipes.js';
-import { saladBed } from '../../saladBowls/leaves.js';
-import { rosette } from '../../saladBowls/rampon.js';
-
+import { cherry, mozzarella } from '../../saladBowls/bianca.js';
 export const skin = {
   ...surface, lentil:14, corn:15, carrot:16, chicken:17, toast:18, shaving:19, grain:20,
   pasta:21, cucumber:22, olive:23, rind:24, avocado:25, fish:26, rice:27, sesame:28, sauce:29, spinach:30, bresaola:31,
   pink:32, pale:33, slice:34, chickpea:35, onion:36, aril:37,
 };
 
-const {sin, cos, sqrt, abs, min, max, pow, PI, hypot} = Math;
+const {sin, cos, sqrt, abs, min, max, pow, hypot} = Math;
 export const clamp = (n,low,high) => min(high,max(low,n));
 export const curve = (t,power) => Math.sign(t)*pow(abs(t),power);
 
@@ -101,16 +97,7 @@ export class Serving extends FoodGeometry {
     const item={kind,position:[x/1000,y/1000,z/1000],rotation:[tilt,yaw,roll],
       size:[w/1000,h/1000,d/1000],seed:Math.floor(this.rand()*0xffffffff)};
     this.start(item);
-    ({cherry,egg:halfEgg,mozzarella})[kind](this,item);
-    this.matrix.identity();
-  }
-
-  // The same leaf construction and veins as the two accepted salads.
-  // The bed is draped under the actual toppings already in this batch.
-  greens(dark=false) {
-    const type=dark?'rampon':'bianca';
-    const source=saladRecipe({type,id:this.type,variant:this.variant%3});
-    saladBed(this,{...source,items:[]},dark?rosette:undefined);
+    ({cherry,mozzarella})[kind](this,item);
     this.matrix.identity();
   }
 
@@ -165,12 +152,4 @@ export function shredded(g,x,z,rx,rz,h,count,angle=0) {
   },angle);
 }
 
-export function tomatoes(g,layout,d=27,y=43) {
-  layout.forEach(([x,z,turn=0],i)=>{
-    const w=d*g.between(.89,1.04), t=turn+g.between(-.11,.11);
-    const flipped=cos(t)<0;
-    const top=y+g.between(.8,3.1);
-    g.cut('cherry',x,top-w*.51*(flipped?1:abs(sin(t))),z,w,w*.50,w*1.045,t,g.rand()*tau,g.between(-.09,.09));
-  });
-}
 export { blend };

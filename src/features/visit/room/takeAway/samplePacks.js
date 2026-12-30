@@ -1,3 +1,4 @@
+import { Matrix4 } from 'three';
 import { printed, plastic } from '../saladBowls/packMaterials.js';
 import { bandArt, sealArt } from '../saladBowls/printing.js';
 import { packageSize, samplePieces } from './saladSample.js';
@@ -42,7 +43,18 @@ export function createSamplePacks(shelf) {
     const fill = group => group.put(food,ingredients,origin);
     if(size.support==='bowl'){
       if(type==='maison')return shelf.empty({fill});
-      return shelf.empty({band,label:bowlLabels[type],fill});
+      const pack=shelf.empty({band,label:bowlLabels[type],fill});
+      if(type==='fermiere'){
+        // Keep all four tomato cuts visible. Turn just the closed lid
+        // and its seal as a unit so the strip still fits between the rails.
+        const turn=new Matrix4().makeRotationY(piece.variant?-.72:.71);
+        for(const {parts,entries} of pack.batches.values()){
+          entries.forEach(([matrix],i)=>{
+            if(['lid','seal','band'].includes(parts[i]))matrix.premultiply(turn);
+          });
+        }
+      }
+      return pack;
     }
     if(!shells.has(size))shells.set(size,(size.diameter?potMould:trayMould)(size,keep));
     const shape=shells.get(size);

@@ -31,7 +31,7 @@ export function lentils(g,x,z,w,d,y,count) {
 }
 
 function addKernel(g,u,y,v,i) {
-    const base=g.pick(kernel),scale=g.between(.84,1.13);
+  const base=g.pick(kernel),scale=g.between(.84,1.13);
   g.piece(u,y,v,4.1*scale,g.between(2.8,3.7),4.95*scale,base,skin.corn,{
     cols:10,rows:7,shape:.53,rough:.072,pitch:g.between(-.35,.36),tilt:g.between(-.28,.35),
     medium:2,distant:i%3?0:4,
@@ -42,15 +42,6 @@ function addKernel(g,u,y,v,i) {
       p[4]*=.98+.055*cos(X*9+Z);
     },
   });
-}
-
-export function corn(g,x,z,w,d,h,n,angle) {
-  g.group('corn');
-  const high=r=>h-4*r*r;
-  g.bed(x,z,w,d,h-14,(a,b,r)=>high(r)-3.1,0xe4aa22,skin.corn,{angle});
-  g.scatter(n,x,z,w,d,(u,v,r,i)=>{
-    addKernel(g,u,high(r)+g.between(-1.8,1.2),v,i);
-  },angle);
 }
 
 // Whole spinach leaves have a pointed tip, an unequal pair of basal
@@ -86,7 +77,7 @@ function spinach(g) {
 
 function terre(g) {
   // A rough, off-centre mound. The bright julienne is still visible
-  // between the split lentils and the lamb's lettuce at the rim.
+  // between the split lentils and the spinach at the rim.
   const a=g.variant ? -.42 : .17;
   shredded(g, g.variant?8:0,1,65,61,37.5,668,a);
   lentils(g,g.variant?-13:3,g.variant?-11:2,g.variant?48:55,g.variant?51:57,44.4,478);
@@ -238,7 +229,10 @@ function fermiere(g) {
   roast(g,12,39.4,31,8,6,14,-.76,.95);
   g.group('croûtons');
   for(let i=0;i<25;i++){
-    const a=i*tau/25+.16*g.rand(), r=g.between(33,54);
+    const a=i*tau/25+.16*g.rand(), reach=g.between(33,54);
+    // Keep the dry edges inside the circle of tomato cuts.
+    const beside=halves.some(([x,z])=>Math.hypot(reach*cos(a)-x,reach*sin(a)-z)<26);
+    const r=beside?Math.min(36,reach):reach;
     crouton(g,r*cos(a),g.between(34,40),r*sin(a));
   }
   biancaBase(g,halves);

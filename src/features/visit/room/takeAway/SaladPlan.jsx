@@ -3,12 +3,17 @@ import { ArrowLeftRight, Check, Layers, Plus, Redo2, Undo2, X } from 'lucide-rea
 import { christmas, saladName, saladPlanText as text } from '../../../../content/fr.js';
 import './saladPlan.css';
 
-const spots = ['saladesEmporter', 'rayonSalades', 'duoSalades', 'rampon', 'laBianca',
-  'bordSalades', 'etiquetteSalades', 'pileRampon', 'derriereBarquettes', 'hautSalades',
-  'plongeeSalades', 'petitsPotsSalades', 'carottesSalades', 'avocatsSalades'];
+const shelfViews = [
+  ['saladesEmporter', 'rayonSalades', 'duoSalades', 'rampon', 'laBianca',
+    'bordSalades', 'etiquetteSalades', 'plongeeSalades', 'avocatsSalades', 'terreSalades',
+    'vegetarienneSalades', 'fermiereSalades', 'saucesSalades'],
+  ['pileRampon', 'petitsPotsSalades', 'tabouleSalades', 'grecqueSalades', 'fantaisieSalades'],
+  ['derriereBarquettes', 'carottesSalades', 'lentillesSalades', 'lamellesSalades', 'couvertsSalades'],
+  ['hautSalades', 'bolFruitSalades', 'bolCarottesSalades', 'bolTomatesSalades', 'rouleauxSalades'],
+];
 
 export function nearSalads(spot, selection) {
-  return spots.includes(spot) || selection?.kind === 'takeaway-salad';
+  return shelfViews.some(group => group.includes(spot)) || selection?.kind === 'takeaway-salad';
 }
 
 function shortName({ type, variant }) {
@@ -17,10 +22,7 @@ function shortName({ type, variant }) {
 }
 
 function firstShelf(spot) {
-  if (spot === 'hautSalades') return 3;
-  if (spot === 'derriereBarquettes' || spot === 'carottesSalades') return 2;
-  if (spot === 'pileRampon' || spot === 'petitsPotsSalades') return 1;
-  return 0;
+  return Math.max(0, shelfViews.findIndex(group => group.includes(spot)));
 }
 
 // A single plan serves as a second way to point at the same 3D stock.
