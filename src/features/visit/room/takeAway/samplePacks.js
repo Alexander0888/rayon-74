@@ -18,6 +18,18 @@ function pot(h) {
     [.052,h-.0004,.1],[.051,h-.003,.22],[.046,h-.003,.04],[0,h-.003,.0],
   ];
   const g = lathe(section, 64);
+  // Keep all ridges at every distance. Only the angular resolution
+  // changes. Picking continues to use the original 64-sided shell.
+  function indices(step) {
+    const result = [], span = step * section.length;
+    for (let i=0; i<64; i+=step) for (let j=0; j<section.length-1; j++) {
+      const a=i*section.length+j, b=a+span;
+      result.push(a,b,a+1, b,b+1,a+1);
+    }
+    return new Uint16Array(result);
+  }
+  g.userData.medium = indices(2);
+  g.userData.distant = indices(2);
   const uv = g.attributes.uv;
   for (let i=0; i<uv.count; i++) uv.setY(i, section[i%section.length][2]);
   return g;
@@ -41,7 +53,8 @@ function smallTape() {
   const g = new THREE.PlaneGeometry(.112,.014,64,1), p = g.attributes.position;
   for (let i=0; i<p.count; i++) {
     const t = THREE.MathUtils.smoothstep(Math.abs(p.getX(i)), .049, .052);
-    p.setZ(i,.0682 + t*.0028);
+    const seat = THREE.MathUtils.smoothstep(Math.abs(p.getX(i)), .044, .046);
+    p.setZ(i,.0682 - seat*.0002 + t*.003);
   }
   return g.rotateX(-Math.PI/2);
 }
@@ -50,7 +63,7 @@ function cartonLid(width,depth,height) {
   // Stepped sides, closed top and clear snap rim. Keep the centre smooth.
   const g = new THREE.BufferGeometry(), positions = [], uv = [], indices = [];
   const levels = [[.001,.012,.26],[0,.014,.5],[0,.016,.32],[.002,.018,.06],
-    [.003,height-.004,.02],[.005,height-.001,.18],[.008,height-.0004,.09],[.011,height-.0004,0]];
+    [.003,height-.004,.02],[.005,height-.001,.18],[.008,height,.09],[.011,height-.0004,0]];
   for (const [inset,y,relief] of levels) {
     const x = width/2-inset, z = depth/2-inset, a = positions.length/3;
     positions.push(-x,y,z,x,y,z,x,y,-z,-x,y,-z);

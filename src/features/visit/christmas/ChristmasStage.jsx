@@ -495,12 +495,12 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             </div>
           )}
           {december && editing && ready && nearSalads(activeSpot,selection) && (
-            <button type="button" className="noel-add" title={saladPlanText.title} aria-label={saladPlanText.title}
+            <button type="button" className="noel-add salad-open" title={saladPlanText.title} aria-label={saladPlanText.title}
               aria-haspopup="dialog" onClick={() => {
                 closeOperations();
                 viewer.current.clearMovement();
                 viewer.current.cancelMove();
-                setShowSaladPlan(true);
+                setShowSaladPlan({ stack: !!selection?.stacking });
               }}>
               <Rows3 size={17} aria-hidden="true" />{!touchNavigation && saladPlanText.title}
             </button>
@@ -571,7 +571,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
       </header>
       {showSaladPlan && december && editing && ready && (
         <SaladPlan viewer={viewer.current} selection={selection} history={history} spot={activeSpot}
-          onClose={() => setShowSaladPlan(false)} />
+          initiallyStacking={showSaladPlan.stack} onClose={() => setShowSaladPlan(false)} />
       )}
       <figure className="noel-figure" inert={Boolean(benchmark)}>
         <div className={selection?.moving ? 'noel-stage noel-placing' : 'noel-stage'}

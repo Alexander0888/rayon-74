@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Check, Layers, Plus, Redo2, Undo2, X } from 'lucide-react';
 import { christmas, saladName, saladPlanText as text } from '../../../../content/fr.js';
 import './saladPlan.css';
@@ -25,12 +25,12 @@ function firstShelf(spot) {
 
 // A single plan serves as a second way to point at the same 3D stock.
 // The shelf tabs keep the selection, even if it is on another shelf.
-export function SaladPlan({ viewer, selection, spot, history, onClose }) {
+export function SaladPlan({ viewer, selection, spot, history, initiallyStacking, onClose }) {
   const dialog = useRef(null), scroller = useRef(null), gesture = useRef(null);
   const data = viewer.saladPlan();
   const chosen = selection?.kind === 'takeaway-salad' ? selection : null;
   const [tier, setTier] = useState(() => data.tier ?? firstShelf(spot));
-  const [stack, setStack] = useState(!!chosen?.stacking);
+  const [stack, setStack] = useState(initiallyStacking);
   const [message, setMessage] = useState('');
   const shelf = data.levels[tier];
   const active = chosen?.packageId;
@@ -48,6 +48,16 @@ export function SaladPlan({ viewer, selection, spot, history, onClose }) {
       scroller.current.querySelector('[data-target]');
     target?.scrollIntoView({ block:'nearest', inline:'nearest' });
   }, [tier]);
+
+  // A swap replaces the focused cell. Retain keyboard navigation inside
+  // the modal after the DOM move, including Ctrl/Cmd+Z and Escape.
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    if (node.open && !node.contains(document.activeElement)) {
+      const next = node.querySelector('[aria-current=true]') ?? node.querySelector('[data-tier][aria-pressed=true]');
+      next?.focus({ preventScroll:true });
+    }
+  });
 
   function choose(id) {
     viewer.selectSalad(id);

@@ -46,6 +46,7 @@ export function saladVisibility(root, stock, pieces) {
   const eye = new Vector3(), position = new Vector3(), box = new Box3();
   const detail = new Int8Array(pieces.length), buried = new Uint8Array(pieces.length);
   const sizes = pieces.map(packageSize);
+  let previousPositions;
   const decks = [...saladShelves, { y: caseProfile.diffuser, lip: caseProfile.fascia + .012 }];
 
   // Hide a bowl only if rays to its entire box cross a solid shelf.
@@ -70,6 +71,12 @@ export function saladVisibility(root, stock, pieces) {
     frustum.setFromProjectionMatrix(clip);
     layer.visible = frustum.intersectsBox(stockBounds);
     if (!layer.visible) return;
+    if (previousPositions !== positions) {
+      previousPositions = positions;
+      const top = new Map();
+      for (const p of positions) top.set(p.slot, Math.max(top.get(p.slot) ?? 0, p.layer));
+      positions.forEach((p,i) => { buried[i] = p.layer < top.get(p.slot); });
+    }
     const pixels = .5 * bufferHeight * camera.projectionMatrix.elements[5];
     for (let i = 0; i < pieces.length; i++) {
       const size = sizes[i];
@@ -80,7 +87,6 @@ export function saladVisibility(root, stock, pieces) {
       box.max.set(position.x+r,position.y+h,position.z+r);
       const width = size.width * pixels / Math.max(.001,eye.distanceTo(position)-.05);
       detail[i] = !frustum.intersectsBox(box) || underShelf() ? -1 : width > 258 ? 0 : width > 88 ? 1 : 2;
-      buried[i] = positions.some(p => p.slot === positions[i].slot && p.layer > positions[i].layer);
     }
     for (const batch of batches) {
       const { source, indices, levels, filling } = batch;

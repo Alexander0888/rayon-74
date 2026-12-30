@@ -8,6 +8,7 @@ import { randomSource, tau } from '../../model.js';
 export function sampleFood(type, variant, size) {
   const rand = randomSource(443 + type.charCodeAt(2)*211 + variant*3709);
   const xyz = [], colors = [], indices = [], parts = [0];
+  const surfaces = new Map();
   const color = new THREE.Color();
   const pick = values => values[Math.floor(rand()*values.length)];
   const n = () => xyz.length / 3;
@@ -64,6 +65,7 @@ export function sampleFood(type, variant, size) {
   function bed(width,depth,y,low,palette,round=false) {
     parts.push(indices.length);
     const count=64;
+    surfaces.set(indices.length, { start:n(), rows:12, count, top:true });
     for (let row=0; row<=12; row++) {
       const start=n(), t=row === 0 ? 1 : (12-row)/11;
       for (let k=0; k<count; k++) {
@@ -93,6 +95,7 @@ export function sampleFood(type, variant, size) {
     const carrot = type.startsWith('carottes'), pasta = type==='fantaisie', greek = type==='grecque';
     const height=size.height*1000-10, radius=47;
     const sides=18, count=88;
+    surfaces.set(indices.length, { start:n(), rows:sides, count });
     for(let j=0;j<=sides;j++) {
       const start=n(), t=j/sides;
       for(let i=0;i<count;i++) {
@@ -176,16 +179,32 @@ export function sampleFood(type, variant, size) {
   // Keep whole grains, slices and strands at lower detail, never a
   // fraction of their triangles. Preserve the bulk and the large cuts.
   parts.push(indices.length);
-  function reduced(stride) {
+  function reduced(stride, step) {
     const out = [];
     for (let i=0; i+1<parts.length; i++) {
       const a=parts[i], b=parts[i+1];
-      if (b-a >= 400 || i%stride === 0) for (let j=a; j<b; j++) out.push(indices[j]);
+      const surface = surfaces.get(a);
+      if (surface) {
+        // Re-index the same continuous surface. Retain the thin side of
+        // the food bed even when a grain is less than one pixel wide.
+        const { start, rows, count, top } = surface;
+        for (let j=0; j<rows;) {
+          const next = top && !j ? 1 : Math.min(rows,j+step);
+          for (let k=0; k<count; k+=step) {
+            const x=start+j*count+k, z=start+j*count+(k+step)%count;
+            const d=(next-j)*count;
+            out.push(x,x+d,z, z,x+d,z+d);
+          }
+          j=next;
+        }
+      } else if (b-a >= 400 || i%stride === 0) {
+        for (let j=a; j<b; j++) out.push(indices[j]);
+      }
     }
     return new Uint16Array(out);
   }
-  geometry.userData.medium = reduced(2);
-  geometry.userData.distant = reduced(5);
+  geometry.userData.medium = reduced(3,2);
+  geometry.userData.distant = reduced(10,4);
   geometry.computeVertexNormals();
   return geometry;
 }

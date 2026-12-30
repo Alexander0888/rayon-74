@@ -6,6 +6,7 @@
   max-width: none;
   max-height: calc(100dvh - 32px);
   box-sizing: border-box;
+  overflow: auto;
   margin: auto;
   padding: 20px 24px;
   border: 0;
@@ -36,7 +37,7 @@
 .salad-plan button:disabled { opacity: .4; cursor: default; }
 .salad-plan button:where(:hover:not(:disabled)) { background: #e4e9df; }
 .salad-plan button[aria-pressed=true] { background: var(--noel-green); color: white; border-color: var(--noel-green); }
-.salad-head, .salad-levels, .salad-tools, .salad-legend { display: flex; align-items: center; gap: 8px; }
+.salad-head, .salad-levels, .salad-tools, .salad-legend { display: flex; align-items: center; flex-shrink: 0; gap: 8px; }
 .salad-head h2 { margin: 0 auto 0 0; font: 500 2rem/1.13 Georgia, serif; letter-spacing: -.035em; }
 .salad-head button { width: 40px; padding: 0; }
 .salad-head button:last-child { border-color: transparent; margin-left: 5px; }
@@ -116,4 +117,36 @@
   .salad-head h2 { font-size: 1.3rem; }
   .salad-tools [role=status] { flex-basis: 170px; }
   .salad-scroll { min-height: 132px; }
+}
+
+/* Keep the context actions out of the way of the two camera buttons
+   on narrow phones. The first row is already full at 390 px. */
+@media (min-width:360px) and (max-width:399px) {
+  .noel-page[data-touch-tour][data-fullscreen][data-touch-editor]:has(.salad-open) .noel-history-buttons {
+    position: absolute;
+    top: 57px;
+    right: -1px;
+    height: 52px;
+    padding-inline: 3px;
+    border: var(--rim);
+    border-radius: 16px;
+    background: var(--glass);
+  }
+  .noel-page[data-touch-tour][data-fullscreen][data-touch-editor]:has(.salad-open) .noel-stage .room-views {
+    right: calc(var(--noel-ui-right) + 108px);
+  }
+}
+@media (max-width: 389px) {
+  .salad-head h2 { font-size: 1.18rem; }
+  .salad-tools .salad-chosen { flex-basis: 100%; justify-content: space-between; }
+  .salad-tools button { font-size: .75rem; }
+}
+@media (max-height: 365px) {
+  .salad-plan[open] { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; }
+  .salad-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+  .salad-plan :is(.salad-tools,.salad-legend,.salad-scroll) { grid-column: 1 / -1; min-width: 0; }
+  .salad-plan .salad-scroll { min-height: 99px; max-height: 42dvh; }
+  .salad-plan .salad-legend { font-size: .7rem; }
+  .salad-plan .salad-legend > :first-child { max-width: none; }
+  .salad-plan .salad-tools [role=status] { font-size: .72rem; line-height: 1.12; }
 }
