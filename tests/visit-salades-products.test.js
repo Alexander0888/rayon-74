@@ -5,6 +5,8 @@ import { Model } from '../src/features/visit/model.js';
 import { insideRadius, lidClearance } from '../src/features/visit/room/saladBowls/dimensions.js';
 import { packageSize, samplePieces } from '../src/features/visit/room/takeAway/saladSample.js';
 import { saladShelves, sideBaskets, wireRadius } from '../src/features/visit/room/takeAway/shelves.js';
+import { carrotPot } from '../src/features/visit/room/takeAway/salads/carrots.js';
+import { potMould } from '../src/features/visit/room/takeAway/salads/pots.js';
 import { avocadoTray } from '../src/features/visit/room/takeAway/salads/avocado.js';
 import { largeSalad } from '../src/features/visit/room/takeAway/salads/large.js';
 import { basketContents, sachetKit, stockBasket } from '../src/features/visit/room/takeAway/salads/sachets.js';
@@ -14,7 +16,8 @@ function checkMesh(mesh,size) {
   assert.ok(vertices.count>3000 && vertices.count<=65535);
   for(const a of Object.values(mesh.attributes)) {
     assert.equal(a.count,vertices.count);
-    for(const v of a.array) assert.ok(Number.isFinite(v));
+    for(let i=0;i<a.count;i++)for(let j=0;j<a.itemSize;j++)assert.ok(Number.isFinite(
+      [a.getX,a.getY,a.getZ,a.getW][j].call(a,i)));
   }
   for(const range of [mesh.index.array,mesh.userData.medium,mesh.userData.distant]) {
     assert.equal(range.length%3,0);
@@ -105,4 +108,37 @@ test('batavia, two skins and sockets, cocktail shrimp and dill share one movable
     assert.deepEqual(parts,['batavia','peel','avocado','cocktail','crevettes','peel','avocado','cocktail','crevettes','aneth']);
     mesh.dispose();
   }
+});
+
+test('both carrot sizes show separate shreds, retain the snap ridge and fit their shared footprint',()=>{
+  const pots=samplePieces.filter(p=>p.type.startsWith('carottes'));
+  assert.equal(pots.length,13);
+  const seen=new Set();
+  for(const item of pots) {
+    if(seen.has(item.type+item.variant))continue;
+    seen.add(item.type+item.variant);
+    const size=packageSize(item),mesh=carrotPot(item,size);
+    checkMesh(mesh,size);
+    const [bottom,wall,cap]=mesh.userData.spans;
+    assert.equal(bottom.kind,'grated core');
+    assert.equal(wall.kind,'julienne on wall');
+    assert.equal(cap.kind,'loose strands');
+    assert.ok(cap.start-wall.start>=16000);
+    mesh.dispose();
+    const parts=potMould(size,g=>g);
+    for(const part of Object.values(parts).filter(Boolean)){
+      const p=part.attributes.position;
+      for(let j=0;j<p.count;j++) {
+        assert.ok(p.getY(j)>=0 && p.getY(j)<=size.height+1e-7);
+        assert.ok(Math.hypot(p.getX(j),p.getZ(j))<=size.width/2+1e-7);
+      }
+      part.dispose();
+    }
+    const p=parts.plastic.attributes.position;
+    if(size.support==='pot') {
+      assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>
+        Math.abs(p.getY(i)-size.stackStep)<1e-7 && Math.abs(p.getZ(i)-.050)<1e-7));
+    }
+  }
+  assert.equal(seen.size,5);
 });

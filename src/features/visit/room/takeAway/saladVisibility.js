@@ -104,7 +104,9 @@ export function saladVisibility(root, stock, pieces) {
       for (let slot = 0; slot < indices.length; slot++) {
         const i = indices[slot];
         if (detail[i] < 0) continue;
-        const level = filling && buried[i] ? 2 : detail[i];
+        // A second cup hides the top but not the food seen through the side.
+        // Only the opaque kraft wall permits the coarsest filling underneath.
+        const level = filling && buried[i] && sizes[i].support === 'bowl' ? 2 : detail[i];
         const mesh = levels[level];
         const dst = mesh.count++;
         const previous = mesh.userData.slots;

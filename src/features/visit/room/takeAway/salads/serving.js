@@ -133,7 +133,13 @@ export class Serving extends FoodGeometry {
         p[j+2]=clamp(p[j+2],lip-size.depth*500,size.depth*500-lip);
       }
     }
-    contactLight(this);
+    // The bowl occlusion grid covers 225 mm. Keep the oblique projections
+    // of the 131 mm pot inside that grid without moving the actual vertices.
+    if(cup && height>90){
+      const positions=p.slice();
+      for(let i=1;i<p.length;i+=3)positions[i]*=90/height;
+      contactLight({positions,full:this.full,detail:this.detail});
+    } else contactLight(this);
     for(let i=0;i<p.length/3;i++){
       const a=i*4+3, ao=this.detail[a];
       // Transparent pots get light from the side, even under the top layer.

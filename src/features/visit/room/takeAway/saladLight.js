@@ -49,7 +49,7 @@ const inside = `
 
 export function lightPackages(frame) {
   const coatings = { 'salad-ingredients': inside, 'salad-sample': inside, 'salad-food': inside, 'salad-print': 'outgoingLight *= vec3(.87,.86,.79)+lampWhite*.13*wash;',
-    'salad-kraft': kraft, 'salad-pet': shell };
+    'salad-kraft': kraft, 'salad-pet': shell, 'salad-snap': shell };
   for (const { material } of frame.children) {
     const id = material.customProgramCacheKey();
     if (!Object.hasOwn(coatings, id)) continue;

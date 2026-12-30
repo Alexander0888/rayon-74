@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Model, lathe, plane, rounded } from '../../model.js';
+import { Model, plane, rounded } from '../../model.js';
 import { plastic, printed } from '../saladBowls/packMaterials.js';
 import { bandArt, sealArt } from '../saladBowls/printing.js';
 import { saladName } from '../../../../content/fr.js';
@@ -9,60 +9,12 @@ import { servingMaterial } from './salads/surfaces.js';
 import { avocadoTray } from './salads/avocado.js';
 import { packTray, trayMould, trayPrint } from './salads/trays.js';
 import { ticket } from './salads/tickets.js';
+import { carrotPot } from './salads/carrots.js';
+import { clearPotMaterial, packPot, potMould, potTicket } from './salads/pots.js';
 import { sampleFood } from './sampleFood.js';
 
 const top = [-Math.PI/2, 0, 0];
 const origin = [0, 0, 0];
-
-// The shared PET shader reads the stamped rim relief from the second UV.
-function pot(h) {
-  const section = [
-    [0,.0018,0],[.046,.0018,0],[.047,0,.2],[.049,0,.32],[.050,.002,.13],
-    [.057,h-.012,0],[.0574,h-.009,.24],[.060,h-.008,.44],[.060,h-.007,.4],
-    [.058,h-.006,.07],[.057,h-.002,.14],[.056,h-.0002,.36],[.054,h,.26],
-    [.052,h-.0004,.1],[.051,h-.003,.22],[.046,h-.003,.04],[0,h-.003,.0],
-  ];
-  const g = lathe(section, 64);
-  // Keep all ridges at every distance. Only the angular resolution
-  // changes. Picking continues to use the original 64-sided shell.
-  function indices(step) {
-    const result = [], span = step * section.length;
-    for (let i=0; i<64; i+=step) for (let j=0; j<section.length-1; j++) {
-      const a=i*section.length+j, b=a+span;
-      result.push(a,b,a+1, b,b+1,a+1);
-    }
-    return new Uint16Array(result);
-  }
-  g.userData.medium = indices(2);
-  g.userData.distant = indices(2);
-  const uv = g.attributes.uv;
-  for (let i=0; i<uv.count; i++) uv.setY(i, section[i%section.length][2]);
-  return g;
-}
-
-function curvedTicket(h) {
-  const height = h > .1 ? .087 : .050;
-  const geometry = new THREE.PlaneGeometry(.055,height,24,1);
-  const p = geometry.attributes.position;
-  for (let i=0; i<p.count; i++) {
-    const y = p.getY(i) + h - .014 - height/2;
-    const r = .0504 + .007 * (y-.002) / (h-.014);
-    const angle = p.getX(i)/.054;
-    p.setXYZ(i,r*Math.sin(angle),y,r*Math.cos(angle));
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-function smallTape() {
-  const g = new THREE.PlaneGeometry(.112,.014,64,1), p = g.attributes.position;
-  for (let i=0; i<p.count; i++) {
-    const t = THREE.MathUtils.smoothstep(Math.abs(p.getX(i)), .049, .052);
-    const seat = THREE.MathUtils.smoothstep(Math.abs(p.getX(i)), .044, .046);
-    p.setZ(i,.0682 - seat*.0002 + t*.003);
-  }
-  return g.rotateX(-Math.PI/2);
-}
 
 function cartonLid(width,depth,height) {
   // Stepped sides, closed top and clear snap rim. Keep the centre smooth.
@@ -118,7 +70,7 @@ export function createSamplePacks(shelf) {
   }
   const ingredients = keep(servingMaterial());
   const art = trayPrint(keep);
-  const pet = keep(plastic());
+  const pet = keep(plastic()), shellGlass = keep(clearPotMaterial());
   const black = keep(new THREE.MeshStandardMaterial({ color: 0x191920, roughness:.41 }));
   const food = keep(new THREE.MeshStandardMaterial({
     vertexColors:true, side:THREE.DoubleSide, roughness:.77, toneMapped:false,
@@ -143,14 +95,12 @@ export function createSamplePacks(shelf) {
   const band = { side: 'right' };
   const ink = keep(printed(1024,128,(c,w,h) => bandArt(c,w,h,band)));
   const seal = keep(printed(512,512,(c,w,h) => sealArt(c,w,h,band)));
-  const circle = keep(new THREE.CircleGeometry(.015,48)), tape = keep(smallTape());
+  const circle = keep(new THREE.CircleGeometry(.015,48));
 
   function shell(size) {
     if (!shells.has(size)) {
       const { width, depth, height } = size;
-      shells.set(size, size.diameter
-        ? { plastic: keep(pot(height)), label: keep(curvedTicket(height)) }
-        : { plastic: keep(cartonLid(width,depth,height)) });
+      shells.set(size,{ plastic: keep(cartonLid(width,depth,height)) });
     }
     return shells.get(size);
   }
@@ -160,6 +110,16 @@ export function createSamplePacks(shelf) {
     if (bowlLabels[type]) {
       const batch = keep(largeSalad(piece,size));
       return shelf.empty({ band, label:bowlLabels[type], fill: group=>group.put(batch,ingredients,origin) });
+    }
+    if (size.diameter && size.format==='small') {
+      if (!shells.has(size)) shells.set(size,potMould(size,keep));
+      const shape=shells.get(size);
+      if (!labels.has(type)) labels.set(type,keep(potTicket(shape,type)));
+      const pack=packPot(size,shape,art,{pet,shell:shellGlass,ink,seal},labels.get(type),piece);
+      const carrot=type.startsWith('carottes');
+      const batch=keep(carrot?carrotPot(piece,size):sampleFood(type,variant,size));
+      pack.part('food').put(batch,carrot?ingredients:food,origin);
+      return pack;
     }
     if (type === 'avocado') {
       if (!shells.has(size)) shells.set(size,trayMould(size,keep));
@@ -185,13 +145,7 @@ export function createSamplePacks(shelf) {
     if (!labels.has(key)) labels.set(key,keep(paper(piece)));
     const label = labels.get(key);
     model.part('lid').put(shape.plastic, pet, origin);
-    if (size.diameter) {
-      model.part('label').put(shape.label,label,origin);
-      if (!type.startsWith('carottes')) {
-        model.part('band').put(tape,ink,origin);
-        model.part('seal').put(circle,seal,[0,.0684,0],undefined,top);
-      }
-    } else {
+    {
       const { width:w, depth:d, height:h } = size;
       const base = model.part('tray');
       base.put(rounded,black,[0,.003,0],[w-.01,.006,d-.01]);
