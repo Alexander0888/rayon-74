@@ -6,8 +6,9 @@ import { saladName } from '../../../../content/fr.js';
 import { packageSize, samplePieces } from './saladSample.js';
 import { largeSalad, labels as bowlLabels } from './salads/large.js';
 import { servingMaterial } from './salads/surfaces.js';
+import { squareTray } from './salads/squares.js';
 import { avocadoTray } from './salads/avocado.js';
-import { packTray, trayMould, trayPrint } from './salads/trays.js';
+import { packTray, trayMould, trayPrint, trayWindow } from './salads/trays.js';
 import { ticket } from './salads/tickets.js';
 import { littleSalad } from './salads/cups.js';
 import { carrotPot } from './salads/carrots.js';
@@ -70,7 +71,7 @@ export function createSamplePacks(shelf) {
     return resource;
   }
   const ingredients = keep(servingMaterial());
-  const art = trayPrint(keep);
+  const art = trayPrint(keep), windowGlass=keep(trayWindow());
   const pet = keep(plastic()), shellGlass = keep(clearPotMaterial());
   const black = keep(new THREE.MeshStandardMaterial({ color: 0x191920, roughness:.41 }));
   const food = keep(new THREE.MeshStandardMaterial({
@@ -122,6 +123,12 @@ export function createSamplePacks(shelf) {
       pack.part('food').put(batch,ingredients,origin);
       return pack;
     }
+    if (type === 'square') {
+      if (!shells.has(size)) shells.set(size,trayMould(size,keep));
+      const pack=packTray(size,shells.get(size),art,{pet:windowGlass,ink,seal});
+      pack.part('food').put(keep(squareTray(piece,size)),ingredients,origin);
+      return pack;
+    }
     if (type === 'avocado') {
       if (!shells.has(size)) shells.set(size,trayMould(size,keep));
       const shape=shells.get(size);
@@ -130,7 +137,7 @@ export function createSamplePacks(shelf) {
         lines:['Avocat aux crevettes et à la sauce','cocktail sur feuille de batavia.'],
         face:60,contents:['Avocat, crevettes, salade batavia,','sauce cocktail (mayonnaise et','ketchup), aneth.'],
       })));
-      const pack=packTray(size,shape,art,{pet,ink,seal},labels.get(type));
+      const pack=packTray(size,shape,art,{pet:windowGlass,ink,seal},labels.get(type));
       pack.part('food').put(keep(avocadoTray(piece,size)),ingredients,origin);
       return pack;
     }

@@ -5,6 +5,8 @@ import { Model } from '../src/features/visit/model.js';
 import { insideRadius, lidClearance } from '../src/features/visit/room/saladBowls/dimensions.js';
 import { packageSize, samplePieces } from '../src/features/visit/room/takeAway/saladSample.js';
 import { saladShelves, sideBaskets, wireRadius } from '../src/features/visit/room/takeAway/shelves.js';
+import { squareTray } from '../src/features/visit/room/takeAway/salads/squares.js';
+import { trayMould } from '../src/features/visit/room/takeAway/salads/trays.js';
 import { littleSalad } from '../src/features/visit/room/takeAway/salads/cups.js';
 import { carrotPot } from '../src/features/visit/room/takeAway/salads/carrots.js';
 import { potMould } from '../src/features/visit/room/takeAway/salads/pots.js';
@@ -167,5 +169,41 @@ test('all nineteen small salads retain three distinct batches per recipe and foo
       g.dispose();
     }
     assert.equal(counts.size,3);
+  }
+});
+
+test('five square fillings in seven trays fit below the raised window and land on a recessed foot',()=>{
+  const items=samplePieces.filter(p=>p.type==='square');
+  assert.equal(items.length,7);
+  const parts=[
+    ['lentilles','carottes','pink','oignons'],['feuilles','pale','pink'],
+    ['feuilles','lamelles','sésame'],['sauce jaune','lamelles claires','nappage'],
+    ['pois chiches','touches rouges','herbes'],
+  ];
+  assert.deepEqual(items.map(p=>p.variant).sort(),[0,1,2,3,3,4,4]);
+  for(const item of items.slice(0,5)){
+    const size=packageSize(item),mesh=squareTray(item,size);
+    checkMesh(mesh,size);
+    const kinds=mesh.userData.spans.map(s=>s.kind);
+    for(const mark of parts[item.variant])assert.ok(kinds.includes(mark));
+    mesh.computeBoundingBox();
+    assert.ok(mesh.boundingBox.min.y<.0047 && mesh.boundingBox.max.y<size.height-.00131);
+    mesh.dispose();
+  }
+  for(const type of ['square','avocado','rolls']){
+    const size=packageSize({type});
+    const mould=trayMould(size,g=>g);
+    mould.base.computeBoundingBox();
+    mould.lid.computeBoundingBox();
+    assert.ok(Math.abs(mould.base.boundingBox.min.y)<1e-7);
+    assert.ok(Math.abs(mould.lid.boundingBox.max.y-size.stackStep)<1e-7);
+    for(const part of Object.values(mould).filter(Boolean)){
+      part.computeBoundingBox();
+      const {min,max}=part.boundingBox;
+      assert.ok(min.y>=0 && max.y<=size.height+1e-7);
+      assert.ok(Math.max(-min.x,max.x)<=size.width/2+1e-7);
+      assert.ok(Math.max(-min.z,max.z)<=size.depth/2+1e-7);
+      part.dispose();
+    }
   }
 });

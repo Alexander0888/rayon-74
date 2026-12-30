@@ -1,6 +1,6 @@
 import { BufferGeometry, CircleGeometry, Float32BufferAttribute, MeshStandardMaterial } from 'three';
 import { Model, plane, rounded } from '../../../model.js';
-import { printed } from '../../saladBowls/packMaterials.js';
+import { plastic, printed } from '../../saladBowls/packMaterials.js';
 import { emboss } from '../../saladBowls/packGeometry.js';
 
 const flat=[-Math.PI/2,0,0],zero=[0,0,0];
@@ -86,21 +86,58 @@ export function trayMould(size,keep) {
     const back=sidePath.slice().reverse().map(([q,y])=>[q+w-d,y,1]);
     const path=[...sidePath,...back];
     ribbon=keep(wrapper(path,([q,y,axis],u)=>{
-      const sum=middle+Math.SQRT2*16*(u-.5);
+      const sum=middle+Math.SQRT2*16*(.5-u);
       return axis?[sum-q,y,q]:[q,y,sum-q];
     },16,true));
   }
   return {base:keep(base),lid:keep(lid),label:keep(label),ribbon};
 }
 
+// Clear PET over a mostly flat, slightly misted window. Derive the
+// reflections from the shelf and the eye. The speckle stays on the lid.
+export function trayWindow() {
+  const m=plastic(),base=m.onBeforeCompile;
+  m.customProgramCacheKey=()=> 'salad-window';
+  m.onBeforeCompile=(shader,renderer)=>{
+    base.call(m,shader,renderer);
+    const v='varying vec3 windowPoint;\n';
+    shader.vertexShader=v+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nwindowPoint=position*1000.;');
+    shader.fragmentShader=v+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      {
+        vec2 where=windowPoint.xz;
+        float side=smoothstep(65.,87.,max(abs(where.x),abs(where.y)));
+        float mist=.54+.19*cos(.083*where.x+.059*where.y)+.17*sin(.167*where.y-.043*where.x);
+        vec2 grid=(where+windowPoint.y*vec2(.57,-.73))*1.6;
+        vec2 tile=floor(grid);
+        vec3 n=fract(tile.xyx*vec3(.1031,.1042,.1117));
+        n+=dot(n,n.yzx+33.13);
+        vec2 rnd=fract((n.xx+n.yz)*n.zy);
+        float dist=length(fract(grid)-(.22+.56*rnd));
+        float aa=min(.49,length(fwidth(grid))*.41);
+        float dew=(1.-smoothstep(.12-aa,.13+aa,dist))*(1.-smoothstep(.24,.49,aa));
+        float belt=(1.-smoothstep(.006,.059,abs(R.z+.54+.06*R.x)))*sky;
+        float line=(1.-smoothstep(.02,.11,abs(R.z+.77-.10*R.x)))*sky;
+        float lamp=.33*belt+.23*line+.10*pow(max(.0,cos(9.*R.x)),16.);
+        float mark=mix(.013,.059,mist)+.46*dew*mist+.046*side;
+        outgoingLight=mix(outgoingLight,vec3(.89,.93,1.),min(.93,.24+.57*dew+lamp));
+        diffuseColor.a=min(.83,diffuseColor.a+mark+lamp*(1.-roll));
+      }
+      #include <opaque_fragment>`);
+  };
+  return m;
+}
+
 export function trayPrint(keep) {
   const stamp=keep(printed(1024,76,(c,w,h)=>{
     c.font='600 63px Arial';
     c.textAlign='center';
+    c.fillStyle='#22212b';
+    c.fillText('100% RECYCLABLE',w/2+3,h*.83+4,w*.96);
     c.fillStyle='#f8ffff';
     c.fillText('100% RECYCLABLE',w/2,h*.83,w*.96);
   },true));
-  stamp.transparent=true;stamp.depthWrite=false;stamp.opacity=.39;stamp.userData.stockOrder=4;
+  stamp.transparent=true;stamp.depthWrite=false;stamp.opacity=.57;stamp.userData.stockOrder=4;
   return {
     tray:keep(new MeshStandardMaterial({color:0x17171c,roughness:.37,metalness:.09})),
     latch:keep(new MeshStandardMaterial({color:0x76797c,roughness:.24,metalness:.54})),
@@ -118,7 +155,7 @@ export function packTray(size,shape,art,materials,label) {
   }
   const rolls=size.support==='rolls';
   const pos=rolls?0:.006;
-  g.part('label').put(shape.label,label,[pos,0,0]);
+  if(label)g.part('label').put(shape.label,label,[pos,0,0]);
   if(!rolls) {
     for(let j=0;j<4;j++) {
       const a=j*Math.PI/2;
@@ -126,7 +163,12 @@ export function packTray(size,shape,art,materials,label) {
         [.0098*(Math.sin(a)+Math.cos(a)),h-.00129,.0098*(Math.cos(a)-Math.sin(a))],
         [.81,.78,.81],[0,a,0]);
     }
-    g.part('stamp').put(plane,art.stamp,[.004,h-.0012,-d/2+.015],[.055,.004,1],flat);
+    const count=size.support==='tray'?4:1;
+    for(let i=0;i<count;i++){
+      const a=i*Math.PI*.5, offset=d/2-.014;
+      g.part('stamp').put(plane,art.stamp,[-offset*Math.sin(a),h-.0012,-offset*Math.cos(a)],
+        [.055,.004,1],[-Math.PI/2,0,a]);
+    }
   }
   if(shape.ribbon) {
     g.part('band').put(shape.ribbon,materials.ink,zero);

@@ -77,6 +77,53 @@ const finish = `
       wet=.18;
       relief=.09;
       rough=.36;
+    } else if (kind == ${skin.chickpea}.) {
+      float crease=1.-smoothstep(.013,.166,abs(st.x+.05*cos(6.*st.y+cloudy)));
+      fresher+=.20*mottle.x+.18*grain.g-.095*crease+.05*fib;
+      diffuseColor.rgb*=vec3(1.08,.83,.67);
+      rough=.417;
+      relief=.213;
+      wet=.159;
+    } else if (kind == ${skin.onion}.) {
+      float layer=cos(27.*st.x+cloudy+.87*mottle.g);
+      fresher+=.12*layer+.097*grain.x+.134*cloudy;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.84,.67),.13+.087*layer);
+      relief=.094;
+      wet=.237;
+      rough=.33;
+    } else if (kind == ${skin.aril}.) {
+      fresher+=.13*fib;
+      diffuseColor.rgb*=vec3(1.14,.65,.84);
+      rough=.201;
+      relief=.086;
+      wet=.54;
+      glow=.029;
+    } else if (kind == ${skin.pink}.) {
+      float pore=smoothstep(.23,.43,mottle.y+.25*grain.z);
+      float speck=smoothstep(.20,.42,mottle.x-.22*grain.x+.17*cloudy);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.96,.67,.61),.55*pore);
+      fresher+=.29*grain.r+.23*mottle.r-.31*speck;
+      relief=.27;
+      rough=.53;
+      wet=.087;
+    } else if (kind == ${skin.pale}.) {
+      float pit=1.-smoothstep(.04,.19,length(st-vec2(-.66,.31)));
+      fresher+=.073*cloudy+.056*grain.x-.27*pit;
+      rough=.371;
+      relief=.071;
+      wet=.124;
+    } else if (kind == ${skin.slice}.) {
+      float arc=11.*st.x+1.2*st.y+2.37*st.y*st.y+.27*mottle.x;
+      float seam=smoothstep(.79,1.,cos(arc));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.99,.81,.68),seam*.61);
+      fresher+=.128*mottle.g+.083*grain.z+.066*sin(arc*6.+cloudy);
+      rough=.427;
+      relief=.212;
+      wet=.105;
+    } else if (kind == ${skin.sesame}.) {
+      wet=.126;
+      rough=.393;
+      relief=.137;
     } else if (kind == ${skin.bresaola}.) {
       float fleck=smoothstep(.18,.48,grain.r+.3*mottle.z);
       float vein=abs(sin(9.*st.x+4.2*st.y+.83*mottle.g+.36*grain.x+sin(st.y*7.)));
