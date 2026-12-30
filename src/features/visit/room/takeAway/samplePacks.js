@@ -4,6 +4,8 @@ import { plastic, printed } from '../saladBowls/packMaterials.js';
 import { bandArt, sealArt } from '../saladBowls/printing.js';
 import { saladName } from '../../../../content/fr.js';
 import { packageSize, samplePieces } from './saladSample.js';
+import { largeSalad, labels as bowlLabels } from './salads/large.js';
+import { servingMaterial } from './salads/surfaces.js';
 import { sampleFood } from './sampleFood.js';
 
 const top = [-Math.PI/2, 0, 0];
@@ -111,6 +113,7 @@ export function createSamplePacks(shelf) {
     if (resource.map) owned.add(resource.map);
     return resource;
   }
+  const ingredients = keep(servingMaterial());
   const pet = keep(plastic());
   const black = keep(new THREE.MeshStandardMaterial({ color: 0x191920, roughness:.41 }));
   const food = keep(new THREE.MeshStandardMaterial({
@@ -150,6 +153,10 @@ export function createSamplePacks(shelf) {
 
   function build(piece) {
     const { type, variant } = piece, size = packageSize(piece);
+    if (bowlLabels[type]) {
+      const batch = keep(largeSalad(piece,size));
+      return shelf.empty({ band, label:bowlLabels[type], fill: group=>group.put(batch,ingredients,origin) });
+    }
     const contents = keep(sampleFood(type,variant,size));
     const fill = group => group.put(contents,food,origin);
     if (size.support === 'bowl') {

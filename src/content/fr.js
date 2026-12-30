@@ -680,7 +680,7 @@ export const saladPlanText = {
   ratio: (large,small) => 'En profondeur · ' + large + (large > 1 ? ' bols' : ' bol') + ' ou ' + small + ' pots',
   limit: n => 'Par pile · ' + n + ' bols ou barquettes, 2 petits pots ou 1 grand pot de carottes',
   short: {
-    rampon:'Rampon', bianca:'Bianca', terre:'Terre', estivale:'Estivale', fermiere:'Fermière', maison:'Bol',
+    rampon:'Rampon', bianca:'Bianca', terre:'Terre', estivale:'Végétarienne', fermiere:'Fermière', maison:'Bol',
     taboule:'Taboulé', grecque:'Grèce', fantaisie:'Fantaisie', carottes150:'Car. 150', carottes250:'Car. 250',
     avocado:'Avocats', rolls:'Rouleaux', square:['Lentilles','Dés rosés','Émincé','Sauce claire','Pois chiches'],
   },
@@ -688,7 +688,7 @@ export const saladPlanText = {
 
 const saladTypes = {
   rampon: 'Rampon & lard', bianca: 'La Bianca', terre: 'Salade de la terre',
-  estivale: 'Salade estivale · 280 g', fermiere: 'La Fermière · 270 g',
+  estivale: 'Salade végétarienne', fermiere: 'La Fermière · 270 g',
   taboule: 'Taboulé · 230 g', grecque: 'La Grèce en salade · 225 g', fantaisie: 'Fantaisie · 175 g',
   carottes150: 'Carottes râpées · 150 g', carottes250: 'Carottes râpées · 250 g',
   avocado: 'Duo d’avocats', maison: 'Bol sans bande', rolls: 'Petits rouleaux',

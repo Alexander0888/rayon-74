@@ -728,7 +728,7 @@ test('December Take Away exchanges visible bowls through the glass and restores 
     [saladIds[0]]: { slot: saladSlots[1].id, yaw: 0 }, [saladIds[1]]: { slot: saladSlots[0].id, yaw: 0 },
   } };
   await upload(legacy);
-  for (const [i,title] of ['Salade de la terre', 'Salade estivale · 280 g', 'Rampon & lard · 1',
+  for (const [i,title] of ['Salade de la terre', 'Salade végétarienne', 'Rampon & lard · 1',
     'La Fermière · 270 g', 'La Bianca · 1', 'Duo d’avocats'].entries()) {
     await choose(i);
     await expect(name).toHaveText(title);
