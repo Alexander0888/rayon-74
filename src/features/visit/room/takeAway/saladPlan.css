@@ -1,0 +1,119 @@
+/* This editor-only plan shares the December palette and the tour's
+   native dialog, including focus return and Escape. */
+.salad-plan {
+  --line: #d3d8cc;
+  width: min(1060px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: 20px 24px;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 18px 68px #0c231d47;
+  color: var(--noel-dark);
+  background: var(--noel-paper);
+  font-size: .875rem;
+}
+.salad-plan[open] { display: flex; flex-direction: column; gap: 10px; }
+.salad-plan::backdrop { background: rgb(9 20 17 / .56); }
+.salad-plan button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  min-height: 40px;
+  gap: 6px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  background: transparent;
+  color: var(--noel-green);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  touch-action: manipulation;
+}
+.salad-plan button:disabled { opacity: .4; cursor: default; }
+.salad-plan button:where(:hover:not(:disabled)) { background: #e4e9df; }
+.salad-plan button[aria-pressed=true] { background: var(--noel-green); color: white; border-color: var(--noel-green); }
+.salad-head, .salad-levels, .salad-tools, .salad-legend { display: flex; align-items: center; gap: 8px; }
+.salad-head h2 { margin: 0 auto 0 0; font: 500 2rem/1.13 Georgia, serif; letter-spacing: -.035em; }
+.salad-head button { width: 40px; padding: 0; }
+.salad-head button:last-child { border-color: transparent; margin-left: 5px; }
+.salad-levels button { flex: 1; }
+.salad-tools { flex-wrap: wrap; min-height: 46px; }
+.salad-tools [role=status] { flex: 1 0 215px; color: #43574a; line-height: 1.4; }
+.salad-tools [role=status][data-error] { color: #982f21; }
+.salad-tools .salad-chosen, .salad-cell button[aria-current] {
+  background: #ffe1a0;
+  color: #5c3607;
+  border-color: #bb7b1d;
+}
+.salad-legend { justify-content: space-between; font-size: .8rem; text-align: right; }
+.salad-legend > :first-child { flex: none; color: #4a6250; font-weight: 700; }
+.salad-scroll {
+  min-height: 178px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #aeb9ad;
+  border-bottom: 5px double #75887a;
+  border-radius: 7px;
+  background: repeating-linear-gradient(-45deg, #eff1eb 0 5px, #e8ebe4 5px 6px);
+}
+.salad-surface { position: relative; user-select: none; -webkit-user-select: none; }
+.salad-cell {
+  display: flex;
+  position: absolute;
+  box-sizing: border-box;
+  flex-direction: column-reverse;
+  background: var(--noel-paper);
+  padding: 4px;
+  gap: 3px;
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+.salad-cell button {
+  flex: 1;
+  min-height: 0;
+  padding: 0 2px;
+  font-size: .77rem;
+  line-height: 1.1;
+  border-color: #c9cebf;
+  border-radius: 5px;
+  background: #fff;
+  gap: 3px;
+  cursor: grab;
+}
+.salad-cell button span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.salad-cell [data-item] { border-left: 4px solid #9f693c; }
+.salad-cell :is([data-type="rampon"], [data-type="avocado"], [data-type="grecque"]) { border-left-color: #679044; }
+.salad-cell :is([data-type="bianca"], [data-type="fermiere"]) { border-left-color: #ca634b; }
+.salad-cell :is([data-type="carottes150"], [data-type="carottes250"]) { border-left-color: #de7920; }
+.salad-cell :is([data-type="fantaisie"], [data-type="estivale"], [data-type="taboule"]) { border-left-color: #d9b043; }
+.salad-cell :is([data-type="square"], [data-type="rolls"]) { border-left-color: #5c707a; }
+.salad-cell button:not([data-item]) { background: transparent; border: 1px dashed #b9bdaf; color: #697467; }
+.salad-cell button[aria-disabled] { background: #efeee9; color: #777b71; cursor: default; }
+.salad-cell button[aria-current] { touch-action: none; }
+.salad-cell button[data-target] { background: #dbefdf; border-color: #558a66; color: #173d27; cursor: pointer; }
+.salad-cell button:is([data-hover],:hover):not([aria-disabled],[aria-current]) {
+  color: white;
+  background: var(--noel-green);
+  border-color: var(--noel-green);
+}
+.salad-cell button[data-hover][aria-disabled] { background: #ffe1d1; color: #7b3023; }
+@media (max-width: 850px) {
+  .salad-plan { padding: 14px; width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .salad-plan button { font-size: .8rem; padding-inline: 6px; min-height: 42px; }
+  .salad-cell button { min-height: 0; font-size: .74rem; padding-inline: 2px; }
+  .salad-head h2 { font-size: 1.55rem; }
+  .salad-head, .salad-levels, .salad-tools { gap: 4px; }
+  .salad-legend, .salad-tools [role=status] { font-size: .75rem; }
+  .salad-tools [role=status] { flex-basis: 100%; }
+  .salad-legend > :first-child { max-width: 76px; text-align: left; }
+}
+@media (max-height: 560px) {
+  .salad-plan[open] { padding-block: 8px; gap: 5px; }
+  .salad-head h2 { font-size: 1.3rem; }
+  .salad-tools [role=status] { flex-basis: 170px; }
+  .salad-scroll { min-height: 132px; }
+}

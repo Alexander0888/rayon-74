@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CakeSlice, Carrot, ChevronDown, ChevronLeft, ChevronRight, Construction, Copy, Crosshair, Download, Footprints, Grid2X2,
-  Leaf, Maximize, Minimize, Minus, MoreHorizontal, Move, MoveDown, MoveUp, Orbit, Plus, Redo2, RotateCcw, RotateCw, Save, Search, Settings, ShoppingBasket, Sprout, Trash2, TreePine, Undo2, Upload, X,
+  Leaf, Rows3, Maximize, Minimize, Minus, MoreHorizontal, Move, MoveDown, MoveUp, Orbit, Plus, Redo2, RotateCcw, RotateCw, Save, Search, Settings, ShoppingBasket, Sprout, Trash2, TreePine, Undo2, Upload, X,
 } from 'lucide-react';
 import { useBlocker, useNavigate, useSearchParams } from 'react-router';
 import { AppHeader } from '../../../app/AppHeader.jsx';
 import { PlanDialog } from '../../../components/PlanDialog.jsx';
-import { christmas as copy, decemberVisit, departmentVisit, fr, mobileVisit, pageTitle, productHud, visit, visitFocus, visitPublication } from '../../../content/fr.js';
+import { christmas as copy, decemberVisit, departmentVisit, fr, mobileVisit, pageTitle, productHud, saladPlanText, visit, visitFocus, visitPublication } from '../../../content/fr.js';
 import { herbById } from '../../herbs/data/herbs.js';
 import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
 import { PerformancePanel } from '../performance/PerformancePanel.jsx';
@@ -14,6 +14,7 @@ import { FocusLayer } from '../focus/FocusLayer.jsx';
 import { useVisitPublication } from '../useVisitPublication.js';
 import { useVisitFullscreen } from './useVisitFullscreen.js';
 import { types } from './layout.js';
+import { nearSalads, SaladPlan } from '../room/takeAway/SaladPlan.jsx';
 import './christmas.css';
 import { hasTouchNavigation } from '../mobile/views.js';
 import { readSettings } from '../mobile/settings.js';
@@ -220,6 +221,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const requestedView = december && params.get('vue');
   const startSpot = Object.hasOwn(decemberVisit.views, requestedView) ? requestedView : 'aisle';
   const urlSpot = useRef({ key: startSpot, requestedView });
+  const [showSaladPlan, setShowSaladPlan] = useState(false);
   const [activeSpot, setActiveSpot] = useState(startSpot);
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState({ undo: false, redo: false });
@@ -367,6 +369,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     if (active) hud.disable();
     else {
       setShowCatalog(false);
+      setShowSaladPlan(false);
       setConfirmation(null);
       setImportText(null);
     }
@@ -491,6 +494,17 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                 aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" onClick={() => viewer.current?.redo()} />
             </div>
           )}
+          {december && editing && ready && nearSalads(activeSpot,selection) && (
+            <button type="button" className="noel-add" title={saladPlanText.title} aria-label={saladPlanText.title}
+              aria-haspopup="dialog" onClick={() => {
+                closeOperations();
+                viewer.current.clearMovement();
+                viewer.current.cancelMove();
+                setShowSaladPlan(true);
+              }}>
+              <Rows3 size={17} aria-hidden="true" />{!touchNavigation && saladPlanText.title}
+            </button>
+          )}
           {showHud && <ProductHudToggle hud={hud} ready={ready} onToggle={(next) => {
             if (editing) changeEditing(false);
             hud.toggle(next);
@@ -555,6 +569,10 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           {hud.mode === 'losses' && <ProductHudThresholds hud={hud} />}
         </div>
       </header>
+      {showSaladPlan && december && editing && ready && (
+        <SaladPlan viewer={viewer.current} selection={selection} history={history} spot={activeSpot}
+          onClose={() => setShowSaladPlan(false)} />
+      )}
       <figure className="noel-figure" inert={Boolean(benchmark)}>
         <div className={selection?.moving ? 'noel-stage noel-placing' : 'noel-stage'}
           data-hud-open={Boolean(hud.selection)} data-editing={editing}

@@ -10,10 +10,10 @@ import { roomFixtures } from '../src/features/visit/room/kit.js';
 import { roomPlan, roomViews } from '../src/features/visit/room/plan.js';
 import { placeTakeAway } from '../src/features/visit/room/takeAway/display.js';
 import { charcuterie, inTakeAway, sectionPose } from '../src/features/visit/room/takeAway/layout.js';
-import { fixedGauges, sampleSlots } from '../src/features/visit/room/takeAway/saladSample.js';
-import { bowlGauge, gaugeLayout } from '../src/features/visit/room/takeAway/gauges.js';
+import { cellAt, packageSize, samplePieces } from '../src/features/visit/room/takeAway/saladSample.js';
+import { bowlSize, stackHeight } from '../src/features/visit/room/saladBowls/dimensions.js';
 import {
-  caseProfile, heatedShelves, panelJoints, saladBay, saladShelves, sideBaskets, trayRecess, wireRadius,
+  caseProfile, formats, heatedShelves, panelJoints, saladShelves, sideBaskets, wireRadius,
 } from '../src/features/visit/room/takeAway/shelves.js';
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, a + ' ≠ ' + b);
@@ -94,81 +94,64 @@ test('every glass clip, folded rail and light stays on its own side of the mitre
   editor.dispose();
 });
 
-test('the four clear fields keep the open deck and a single row above the stepped rails', () => {
+test('four ledges project by two bowls, then 70% and 90% of a small cup, under a full roof', () => {
   const [base, second, third, top] = saladShelves;
   assert.equal(saladShelves.length, 4);
   assert.ok(base.front > caseProfile.grille[1] && base.front > caseProfile.glass.back);
-  assert.deepEqual(saladShelves.map(s => s.lip), [-.065, .465, .565, .655]);
-  assert.deepEqual(saladShelves.map(s => Math.round(s.depth * 1000)), [835, 395, 365, 205]);
+  assert.deepEqual(saladShelves.map(s => Math.round(s.depth * 1000)), [950,570,390,279]);
+  assert.deepEqual(saladShelves.map(s => Math.round(s.clearance * 1000)), [152,194,176,160]);
   assert.deepEqual(saladShelves.map(s => sideBaskets(s).length), [4, 2, 2, 1]);
-  near((saladBay.right - saladBay.left) / saladBay.columns, .200);
-  near(second.lip - .0085 - base.front, .4045);
-  assert.ok(base.back - second.lip > 2 * bowlGauge.diameter);
-  assert.ok(third.back < trayRecess.liner && trayRecess.liner < caseProfile.rear);
-  assert.ok(top.depth < 1.2 * bowlGauge.diameter);
-  near(top.clearance, .194);
+  near(base.depth / formats.large.pitch, 5);
+  near(top.depth / bowlSize.diameter, 1.5);
+  const cup = packageSize({ type:'taboule' });
+  const target = [2*bowlSize.diameter, .7*cup.diameter, .9*cup.diameter, 0];
+  const gap = base.clearance - stackHeight(2);
+  assert.ok(Math.abs(gap/bowlSize.height-.7)<.01);
+  assert.ok(base.clearance < stackHeight(3));
+  assert.ok(second.clearance > stackHeight(3));
+  assert.ok(third.clearance > stackHeight(2));
   for (const level of saladShelves) {
-    assert.ok(level.front >= level.lip + .02 && level.back < caseProfile.rear);
+    assert.ok(Math.abs(level.exposed-target[level.index]) < .0002);
+    assert.ok(level.front >= level.lip + .007 && level.back < level.liner && level.liner < caseProfile.rear);
     for (const b of sideBaskets(level)) {
-      assert.ok(b.front - wireRadius >= level.front && b.end + wireRadius < caseProfile.liner);
+      assert.ok(b.front - wireRadius >= level.front && b.end + wireRadius < level.liner);
       assert.ok(b.left - wireRadius > (b.end + wireRadius) * Math.tan(Math.PI / 8));
       assert.ok(b.right + wireRadius < level.left || b.left - wireRadius > level.right);
     }
   }
 });
 
-test('full-size envelopes clear each other, the grille, wires, returns and the next display', () => {
-  const [base, second, third, top] = saladShelves;
-  const checks = gaugeLayout();
-  const on = (level, kind = 'bowl') => checks.filter(c => c.level === level && c.kind === kind);
-  near(bowlGauge.diameter, .186);
-  near(bowlGauge.height, .0586);
-  near(bowlGauge.step, .052);
+test('real package envelopes clear the grille, wires, return and neighbouring stock', () => {
+  const checks = samplePieces.map(p => ({ ...cellAt(p,p.slot), p, size:packageSize(p) }));
   for (const level of saladShelves) {
     const shapes = sideBaskets(level).map(b => [b.left - wireRadius, b.right + wireRadius,
       b.front - wireRadius, b.end + wireRadius]);
-    for (const c of checks.filter(g => g.level === level)) {
-      const x = c.u - c.w / 2, right = x + c.w, front = c.depth - c.d / 2, end = front + c.d;
-      assert.ok(c.h < level.clearance && front >= level.front && end <= level.back);
+    for (const { p, size, u, depth } of checks.filter(c => c.level === level)) {
+      const x = u-size.width/2, right = x+size.width;
+      const front = depth-size.depth/2, end = front+size.depth;
+      assert.ok(p.layer*size.stackStep + size.height < level.clearance);
+      assert.ok(front >= level.front && end <= level.back);
       assert.ok(x > end * Math.tan(Math.PI / 8));
-      if (c.kind === 'box') assert.ok(x > level.right && right < panelJoints[2]);
-      else assert.ok(x >= level.left && right <= level.right);
-      if (end > caseProfile.liner) assert.ok(x > trayRecess.left && right < trayRecess.right);
-      shapes.push([x, right, front, end]);
+      assert.ok(x >= level.left && right <= level.right);
+      if (!p.layer) shapes.push([x, right, front, end]);
     }
-    for (const [i, a] of shapes.entries()) for (const b of shapes.slice(i + 1)) {
-      assert.ok(Math.max(b[0] - a[1], a[0] - b[1], b[2] - a[3], a[2] - b[3]) > .002);
+    for (const [i,a] of shapes.entries()) for (const b of shapes.slice(i+1)) {
+      assert.ok(Math.max(b[0]-a[1], a[0]-b[1], b[2]-a[3], a[2]-b[3])>.002);
     }
   }
-  const firstRow = on(base).filter(c => c.depth === on(base)[0].depth);
-  assert.equal(firstRow.length, 6);
-  assert.equal(on(base).length, 24);
-  const avocado = on(base, 'avocado');
-  assert.equal(avocado.length, 3);
-  const edge = firstRow.at(-1).u + bowlGauge.diameter / 2;
-  const basket = sideBaskets(base).find(b => b.left > base.right);
-  assert.ok(avocado[0].u - avocado[0].w / 2 > edge);
-  assert.ok(basket.left - wireRadius - edge >= .175);
-  assert.equal(on(base, 'box').length, 7);
-  near(on(second)[0].h, .1626);
-  assert.deepEqual(on(third).map(c => c.count), [2, 2]);
-  assert.equal(on(third, 'square').length, 4);
-  for (const c of on(third)) {
-    near(c.h, .1106);
-    const front = on(third, 'square').find(g => Math.abs(c.u - g.u) < .085);
-    near(c.depth - c.d / 2 - front.depth - front.d / 2, .005);
-    // After the front tray is removed, the entire rear pair clears the lip.
-    assert.ok(c.h + .050 < third.clearance);
+  const pair = checks.filter(c => c.tier===2 && c.p.type==='bianca' && c.p.layer);
+  assert.equal(pair.length,2);
+  for (const { u, depth, size, level } of pair) {
+    const front = checks.find(c => c.level === level && c.u === u && c.row === 0);
+    assert.equal(front.p.type,'square');
+    near(depth-size.depth/2-front.depth-front.size.depth/2,.010);
+    assert.ok(stackHeight(2)+.050 < level.clearance);
   }
-  assert.equal(on(top).length, 5);
-  assert.ok(on(top).at(-1).u - bowlGauge.diameter / 2 > panelJoints[1]);
-  assert.equal(new Set(on(top).map(c => c.depth)).size, 1);
 });
 
-test('the third shelf extends under both rear stacks, but the recess stops at the uprights', () => {
+test('all 3D shelf surfaces, liners and overhead clearances agree with editable positions', () => {
   const { editor, at } = scene(.6);
   const { node } = editor.entries.get('traiteur');
-  const [, , third] = saladShelves;
   const panels = [];
   node.traverse(child => {
     if (child.geometry?.type === 'BufferGeometry' && !child.material.transparent) panels.push(child);
@@ -180,54 +163,44 @@ test('the third shelf extends under both rear stacks, but the recess stops at th
     assert.ok(hit);
     return hit.distance;
   }
-  const down = new Vector3(0, -1, 0), back = new Vector3(0, 0, 1);
-  for (const { level, u, depth, w, d } of gaugeLayout()) {
-    for (const x of [-1, 1]) for (const z of [-1, 1]) {
-      near(distance(at(u + x * w / 2, depth + z * d / 2, level.y + .01), down), .01);
+  const down = new Vector3(0,-1,0), back = new Vector3(0,0,1), up = new Vector3(0,1,0);
+  for (const piece of samplePieces) {
+    const { level, u, depth } = cellAt(piece,piece.slot);
+    const { width, depth:d } = packageSize(piece);
+    for (const x of [-1,1]) for (const z of [-1,1]) {
+      near(distance(at(u+x*width/2,depth+z*d/2,level.y+.01),down),.01);
     }
   }
-  for (const u of [1.490, 1.685]) {
-    near(distance(at(u, .8, third.y + .08), back), trayRecess.liner - .8);
-    near(distance(at(u, .8, third.y - .08), back), caseProfile.liner - .8);
+  for (const level of saladShelves) {
+    const eye = at(1.25,.78,level.y+.05);
+    near(distance(eye,back),level.liner-.78);
+    assert.ok(Math.abs(distance(eye,up)+.05-level.clearance)<.001);
+    near(distance(eye,down),.05);
   }
-  for (const u of [.50, 1.86]) {
-    near(distance(at(u, .8, third.y + .08), back), caseProfile.liner - .8);
-  }
+  // The rear two rows on the bottom are real metal, left free of stock.
+  for (const d of [.675,.865]) near(distance(at(.8,d,.61),down),.055);
   editor.dispose();
 });
 
-test('only the remaining gauges occupy the rear deck and unconverted upper positions', () => {
+test('there is no fixed salad stock inside the four editable fields', () => {
   const { editor, space, at, room } = scene(.60);
   const { node } = editor.entries.get('traiteur');
-  const [, second, , top] = saladShelves;
-  const matrix = new Matrix4(), point = new Vector3(), rows = new Set(), caps = [];
+  const [base, second, , top] = saladShelves;
+  const matrix = new Matrix4(), point = new Vector3();
+  let boxes = 0;
   node.traverse(mesh => {
-    if (!mesh.userData.parts || mesh.geometry.type !== 'LatheGeometry') return;
-    mesh.geometry.computeBoundingBox();
-    const bounds = mesh.geometry.boundingBox;
-    if (Math.abs(bounds.max.x - .093) > 1e-6) return;
-    for (let i = 0; i < mesh.count; i++) {
-      if (mesh.userData.parts[i] !== 'emporter-gabarits') continue;
-      mesh.getMatrixAt(i, matrix);
+    const parts = mesh.userData.parts ?? [];
+    assert.ok(!parts.includes('emporter-gabarits'));
+    parts.forEach((tag,i) => {
+      if (tag !== 'emporter-voisins') return;
+      mesh.getMatrixAt(i,matrix);
       point.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
-      const depth = Math.round((point.z - room.takeAway.origin.z) * 1000);
-      if (point.y + bounds.max.y < second.y) rows.add(depth);
-      caps.push([room.takeAway.origin.x - point.x, depth, point.y + bounds.max.y]);
-    }
+      const u = room.takeAway.origin.x - point.x, w = matrix.elements[0];
+      assert.ok(u-w/2 > base.frames[1][1]+wireRadius && u+w/2 < panelJoints[2]);
+      boxes++;
+    });
   });
-  assert.deepEqual([...rows], [727]);
-  for (const seat of sampleSlots) {
-    if (seat.level === saladShelves[0] && seat.kind === 'bowl') rows.add(Math.round(seat.depth * 1000));
-  }
-  assert.deepEqual([...rows].sort(), [148, 341, 534, 727]);
-  assert.ok(341 + 93 < second.lip * 1000 && 727 - 93 > second.lip * 1000);
-  const bowls = fixedGauges.filter(g => g.kind === 'bowl');
-  assert.equal(caps.length, bowls.reduce((n, g) => n + g.count, 0));
-  for (const g of bowls) for (let k = 0; k < g.count; k++) {
-    const h = g.level.y + .0586 + k * .052;
-    assert.ok(caps.some(([u, d, y]) => Math.abs(u - g.u) < 1e-5 &&
-      Math.abs(d - g.depth * 1000) < .51 && Math.abs(h - y) < 1e-5));
-  }
+  assert.equal(boxes,14);
   assert.ok(space.clear(at(2, .26, .90)));
   assert.ok(!space.clear(at(2, second.front, second.y)));
   assert.ok(!space.clear(at(2, top.front, top.y)));

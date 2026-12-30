@@ -143,7 +143,7 @@ export async function createDepartment(materials, renderer, signal) {
     perimeter(m, place, overhead);
     const constrainFree = placeTakeAway(materials, m, place, overhead, room);
     const cabinet = fixtures.find(f => f.id === 'traiteur');
-    const takeaway = createSaladSection(room.takeAway, cabinet.proxy, m);
+    const takeaway = createSaladSection(room.takeAway, cabinet.proxy);
     corner.add(takeaway.root);
     sections.push(takeaway);
     if (!await buildExit({ corner, place, overhead, room }, materials, m, renderer, signal)) return null;

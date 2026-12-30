@@ -136,6 +136,13 @@ export async function openChristmasViewer(canvas, {
   }
 
   function restoreDecember(layout, rollback) {
+    // Convert the old sparse addresses together, before the next copy,
+    // undo or export can combine two generations of salad positions.
+    const salads = rackEditors.get('takeaway-salad');
+    if (salads?.migrated) {
+      const rest = withoutEntries(layout.crates, new Set(salads.ids));
+      layout = { ...layout, crates: { ...rest, ...salads.record() } };
+    }
     // Repair the aisle first, even if the machine itself was moved there.
     // Nespresso must then see the new locations of all floor obstacles.
     const crates = floorCrates();
@@ -1232,6 +1239,24 @@ export async function openChristmasViewer(canvas, {
       restorePears: () => resetCrates('pear-crate', 'pear-half-crate'),
       restoreCarrots: () => resetCrates('crate'),
       restoreSalads: () => resetCrates('salad-crate', 'mushroom-crate'),
+      saladPlan() {
+        if (!december || !editing) return null;
+        const editor = rackEditors.get('takeaway-salad');
+        return editor.plan(selected?.kind === editor.kind ? selected.id : undefined);
+      },
+      selectSalad(id) {
+        if (!december || !editing) return;
+        cancelGesture();
+        select(rackEditors.get('takeaway-salad').itemById(id));
+      },
+      placeSalad(id, slot, otherId, stack) {
+        if (!december || !editing || selected?.kind !== 'takeaway-salad' || selected.packageId !== id) return false;
+        const editor = crateEditor(selected);
+        const next = editor.planMove(selected.id, slot, otherId, stack);
+        if (!next) return false;
+        commitCrates(editor, next);
+        return true;
+      },
       restoreTakeAway: () => resetCrates('takeaway-salad'),
       restoreGroceries: () => resetCrates('olive-pack', 'herb-bunch'),
       restorePastry: () => resetCrates('chilled-pastry', 'counter-pastry'),

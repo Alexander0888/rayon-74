@@ -1,5 +1,5 @@
 import { DoubleSide } from 'three';
-import { caseProfile } from './shelves.js';
+import { caseProfile, saladShelves, shelfValue } from './shelves.js';
 
 // Reflections are evaluated in the cabinet frame, so they move with the
 // camera and continue around a mitre without a second scene render.
@@ -35,8 +35,8 @@ const reflections = `
 `;
 
 const shelf = reflections + `
-  float lamp = height < .70 ? .502 : (height < .95 ? .602 : (height < 1.2 ? .692 : .667));
-  float gap = height < .70 ? .209 : .199;
+  float lamp = ${shelfValue("height", level => level.light[0].toFixed(4))};
+  float gap = ${shelfValue("height", level => level.clearance.toFixed(4))};
   float wash = exp(-5.*abs(depth-lamp));
   float lightDistance = abs((lamp-depth)*mirror.y - gap*mirror.z);
   float line = 1.-smoothstep(.003,.024+fwidth(lightDistance),lightDistance);
@@ -72,10 +72,14 @@ const liner = `
   float aa = .5*max(grad.x,grad.y)+.015;
   float ink = smoothstep(.22-aa,.22+aa,hole);
   float bevel = smoothstep(.22-aa,.22+aa,hole)*(1.-smoothstep(.285-aa,.285+aa,hole));
-  float ledY = height < .798 ? .798 : (height < 1.031 ? 1.031 : (height < 1.264 ? 1.264 : 1.47));
+  float ledY = ${shelfValue("height", level => level.light[1].toFixed(4))};
   float fall = smoothstep(.015,.206,ledY-height);
   float bright = .73+.24*cos(cupboard.x*4.9+9.6*mirror.x)+.07*mirror.y;
   vec3 steel = mix(vec3(.009,.009,.016),vec3(.069,.080,.101),fall)*bright;
+  if (height > ${caseProfile.diffuser} - .0001) {
+    float low = smoothstep(${caseProfile.diffuser},${caseProfile.underside},height);
+    steel = mix(vec3(.057,.064,.073),vec3(.017,.019,.025),low)*bright;
+  }
   vec3 enamel = mix(vec3(.002,.002,.004),steel,ink) + max(0.,uvHole.y)*bevel*.094;
   outgoingLight = mix(enamel,steel*.81,smoothstep(.43,1.4,aa));
 `;
@@ -135,7 +139,8 @@ export function coldFinishes(stock, shared) {
     edge: stock.material({ color: 0x76978b, transparent: true, opacity: .53, depthWrite: false,
       roughness: .16, metalness: .25, toneMapped: false }),
     rail: finish(stock, 'rail', { roughness: .31, metalness: .41 }, reflections + `
-      float t = height < .9 ? height-.765 : height < 1.10 ? height-.998 : height-1.231;
+      float t = height - (height < .86 ? ${(saladShelves[1].y-.033).toFixed(4)} :
+        height < 1.08 ? ${(saladShelves[2].y-.033).toFixed(4)} : ${(saladShelves[3].y-.033).toFixed(4)});
       float lower = exp(-abs(t-.006)*274.);
       float edge = exp(-abs(t-.027)*630.);
       float band = .065+.31*lower+.085*edge;

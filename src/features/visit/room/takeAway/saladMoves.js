@@ -1,57 +1,116 @@
-import { fitsCell, packageSize, samplePieces, sampleSlots } from './saladSample.js';
+import { formats, saladShelves } from './shelves.js';
+import { cellAt, fitsCell, formerPieces, formerSlots, packageSize, samplePieces, slotId, stackLimit } from './saladSample.js';
 
 const originals = new Map(samplePieces.map(p => [p.id, p]));
-const slots = new Map(sampleSlots.map((cell, i) => [cell.id, i]));
 const start = ({ slot, layer, yaw }) => ({ slot, layer, yaw });
 export const initialPositions = () => samplePieces.map(start);
 
 export function poseAt(piece, { slot, layer, yaw }) {
-  const { level, u, depth } = sampleSlots[slot];
-  return { x: u, y: level.y + layer * (packageSize(piece).stackStep ?? 0), z: -depth, yaw };
+  const { level, u, depth } = cellAt(piece, slot);
+  return { x: u, y: level.y + layer * packageSize(piece).stackStep, z: -depth, yaw };
+}
+
+// Derive all lanes from actual residents, including those in the back.
+// The last removal releases the footprint, even if the front was empty.
+export function lanesFor(pieces, positions) {
+  const tiers = saladShelves.map(() => new Map());
+  if (pieces.length !== positions.length) return null;
+  for (let i = 0; i < positions.length; i++) {
+    const p = positions[i], piece = pieces[i];
+    if (!p || !piece || !fitsCell(piece, p)) return null;
+    const { tier, level, format, left, right, row } = cellAt(piece, p.slot);
+    const map = tiers[tier];
+    if (!map.has(left)) {
+      const rows = Array.from({ length: level.rows[format] }, () => []);
+      map.set(left, { tier, left, right, format, rows });
+    }
+    const lane = map.get(left);
+    if (lane.format !== format || lane.rows[row][p.layer] !== undefined) return null;
+    lane.rows[row][p.layer] = i;
+  }
+
+  const result = tiers.map(map => [...map.values()].sort((a,b) => a.left - b.left));
+  for (const lanes of result) {
+    for (const [index, lane] of lanes.entries()) {
+      if (index && lanes[index - 1].right > lane.left) return null;
+      for (const stack of lane.rows) {
+        if (!stack.length) continue;
+        if (stack[0] === undefined) return null;
+        const support = packageSize(pieces[stack[0]]).support;
+        for (const item of stack) {
+          if (item === undefined || packageSize(pieces[item]).support !== support) return null;
+        }
+      }
+    }
+  }
+  return result;
 }
 
 export function validPositions(pieces, positions) {
-  if (positions.length !== pieces.length) return false;
-  const occupied = new Map();
-  for (const [i, location] of positions.entries()) {
-    if (!fitsCell(pieces[i], location)) return false;
-    const { slot, layer } = location;
-    const mask = occupied.get(slot) ?? 0;
-    if (mask & (1 << layer)) return false;
-    occupied.set(slot, mask | (1 << layer));
+  return !!lanesFor(pieces, positions);
+}
+
+// Fill gaps only with the requested footprint. A newly inserted small
+// pot takes 124 mm, leaving the rest for the next independent lane.
+export function openCells(pieces, positions, piece) {
+  const format = packageSize(piece).format;
+  const width = Math.round(formats[format].width * 1000);
+  const cells = [];
+  for (const [tier,lanes] of lanesFor(pieces, positions).entries()) {
+    const level = saladShelves[tier];
+    let from = 0;
+    function gap(end) {
+      for (; from + width <= end; from += width) {
+        for (let row = 0; row < level.rows[format]; row++) cells.push(cellAt(piece,slotId(tier,from,row)));
+      }
+    }
+    for (const lane of lanes) {
+      gap(lane.left);
+      if (lane.format === format) lane.rows.forEach((stack,row) => {
+        if (!stack.length) cells.push(cellAt(piece,slotId(tier,lane.left,row)));
+      });
+      from = lane.right;
+    }
+    gap(Math.round(level.width*1000));
   }
-  // No gap in a stack, including a copy restored from JSON.
-  for (const mask of occupied.values()) if ((mask & (mask + 1)) !== 0) return false;
-  return true;
+  return cells;
 }
 
 function settle(positions, removed) {
   return positions.map(p => p.slot === removed.slot && p.layer > removed.layer ? { ...p, layer: p.layer - 1 } : p);
 }
 
-// A direct drop exchanges the two exact layers. Stacking is a separate
-// explicit action, never an accidental side effect of an occupied target.
+export function canStack(pieces, positions, index, other) {
+  const from = positions[index], p = positions[other];
+  if (!from || !p || p.slot === from.slot) return false;
+  const size = packageSize(pieces[index]);
+  if (size.support !== packageSize(pieces[other]).support) return false;
+  if (positions.some(q => q.slot === p.slot && q.layer > p.layer)) return false;
+  return p.layer + 1 < stackLimit(pieces[index], cellAt(pieces[other], p.slot).level);
+}
+
+// Commit the whole proposal or none. Each package keeps its own yaw.
+// A simple drop exchanges one layer, Empiler appends on a compatible lid.
 export function moveOne(pieces, positions, index, { slot, other, stack = false }) {
-  const from = positions[index];
-  if (!from || !sampleSlots[slot] || index === other) return null;
-  const target = positions[other];
-  const count = positions.filter(p => p.slot === slot).length;
-  if (target ? target.slot !== slot : count || stack) return null;
+  const from = positions[index], target = positions[other];
+  if (!from || index === other || !cellAt(pieces[index],slot)) return null;
+  if (other !== undefined && (!target || target.slot !== slot)) return null;
+  if (!target && positions.some(p => p.slot === slot)) return null;
+  if (stack && !canStack(pieces,positions,index,other)) return null;
   let next;
   if (target && !stack) {
     next = positions.slice();
     next[index] = { ...target, yaw: from.yaw };
     next[other] = { ...from, yaw: target.yaw };
   } else {
-    if (slot === from.slot || (stack && target.layer !== count - 1)) return null;
     next = settle(positions, from);
-    next[index] = { slot, layer: count, yaw: from.yaw };
+    next[index] = { slot, layer: stack ? target.layer + 1 : 0, yaw: from.yaw };
   }
-  return validPositions(pieces, next) ? next : null;
+  return validPositions(pieces,next) ? next : null;
 }
 
 export function encodePosition({ slot, layer, yaw }) {
-  return { slot: sampleSlots[slot].id + ':' + (layer + 1), yaw };
+  return { slot: slot + ':' + (layer + 1), yaw };
 }
 
 export function sampleRecord(pieces, positions) {
@@ -67,6 +126,57 @@ export function withoutCopy(pieces, positions, index) {
   return sampleRecord(rest, settle(positions, positions[index]).filter((_, i) => i !== index));
 }
 
+function decode(entry) {
+  const match = typeof entry?.slot === 'string' && /^(ta2-[1-4]-\d+-[1-4]):([123])$/.exec(entry.slot);
+  if (!match) return null;
+  return { slot: match[1], layer: Number(match[2])-1, yaw: entry.yaw ?? 0 };
+}
+
+const former = new Map(formerPieces.map(p => [p.id,p]));
+export function isFormerSample(record) {
+  return Object.values(record).some(p => typeof p?.slot === 'string' && p.slot.startsWith('ta-'));
+}
+
+// d403716 exports were sparse. Restore all 49 original parcels and their
+// copies first, then fit the added samples around them without overwriting.
+function migrate(pieces, record, copies) {
+  const retained = [], placed = [];
+  for (const piece of pieces) {
+    const old = former.get(copies[piece.id] ?? piece.id);
+    const entry = record[piece.id];
+    if (!old) {
+      if (entry || copies[piece.id]) return null;
+      continue;
+    }
+    let position = start(old);
+    if (entry) {
+      const match = typeof entry.slot === 'string' && /^(ta-[\w-]+):([123])$/.exec(entry.slot);
+      if (!match || !formerSlots.has(match[1])) return null;
+      const key = match[1];
+      const required = key.startsWith('ta-square-') ? 'square' : key.startsWith('ta-avocado-') ? 'avocado' : 'bowl';
+      if (required !== packageSize(piece).support && !(required === 'square' && piece.type === 'square')) return null;
+      position = { slot: formerSlots.get(key), layer: Number(match[2])-1, yaw: entry.yaw ?? 0 };
+    }
+    retained.push(piece);
+    placed.push(position);
+  }
+  if (!validPositions(retained,placed)) return null;
+  for (const piece of pieces.filter(p => !former.has(copies[p.id] ?? p.id))) {
+    const works = p => validPositions([...retained,piece],[...placed,p]);
+    let position = start(piece);
+    if (!works(position)) {
+      const options = placed.map(p => ({ slot:p.slot, layer:p.layer+1, yaw:piece.yaw }))
+        .concat(openCells(retained,placed,piece).map(c => ({ slot:c.slot, layer:0, yaw:piece.yaw })));
+      position = options.find(works);
+      if (!position) return null;
+    }
+    retained.push(piece);
+    placed.push(position);
+  }
+  const byId = new Map(retained.map((p,i) => [p.id,placed[i]]));
+  return pieces.map(p => byId.get(p.id));
+}
+
 export function readSample(record = {}, copies = {}) {
   const pieces = samplePieces.slice();
   for (const [id, source] of Object.entries(copies)) {
@@ -74,23 +184,14 @@ export function readSample(record = {}, copies = {}) {
       if (typeof source !== 'string' || source.startsWith('takeaway-')) return null;
       continue;
     }
-    if (!id.startsWith('copy-') || !Object.hasOwn(record, id)) return null;
+    if (!id.startsWith('copy-') || !Object.hasOwn(record,id)) return null;
     pieces.push({ ...originals.get(source), id });
   }
   const ids = new Set(pieces.map(p => p.id));
-  for (const [id, p] of Object.entries(record)) {
-    if (!p || ((id.startsWith('takeaway-') || String(p.slot).startsWith('ta-')) && !ids.has(id))) return null;
+  for (const [id,p] of Object.entries(record)) {
+    if (!p || ((id.startsWith('takeaway-') || /^ta2?-/.test(p.slot)) && !ids.has(id))) return null;
   }
-  const positions = [];
-  for (const piece of pieces) {
-    if (!Object.hasOwn(record, piece.id)) {
-      positions.push(start(piece));
-      continue;
-    }
-    const { slot, yaw = 0 } = record[piece.id];
-    const match = typeof slot === 'string' && /^(ta-[\w-]+):([1-9])$/.exec(slot);
-    if (!match) return null;
-    positions.push({ slot: slots.get(match[1]), layer: Number(match[2]) - 1, yaw });
-  }
-  return validPositions(pieces, positions) ? { pieces, positions } : null;
+  const positions = isFormerSample(record) ? migrate(pieces,record,copies) :
+    pieces.map(p => Object.hasOwn(record,p.id) ? decode(record[p.id]) : start(p));
+  return positions && validPositions(pieces,positions) ? { pieces, positions } : null;
 }

@@ -492,6 +492,10 @@ export const decemberVisit = {
     pileRampon: 'Salades • Pile de rampon',
     derriereBarquettes: 'La Bianca • Derrière les barquettes',
     hautSalades: 'Salades • Étagère du haut',
+    plongeeSalades: 'Salades • Vue de dessus',
+    petitsPotsSalades: 'Salades • Petits pots',
+    carottesSalades: 'Salades • Carottes râpées',
+    avocatsSalades: 'Salades • Avocats',
     entreeAtelier: 'Entrée de l’atelier',
     fondAtelier: 'Fond de l’atelier',
     depuisAtelier: 'Depuis l’atelier',
@@ -662,10 +666,40 @@ export const decemberVisit = {
   },
 };
 
-function saladName({ type, variant }) {
-  if (type === 'square') return 'Barquette carrée';
-  if (type === 'avocado') return 'Barquette rectangulaire';
-  return (type === 'rampon' ? 'Rampon & lard' : 'La Bianca') + ' · ' + (variant + 1);
+export const saladPlanText = {
+  title: 'Plan des salades', close: 'Retour à la vitrine', front: 'Bord de la vitrine', rear: 'Fond',
+  levels: ['1 · Bas', '2', '3', '4 · Haut'], shelf: n => 'Étagère ' + n,
+  pick: 'Choisissez une barquette, un bol ou un pot. Chaque ligne d’une pile est un article.',
+  place: 'Choisissez une place libre ou un article à échanger. Vous pouvez changer d’étagère.',
+  onTop: 'Choisissez le dessus d’une pile en vert.',
+  move: 'Déplacer ou échanger', stack: 'Empiler', clear: 'Changer d’article',
+  free: 'Libre', empty: 'Vide', blocked: 'Cette place est incompatible ou la pile est complète.',
+  done: 'Article déplacé', swapped: 'Articles échangés', stacked: 'Article empilé',
+  undo: 'Déplacement annulé', redo: 'Déplacement rétabli',
+  coordinates: (column,row,layer) => 'Colonne ' + column + ', rang ' + row + (layer ? ', couche ' + layer : ''),
+  ratio: (large,small) => 'En profondeur · ' + large + (large > 1 ? ' bols' : ' bol') + ' ou ' + small + ' pots',
+  limit: n => 'Par pile · ' + n + ' bols ou barquettes, 2 petits pots ou 1 grand pot de carottes',
+  short: {
+    rampon:'Rampon', bianca:'Bianca', terre:'Terre', estivale:'Estivale', fermiere:'Fermière', maison:'Bol',
+    taboule:'Taboulé', grecque:'Grèce', fantaisie:'Fantaisie', carottes150:'Car. 150', carottes250:'Car. 250',
+    avocado:'Avocats', rolls:'Rouleaux', square:['Lentilles','Dés rosés','Émincé','Sauce claire','Pois chiches'],
+  },
+};
+
+const saladTypes = {
+  rampon: 'Rampon & lard', bianca: 'La Bianca', terre: 'Salade de la terre',
+  estivale: 'Salade estivale · 280 g', fermiere: 'La Fermière · 270 g',
+  taboule: 'Taboulé · 230 g', grecque: 'La Grèce en salade · 225 g', fantaisie: 'Fantaisie · 175 g',
+  carottes150: 'Carottes râpées · 150 g', carottes250: 'Carottes râpées · 250 g',
+  avocado: 'Duo d’avocats', maison: 'Bol sans bande', rolls: 'Petits rouleaux',
+  square: ['Barquette · lentilles', 'Barquette · dés rosés', 'Barquette · émincé',
+    'Barquette · sauce claire', 'Barquette · pois chiches'],
+};
+
+export function saladName({ type, variant }) {
+  if (type === 'square') return saladTypes.square[variant];
+  if (['rampon', 'bianca', 'maison'].includes(type)) return saladTypes[type] + ' · ' + (variant + 1);
+  return saladTypes[type];
 }
 
 export const departmentVisit = {
@@ -770,13 +804,13 @@ export const departmentVisit = {
     'takeaway-salad': {
       label: 'Article sélectionné',
       name: saladName,
-      help: 'Choisissez un article à échanger ou un cercle libre.',
+      help: 'Choisissez un article à échanger ou une place libre.',
       blocked: 'Emplacement incompatible. Choisissez une autre place dans cette vitrine.',
       preview({ stacking, action, targetItem }) {
         if (action === 'swap') return 'Échanger avec ' + saladName(targetItem);
         if (action === 'move') return 'Déposer à la place libre';
         if (action === 'stack') return 'Poser sur ' + saladName(targetItem);
-        if (stacking) return 'Posez le bol sur un couvercle entouré de vert.';
+        if (stacking) return 'Visez un couvercle entouré de vert.';
       },
     },
     'olive-pack': {

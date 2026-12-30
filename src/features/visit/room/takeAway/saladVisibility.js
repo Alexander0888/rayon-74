@@ -1,6 +1,13 @@
 import { Box3, Frustum, Group, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { caseProfile, saladShelves } from './shelves.js';
-import { bowlSize } from '../saladBowls/dimensions.js';
+import { packageSize } from './saladSample.js';
+
+export const stockBounds = new Box3();
+for (const shelf of saladShelves) {
+  stockBounds.expandByPoint(new Vector3(shelf.left, shelf.y, -shelf.back));
+  stockBounds.expandByPoint(new Vector3(shelf.right, shelf.y+shelf.clearance, -shelf.front));
+}
+stockBounds.expandByScalar(.001);
 
 // Restrict the draw batches, not the editor stock. The latter keeps all
 // physical indices, part matrices and picking surfaces in their original order.
@@ -18,7 +25,7 @@ export function saladVisibility(root, stock, pieces) {
   for (const [source, indices] of references) {
     const geometry = source.geometry;
     const stops = [...geometry.userData.detailOffsets, geometry.index.count];
-    const filling = !!geometry.attributes.salad;
+    const filling = !!geometry.attributes.salad || source.material.userData.filling;
     const levels = [0,1,2].map(level => {
       // Share both the vertex and index buffers. The range is set at draw
       // time, exactly as in the original unsplit stock.
@@ -38,10 +45,8 @@ export function saladVisibility(root, stock, pieces) {
   const clip = new Matrix4(), toLocal = new Matrix4(), frustum = new Frustum();
   const eye = new Vector3(), position = new Vector3(), box = new Box3();
   const detail = new Int8Array(pieces.length), buried = new Uint8Array(pieces.length);
-  const r = bowlSize.diameter / 2 + .001;
-  const h = bowlSize.height + .001;
-  const stockBounds = new Box3(new Vector3(.47,.55,-.97), new Vector3(1.88,1.45,-.04));
-  const decks = [...saladShelves, { y: caseProfile.height, lip: caseProfile.fascia }];
+  const sizes = pieces.map(packageSize);
+  const decks = [...saladShelves, { y: caseProfile.diffuser, lip: caseProfile.fascia + .012 }];
 
   // Hide a bowl only if rays to its entire box cross a solid shelf.
   // A conservative, inscribed rectangle excludes both mitres and the niche.
@@ -52,7 +57,7 @@ export function saladVisibility(root, stock, pieces) {
       const s = (eye.y - y) / (eye.y - box.min.y);
       const at = (p, q) => Math.min(p + t * (q - p), p + s * (q - p));
       if (at(eye.x,box.min.x) > .415 && at(-eye.x,-box.max.x) > -5.68 &&
-          at(-eye.z,-box.max.z) > lip+.003 && at(eye.z,box.min.z) > -.902) return true;
+          at(-eye.z,-box.max.z) > lip+.003 && at(eye.z,box.min.z) > -caseProfile.rear + .003) return true;
     }
     return false;
   }
@@ -65,12 +70,15 @@ export function saladVisibility(root, stock, pieces) {
     frustum.setFromProjectionMatrix(clip);
     layer.visible = frustum.intersectsBox(stockBounds);
     if (!layer.visible) return;
-    const pixels = .5 * bowlSize.diameter * bufferHeight * camera.projectionMatrix.elements[5];
+    const pixels = .5 * bufferHeight * camera.projectionMatrix.elements[5];
     for (let i = 0; i < pieces.length; i++) {
+      const size = sizes[i];
+      const r = (size.diameter || Math.hypot(size.width,size.depth)) / 2 + .001;
+      const h = size.height + .001;
       position.setFromMatrixPosition(matrices[i]);
       box.min.set(position.x-r,position.y-.001,position.z-r);
       box.max.set(position.x+r,position.y+h,position.z+r);
-      const width = pixels / Math.max(.001,eye.distanceTo(position)-.05);
+      const width = size.width * pixels / Math.max(.001,eye.distanceTo(position)-.05);
       detail[i] = !frustum.intersectsBox(box) || underShelf() ? -1 : width > 258 ? 0 : width > 88 ? 1 : 2;
       buried[i] = positions.some(p => p.slot === positions[i].slot && p.layer > positions[i].layer);
     }

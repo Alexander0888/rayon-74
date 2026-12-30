@@ -712,7 +712,7 @@ test('December Take Away exchanges visible bowls through the glass and restores 
     camera.position.copy(eye);
     camera.lookAt(target);
     camera.updateMatrixWorld();
-    const point = new Vector3(eye.x + .5 - .2 * column, .659, eye.z + 1.398).project(camera);
+    const point = new Vector3(eye.x + 1.1 - (.596 + .192 * column), .659, eye.z + 1.355).project(camera);
     return [box.x + (1+point.x)*box.width/2, box.y + (1-point.y)*box.height/2];
   }
   const choose = async i => {
@@ -728,8 +728,8 @@ test('December Take Away exchanges visible bowls through the glass and restores 
     [saladIds[0]]: { slot: saladSlots[1].id, yaw: 0 }, [saladIds[1]]: { slot: saladSlots[0].id, yaw: 0 },
   } };
   await upload(legacy);
-  for (const [i,title] of ['Rampon & lard · 2', 'La Bianca · 3', 'Rampon & lard · 1',
-    'La Bianca · 2', 'La Bianca · 1', 'Rampon & lard · 3'].entries()) {
+  for (const [i,title] of ['Salade de la terre', 'Salade estivale · 280 g', 'Rampon & lard · 1',
+    'La Fermière · 270 g', 'La Bianca · 1', 'Duo d’avocats'].entries()) {
     await choose(i);
     await expect(name).toHaveText(title);
   }
@@ -748,24 +748,55 @@ test('December Take Away exchanges visible bowls through the glass and restores 
   }
   await exchange(0,1);
   const first = await saved();
-  expect(first.crates['takeaway-rampon-002'].slot).toBe('ta-deck-2-1:2');
-  expect(first.crates['takeaway-bianca-002'].slot).toBe('ta-deck-1-1:2');
+  expect(first.crates['takeaway-terre-1'].slot).toBe('ta2-1-192-1:2');
+  expect(first.crates['takeaway-estivale-1'].slot).toBe('ta2-1-0-1:2');
   await exchange(1,2);
   const next = await saved();
-  expect(next.crates['takeaway-rampon-002'].slot).toBe('ta-deck-3-1:2');
-  expect(next.crates['takeaway-rampon-004'].slot).toBe('ta-deck-2-1:2');
+  expect(next.crates['takeaway-terre-1'].slot).toBe('ta2-1-384-1:2');
+  expect(next.crates['takeaway-rampon-004'].slot).toBe('ta2-1-192-1:2');
   await button('Annuler la dernière modification').click();
   expect(await saved()).toEqual(first);
   await button('Rétablir la modification annulée').click();
   expect(await saved()).toEqual(next);
-  await upload({ ...next, crates: { ...next.crates, 'takeaway-rampon-004': { slot:'ta-deck-3-1:2' } } });
+  await upload({ ...next, crates: { ...next.crates, 'takeaway-rampon-004': { slot:'ta2-1-384-1:2' } } });
   await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
   expect(await saved()).toEqual(next);
   await page.reload();
   await ready();
   await button('Mode déplacement').click();
   await choose(2);
-  await expect(name).toHaveText('Rampon & lard · 2');
+  await expect(name).toHaveText('Salade de la terre');
+  await button('Plan des salades').click();
+  const plan = page.getByRole('dialog',{ name:'Plan des salades' });
+  const level = n => plan.getByRole('button',{ name:'Étagère ' + n, exact:true }).click();
+  const pack = id => plan.locator('[data-item="takeaway-' + id + '"]');
+  const empty = id => plan.locator('[data-slot="ta2-' + id + '"]:not([data-item])');
+  await button('Changer d’article').click();
+  await level(2);
+  await pack('taboule-2').click();
+  await level(1);
+  await expect(empty('1-1152-4')).toHaveCount(0);
+  await empty('1-1152-3').click();
+  expect((await saved()).crates['takeaway-taboule-2'].slot).toBe('ta2-1-1152-3:1');
+  await button('Changer d’article').click();
+  await pack('terre-1').click();
+  await expect(empty('1-1152-1')).toHaveAttribute('aria-disabled','true');
+  await level(2);
+  await empty('2-384-1').click();
+  expect((await saved()).crates['takeaway-terre-1'].slot).toBe('ta2-2-384-1:1');
+  await button('Changer d’article').click();
+  await level(3);
+  await pack('gauge-square-1').click();
+  await level(4);
+  await empty('4-1276-1').click();
+  expect((await saved()).crates['takeaway-gauge-square-1'].slot).toBe('ta2-4-1276-1:1');
+  await button('Changer d’article').click();
+  await level(3);
+  await pack('carottes250-1').click();
+  await expect(plan.getByRole('button',{ name:'Empiler' })).toHaveCount(0);
+  for (let k=0; k<3; k++) await plan.getByRole('button',{name:'Annuler la dernière modification'}).click();
+  expect(await saved()).toEqual(next);
+  await button('Retour à la vitrine').click();
   await page.getByLabel('Actions de la scène', { exact: true }).click();
   const reset = 'Rétablir les salades à emporter';
   await button(reset).click();

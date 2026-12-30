@@ -60,7 +60,8 @@ export function coldTrim(model, m, section, panel) {
   const { a, b, span } = section;
   const end = finishedRun(section);
   if (!end) return;
-  const { glass, grille, bumper, fascia, underside, lightDrop } = caseProfile;
+  const { glass, grille, bumper, fascia, underside, diffuser } = caseProfile;
+  const glassCenter = (glass.front + glass.back) / 2;
   const straight = section.id === 'traiteur';
   const detail = model.child([-span / 2,0,0]);
   const joints = straight ? panelJoints.filter(u => u <= end) : [span / 2];
@@ -74,10 +75,10 @@ export function coldTrim(model, m, section, panel) {
   strip(m.brushed,.489,.004,-bumper+.0005,.001);
   strip(m.brushed,.519,.004,-.08,.004);
   strip(m.frame,.522,.002,-.073,.008);
-  strip(m.brushed,.538,.029,-.065,.003);
-  strip(m.brushed,.552,.003,-.068,.004);
-  strip(m.ticketRail,.55495,.0004,-.015,.036);
-  strip(m.frame,.5556,.0012, .0245, .041);
+  strip(m.brushed,.538,.029,-.080,.003);
+  strip(m.brushed,.552,.003,-.081,.004);
+  strip(m.ticketRail,.5551,.0002,-.051,.032);
+  strip(m.frame,.5556,.0012,(grille[0]+grille[1])/2,.041);
   const n = Math.floor((last(grille[1])-a*grille[1]) / pitch);
   const midpoint = (last(grille[1])+a*grille[1])/2;
   for (let i=0; i<n; i++) {
@@ -86,27 +87,29 @@ export function coldTrim(model, m, section, panel) {
 
   // The glass is held by low hinges and nylon pins. Keep the actual
   // continuous top rail and the stainless verticals at every panel joint.
-  strip(m.glassLip, glass.top, .005, -.039, .011);
-  strip(m.brushed, glass.top + .002, .001, -.044, .001);
-  strip(m.edge, glass.top - .002, .0008, -.0445, .001);
-  strip(m.brushed,.558,.006,-.039,.013);
-  strip(m.frame, underside-.003, .006, fascia+.015,.03);
-  strip(m.frame, underside-lightDrop/2, lightDrop,fascia+.010,.006);
-  strip(m.cool, underside-lightDrop/2, lightDrop,fascia+.031,.032);
+  strip(m.glassLip, glass.top, .005, glassCenter, .011);
+  strip(m.brushed, glass.top + .002, .001, glass.front, .001);
+  strip(m.edge, glass.top - .002, .0008, glass.front-.0005, .001);
+  strip(m.brushed,.558,.006,glassCenter,.013);
+  strip(m.frame, underside-.003, .006, fascia+.006,.012);
+  strip(m.brushed, underside-.007, .003, fascia+.008,.008);
+  strip(m.edge, diffuser+.01,.004,fascia+.01,.004);
+  strip(m.brushed, diffuser+.004, .008, fascia+.004,.009);
+  strip(m.cool, diffuser-.0005, .001, fascia+.056,.032);
   for (const u of joints) {
-    bar(m.frame,u,1.5175,fascia-.00045,.00115,.095,.001);
-    bar(m.frame,u,1.565,fascia+.17,.00145,.001,.34);
+    bar(m.frame,u,(caseProfile.height+underside)/2,fascia-.00045,.00115,caseProfile.height-underside,.001);
+    bar(m.frame,u,caseProfile.height,(fascia+caseProfile.rear)/2,.00145,.001,caseProfile.rear-fascia);
     bar(m.frame,u,.478,-.087,.003,.027,.003);
-    bar(m.brushed,u,.635,-.039,.003,.16,.012);
+    bar(m.brushed,u,.635,glassCenter,.003,.16,.012);
     for (const side of [-1,1]) {
       const at = u + side*.068;
       if (at > end) continue;
-      bar(m.brushed,at,.535,-.061,.100,.025,.014,0xd6c9ad);
-      bar(m.brushed,at,.536,-.07,.022,.027,.012,0xd8ceb6);
-      detail.rod(m.brushed,[at-.049,.546,.068],[at+.049,.546,.068],.0036);
-      bar(m.satin,at,.564,-.026,.014,.018,.014);
-      detail.put(cylinder,m.satin,[at,.572,.031],[.007,.043,.007],[halfTurn,0,0]);
-      detail.put(cylinder,m.cream,[at,.572,.046],[.0048,.014,.0048],[halfTurn,0,0]);
+      bar(m.brushed,at,.535,-.081,.100,.025,.008,0xd6c9ad);
+      bar(m.brushed,at,.536,-.084,.022,.027,.007,0xd8ceb6);
+      detail.rod(m.brushed,[at-.049,.546,.084],[at+.049,.546,.084],.0036);
+      bar(m.satin,at,.564,-.059,.014,.018,.014);
+      detail.put(cylinder,m.satin,[at,.572,.065],[.007,.031,.007],[halfTurn,0,0]);
+      detail.put(cylinder,m.cream,[at,.572,.082],[.0048,.010,.0048],[halfTurn,0,0]);
     }
   }
   for (const [i, { y, lip }] of saladShelves.entries()) {
@@ -120,11 +123,11 @@ export function coldTrim(model, m, section, panel) {
       bar(m.brushed,x,y-.0009,lip-.0086,width,.0018,.001);
       bar(m.brushed,x,y-.030,lip-.0086,width,.0015,.001);
       bar(m.brushed,x,y-.0327,lip-.0082,width,.0006,.0016);
-      bar(m.pane,x,y+.022,lip+.017,width-.001,.044,.006);
-      bar(m.edge,x,y+.044,lip+.017,width,.003,.006);
+      bar(m.pane,x,y+.022,lip+.001,width-.001,.044,.006);
+      bar(m.edge,x,y+.044,lip+.001,width,.003,.006);
       for (const side of [-1,1]) {
         const seam = x+side*width/2;
-        bar(m.edge,seam,y+.022,lip+.017,.0015,.043,.0064);
+        bar(m.edge,seam,y+.022,lip+.001,.0015,.043,.0064);
         bar(m.frame,seam,y-.016,lip,.0022,.034,.017);
       }
       for (let bolt=start+.073; bolt<to-.035; bolt+=.41) {
@@ -142,23 +145,22 @@ export function coldTrim(model, m, section, panel) {
 
   if (!straight) return;
   for (const u of joints) {
-    // Pair of slotted rails at the edge of a liner module. Keep the
-    // recess free for the backs of both Bianca stacks.
+    // Each pair of slotted rails follows the depth of its liner.
     const x = u + (u === panelJoints[0] || u === end ? -.016 : .016);
-    for (const [i, { y }] of saladShelves.entries()) {
-      const next = saladShelves[i+1]?.y ?? underside;
-      const bottom = y+.001, top = next-.028;
-      bar(m.railPost,x,(top+bottom)/2,.903,.03,top-bottom,.008);
+    for (const [i, { y, liner }] of saladShelves.entries()) {
+      const next = saladShelves[i+1]?.y;
+      const bottom = y+.001, top = next ? next-caseProfile.shelfThickness-.001 : diffuser;
+      bar(m.railPost,x,(top+bottom)/2,liner-.004,.03,top-bottom,.008);
       for (let h=bottom+.011; h<top-.008; h+=.026) for (const side of [-1,1]) {
-        bar(m.frame,x+side*.0045,h,.8986,.0035,.017,.001);
+        bar(m.frame,x+side*.0045,h,liner-.0084,.0035,.017,.001);
       }
     }
     for (const side of [-1,1]) {
-      const z = -.901;
+      const z = .006-saladShelves[3].liner;
       const ax = x+.054*side;
       if (ax > end) continue;
-      bar(m.frame,ax,1.387,-z,.032,.063,.012);
-      for (const s of [-1,1]) detail.put(cylinder,m.frame,[ax,1.387+s*.031,z],[.016,.012,.016],[halfTurn,0,0]);
+      bar(m.frame,ax,diffuser-.068,-z,.032,.063,.012);
+      for (const s of [-1,1]) detail.put(cylinder,m.frame,[ax,diffuser-.068+s*.031,z],[.016,.012,.016],[halfTurn,0,0]);
     }
   }
 
@@ -177,7 +179,7 @@ export function coldTrim(model, m, section, panel) {
   detail.put(cylinder,m.frame,[panelX+.087,.394,.061],[.007,.005,.007],[halfTurn,0,0]);
   if (m.tags) {
     for (const [idx, x] of [.596,.732].entries()) {
-      detail.put(plane,m.tags[idx],[x,.5556,.015],[.067,.030,1],[-halfTurn,0,0]);
+      detail.put(plane,m.tags[idx],[x,.5556,.051],[.067,.030,1],[-halfTurn,0,0]);
     }
     for (const [i, level] of saladShelves.entries()) {
       if (i) detail.put(plane,m.tags[i+1],[.476,level.y-.017,-level.lip+.009],[.064,.030,1]);

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { Model, plane, ring, tubes } from '../../model.js';
+import { plane, ring, tubes } from '../../model.js';
 import { pieceTemplate, stockMeshes } from '../../groceries/stockMeshes.js';
 import { saladVisibility } from './saladVisibility.js';
 import { lightPackages } from './saladLight.js';
 import { createSaladShelf } from '../saladBowls/shelf.js';
 import { releaseBowls } from '../saladBowls/packaging.js';
-import { trayGauge } from './gauges.js';
-import { fitsCell, packageSize, sampleSlots } from './saladSample.js';
-import { poseAt } from './saladMoves.js';
+import { createSamplePacks } from './samplePacks.js';
+import { cellAt, packageSize } from './saladSample.js';
+import { canStack, openCells, poseAt } from './saladMoves.js';
 
 function contactMaterial() {
   // One shadow per package, on the deck or the annular seat of the PET lid.
@@ -27,14 +27,9 @@ function contactMaterial() {
   return material;
 }
 
-export function createSampleStock(root, materials) {
+export function createSampleStock(root) {
   const shelf = createSaladShelf(), { templates } = shelf;
-  for (const type of ['square', 'avocado']) {
-    const seat = sampleSlots.find(s => s.kind === type);
-    const tray = new Model().part('emporter-gabarits');
-    trayGauge(tray, materials, seat);
-    templates[type] = tray;
-  }
+  const disposeSamples = createSamplePacks(shelf);
   const frame = new THREE.Group();
   const shade = contactMaterial();
   const flat = new THREE.MeshBasicMaterial({ color: 0x170f0a, transparent: true, opacity: .37, depthWrite: false });
@@ -126,6 +121,7 @@ export function createSampleStock(root, materials) {
     pads.removeFromParent();
     shade.dispose();
     flat.dispose();
+    disposeSamples();
     shelf.dispose();
   }
   return {
@@ -143,7 +139,7 @@ export function selectionGuides(root) {
   root.add(frame);
   const amber = new THREE.MeshBasicMaterial({ color: 0xffb743, toneMapped: false });
   const green = new THREE.MeshBasicMaterial({ color: 0x79f6ab, toneMapped: false });
-  const free = new THREE.RingGeometry(.079, .087, 64);
+  const free = new Map();
   const empty = new THREE.MeshBasicMaterial({ color: 0x6af9c7, toneMapped: false,
     transparent: true, opacity: .87, depthWrite: false });
   const geometry = new Map();
@@ -165,18 +161,30 @@ export function selectionGuides(root) {
     draw(index, pieces, positions, preview, moving, stacking) {
       frame.clear();
       if (index === undefined) return;
-      if (moving && !preview) sampleSlots.forEach((seat, slot) => {
-        const count = positions.filter(p => p.slot === slot).length;
-        if (stacking !== (count > 0) || positions[index].slot === slot ||
-            !fitsCell(pieces[index], { slot, layer: count, yaw: positions[index].yaw })) return;
-        const mesh = new THREE.Mesh(free, empty);
-        mesh.rotation.x = -Math.PI / 2;
-        const size = packageSize(pieces[index]);
-        const support = count ? size.height + (count - 1) * size.stackStep : 0;
-        mesh.position.set(seat.u, seat.level.y + support + .0006, -seat.depth);
-        mesh.renderOrder = 4;
-        frame.add(mesh);
-      });
+      if (moving && !preview) {
+        const piece = pieces[index], size = packageSize(piece);
+        if (!free.has(size)) {
+          const x = size.width*.42, z = size.depth*.42;
+          free.set(size, size.diameter ? new THREE.RingGeometry(x-.003, x+.003, 48).rotateX(-Math.PI/2) :
+            tubes([[[-x,0,z],[x,0,z],[x,0,-z],[-x,0,-z],[-x,0,z]]], .0028, 6));
+        }
+        function guide(seat, height) {
+          const mesh = new THREE.Mesh(free.get(size), empty);
+          mesh.position.set(seat.u, seat.level.y + height + .001, -seat.depth);
+          mesh.rotation.y = positions[index].yaw;
+          mesh.renderOrder = 4;
+          frame.add(mesh);
+        }
+        if (stacking) {
+          positions.forEach((p, other) => {
+            if (canStack(pieces,positions,index,other)) {
+              guide(cellAt(piece,p.slot), size.height + p.layer*size.stackStep);
+            }
+          });
+        } else {
+          for (const cell of openCells(pieces,positions,piece)) guide(cell,0);
+        }
+      }
       outline(index, pieces, positions, preview ? green : amber);
       if (preview?.action === 'swap') outline(preview.other, pieces, positions, amber);
     },
@@ -185,7 +193,7 @@ export function selectionGuides(root) {
       for (const shape of geometry.values()) shape.dispose();
       amber.dispose();
       green.dispose();
-      free.dispose();
+      for (const shape of free.values()) shape.dispose();
       empty.dispose();
     },
   };

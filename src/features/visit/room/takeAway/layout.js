@@ -58,7 +58,7 @@ function counter(id, from, to, miterLeft, miterRight, label) {
   for (let i = 1; i < saladShelves.length; i++) {
     const next = saladShelves[i + 1];
     const base = i === 1 ? .72 : saladShelves[i].y - caseProfile.priceRail;
-    const front = Math.min(saladShelves[i].lip - .0085, fascia);
+    const front = Math.min(saladShelves[i].lip - caseProfile.nose, fascia);
     hitBoxes.push(volume(front, base, next ? next.y - caseProfile.priceRail : height));
   }
   if (!miterLeft || !miterRight) {

@@ -3,9 +3,8 @@ import { coldTrim, finishedRun, linedProfile } from './coldProfile.js';
 import { saladSign } from './saladSign.js';
 import { Model, plane } from '../../model.js';
 import { counterLabels } from './layout.js';
-import { fixedGauges } from './saladSample.js';
-import { gauges } from './gauges.js';
-import { caseProfile, heatedShelves, panelJoints, saladShelves, sideBaskets, trayRecess, wireRadius } from './shelves.js';
+import { adjacentBoxes } from './gauges.js';
+import { caseProfile, heatedShelves, panelJoints, saladShelves, sideBaskets, wireRadius } from './shelves.js';
 
 // At a joint each edge moves by depth * tan(half the change in bearing).
 // Continue all five profiles to the same cut plane, including the inset
@@ -89,7 +88,7 @@ function baskets(model, m) {
 export function coldCounter(m, section) {
   const model = new Model();
   const { id, span, a, b, label, shift, offset } = section;
-  const { rear, height, fascia, underside, lightDrop, bumper, glass, grille, shelfThickness } = caseProfile;
+  const { rear, height, fascia, underside, bumper, glass, grille, shelfThickness } = caseProfile;
   const bay = model.part(id).child([-shift, 0, offset]);
   const { slab: panel, finish } = profile(bay, section);
   const slab = linedProfile(panel, m, section);
@@ -108,37 +107,28 @@ export function coldCounter(m, section) {
   slab(m.wood, .09, .465, -.048, rear);
   slab(m.steel, .465, .492, -bumper, rear);
   slab(m.wood, .492, .519, -.08, rear);
-  slab(m.shelf, .519, .555, -.065, rear);
-  const { liner } = caseProfile;
-  if (straight) {
-    // Recess just the third tier of the first full panel. The exterior
-    // and the back of the mitred returns stay on the original planes.
-    const { left, right, liner: inner } = trayRecess;
-    const bottom = saladShelves[2].y, top = saladShelves[3].y;
-    const floor = bottom - shelfThickness;
-    slab(m.backPanel, .555, floor, liner, rear);
-    slab(m.backPanel, top, underside, liner, rear);
-    slab(m.backPanel, floor, top, inner, rear);
-    slab(m.backPanel, floor, top, liner, inner, undefined, left);
-    slab(m.backPanel, floor, top, liner, inner, right);
-    slab(m.shelf, floor, bottom, liner, inner, left, right);
-    slab(m.shelf, top - shelfThickness, top, liner, inner, left, right);
-  } else {
-    slab(m.backPanel, .555, underside, liner, rear);
-  }
+  slab(m.shelf, .519, saladShelves[0].y, saladShelves[0].lip, rear);
+  // The back steps forward above the second shelf. Each shelf overlaps
+  // the two adjacent liner edges, so the deck remains solid at the step.
+  saladShelves.forEach(({ y, liner }, i) => {
+    const next = saladShelves[i + 1];
+    slab(m.backPanel, y, next ? next.y - shelfThickness : caseProfile.diffuser, liner, rear);
+  });
+  slab(m.backPanel, caseProfile.diffuser, underside, fascia + .012, rear);
+  slab(m.frame, caseProfile.diffuser, caseProfile.diffuser + .004, fascia, fascia + .012);
   slab(m.wood, underside, height, fascia, rear);
   strip(m.satin, .488, .006, -bumper + .001, .002);
-  strip(m.cool, underside - lightDrop / 2, lightDrop, fascia + .027, .032);
+  strip(m.cool, caseProfile.diffuser - .0005, .001, fascia + .056, .032);
   strip(m.frame, .557, .004, (grille[0] + grille[1]) / 2, grille[1] - grille[0]);
   const slots = Math.floor((span - detailed - .06) / .018);
   for (let i = 0; i < slots; i++) {
-    bay.box(m.satin, [detailed / 2 + (i - (slots - 1) / 2) * .018, .56, -.024], [.006, .004, .041]);
+    bay.box(m.satin, [detailed / 2 + (i - (slots - 1) / 2) * .018, .56, -(grille[0] + grille[1]) / 2], [.006, .004, .041]);
   }
   slab(m.glass, .555, glass.top, glass.front, glass.back);
   strip(m.steel, glass.top, .005, glass.front + .005, .011);
   for (let i = 1; i < saladShelves.length; i++) {
     const { y, lip } = saladShelves[i];
-    slab(m.shelf, y - shelfThickness, y, lip, liner);
+    slab(m.shelf, y - shelfThickness, y, lip, rear);
     const rearEdge = lip + .0085;
     let start = a * rearEdge + .002;
     for (const end of [...seams, span - b * rearEdge - .002]) {
@@ -147,15 +137,15 @@ export function coldCounter(m, section) {
       start = end;
     }
     strip(m.cool, y - .030, .008, lip + .037, .029);
-    strip(m.glass, y + .022, .044, lip + .017, .006);
-    strip(m.frame, y + .044, .003, lip + .017, .006);
+    strip(m.glass, y + .022, .044, lip + .001, .006);
+    strip(m.frame, y + .044, .003, lip + .001, .006);
   }
   coldTrim(bay, m, section, panel);
   finish();
   for (const u of seams) {
     bay.box(m.frame, [u - half, .274, .048], [.004, .37, .002]);
     if (u <= detailed) continue;
-    bay.box(m.steel, [u - half, .635, .04], [.006, .16, .015]);
+    bay.box(m.steel, [u - half, .635, -glass.front - .005], [.006, .16, .015]);
     bay.box(m.satin, [u - half, .54, .068], [.102, .015, .008]);
   }
   if (straight || label) {
@@ -167,15 +157,15 @@ export function coldCounter(m, section) {
   }
   if (straight) {
     for (const { id: key, text, from, to } of counterLabels) {
-      const centre = [(from + to) / 2 - half, 1.516, -fascia + .002];
+      const centre = [(from + to) / 2 - half, (height+underside)/2, -fascia + .002];
       if (key === 'salades') saladSign(bay.part(key), m.lettering, centre);
       else m.letters(bay.part(key), text, centre, text.length * .068, .128, 'wood');
     }
     const display = bay.child([-half, 0, 0]);
     baskets(display.part('emporter-paniers'), m);
-    gauges(display.part('emporter-gabarits'), m, fixedGauges);
+    adjacentBoxes(display.part('emporter-voisins'), m);
   } else if (label) {
-    m.letters(bay, label, [(a - b) * fascia / 2, 1.516, -fascia + .002], label.length * .066, .128, 'wood');
+    m.letters(bay, label, [(a - b) * fascia / 2, (height+underside)/2, -fascia + .002], label.length * .066, .128, 'wood');
     slopingEnd(bay, m, (b ? -1 : 1) * (half + .002));
   }
   return model;

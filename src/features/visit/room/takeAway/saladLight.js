@@ -1,10 +1,11 @@
+import { shelfValue } from './shelves.js';
+
 // Add only the contribution of this case, after the shelf kit's own
 // lighting. Its ink, relief, cut surfaces and geometry are left intact.
 const varying = 'varying vec3 packPoint;\n';
 const strip = `
   float py = packPoint.y;
-  vec2 lineLamp = py < .77 ? vec2(.502,.764) : py < 1.0 ? vec2(.602,.997) :
-    py < 1.235 ? vec2(.692,1.230) : vec2(.671,1.458);
+  vec2 lineLamp = ${shelfValue("py", level => 'vec2(' + level.light.map(n => n.toFixed(4)).join(',') + ')')};
   float lampY = lineLamp.y - py;
   float lampZ = lineLamp.x + packPoint.z;
   float cone = lampY/max(.03,length(vec2(lampY,lampZ)));
@@ -47,7 +48,7 @@ const inside = `
 `;
 
 export function lightPackages(frame) {
-  const coatings = { 'salad-food': inside, 'salad-print': 'outgoingLight *= vec3(.87,.86,.79)+lampWhite*.13*wash;',
+  const coatings = { 'salad-sample': inside, 'salad-food': inside, 'salad-print': 'outgoingLight *= vec3(.87,.86,.79)+lampWhite*.13*wash;',
     'salad-kraft': kraft, 'salad-pet': shell };
   for (const { material } of frame.children) {
     const id = material.customProgramCacheKey();
