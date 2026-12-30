@@ -35,6 +35,7 @@ export function saladVisibility(root, stock, pieces) {
       mesh.frustumCulled = false;
       mesh.onBeforeRender = () => geometry.setDrawRange(stops[level], stops[level+1]-stops[level]);
       mesh.count = 0;
+      mesh.userData.slots = [];
       layer.add(mesh);
       return mesh;
     });
@@ -93,6 +94,9 @@ export function saladVisibility(root, stock, pieces) {
       const changed = batch.revision !== source.instanceMatrix.version;
       batch.revision = source.instanceMatrix.version;
       for (const mesh of levels) {
+        // A pose changes at every detail level, including levels that
+        // have no visible instances in this frame. Invalidate all of them.
+        if (changed) mesh.userData.slots.length = 0;
         mesh.userData.previousCount = mesh.count;
         mesh.count = 0;
       }
@@ -103,8 +107,8 @@ export function saladVisibility(root, stock, pieces) {
         const level = filling && buried[i] ? 2 : detail[i];
         const mesh = levels[level];
         const dst = mesh.count++;
-        const previous = mesh.userData.slots ??= [];
-        if (!changed && previous[dst] === slot) continue;
+        const previous = mesh.userData.slots;
+        if (previous[dst] === slot) continue;
         previous[dst] = slot;
         const array = mesh.instanceMatrix.array;
         for (let k=0; k<16; k++) array[dst*16+k] = src[slot*16+k];

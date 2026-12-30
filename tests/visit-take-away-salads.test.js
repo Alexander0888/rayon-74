@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Group, Matrix4, MeshStandardMaterial, Ray, Vector3 } from 'three';
+import { Group, Matrix4, MeshStandardMaterial, PerspectiveCamera, Ray, Vector3 } from 'three';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
 import { createLayoutHistory } from '../src/features/visit/layoutHistory.js';
 import { defaultDecemberLayout, parseLayout } from '../src/features/visit/layoutStorage.js';
@@ -378,6 +378,52 @@ test('the current pose, stock buffers, side print and contact shadow follow the 
   editor.load({});
   assert.deepEqual(editor.record(),{});
   assert.equal(Object.keys(roomViews()).length,303);
+  display.dispose();
+  fixture.dispose();
+});
+
+test('switching lenses after a move never revives a stale instance of a lid, bowl or filling', () => {
+  const { editor, fixture, display } = cabinet();
+  const life = editor.display;
+  const camera = new PerspectiveCamera(62,1.8,.01,35);
+  const origin = life.root.position;
+  camera.position.copy(origin).add(new Vector3(-1.15,1.38,-1.55));
+  camera.lookAt(origin.x-1.15,.875,origin.z+.34);
+  function check(index) {
+    let checked = 0;
+    life.stock.forEachInstance(index,(source,slot) => {
+      if (!source.geometry.userData.detailOffsets) return;
+      const drawn = [];
+      life.root.traverseVisible(mesh => {
+        if (mesh.geometry !== source.geometry) return;
+        for (let j=0; j<mesh.count; j++) if (mesh.userData.slots[j] === slot) {
+          const m = new Matrix4();
+          mesh.getMatrixAt(j,m);
+          drawn.push(m);
+        }
+      });
+      assert.equal(drawn.length,1);
+      const actual = new Matrix4();
+      source.getMatrixAt(slot,actual);
+      assert.deepEqual(drawn[0].elements,actual.elements,life.pieces[index].id);
+      checked++;
+    });
+    assert.ok(checked>=2);
+  }
+  const cup = item(slotId(1,576,0),1);
+  const moved = moveOne(pieces,initialPositions(),cup,{slot:slotId(0,1152,0)});
+  const next = swap(moved,first,second);
+  for (const height of [5200,1630,420]) display.prepareView(camera,height);
+  editor.commit(next);
+  for (const height of [420,1630,5200]) {
+    display.prepareView(camera,height);
+    for (const i of [cup,first,second]) check(i);
+  }
+  editor.load({});
+  for (const height of [5200,420,1630]) {
+    display.prepareView(camera,height);
+    for (const i of [cup,first,second]) check(i);
+  }
   display.dispose();
   fixture.dispose();
 });
