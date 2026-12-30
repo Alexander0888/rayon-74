@@ -23,7 +23,7 @@ const paper=key=>key==='couvert'||key==='cuillere';
 // Inflated pouch with two heat seals and a crimp down the sides. Both
 // faces occupy the same texture. The ink follows the film as it folds.
 function packetGeometry(paper) {
-  const xyz=[], uv=[], indices=[], nx=10;
+  const xyz=[], uv=[], indices=[], nx=paper?18:10;
   const rows=[0,.024,.048,.067,.095,.146,.26,.37,.5,.61,.72,.836,.91,.937,.958,.98,1];
   for(const side of [1,-1]){
     for(const [j,v] of rows.entries()) {
@@ -37,7 +37,7 @@ function packetGeometry(paper) {
         const crimp=(i%2?1:-1)*.025*(1-end);
         const curl=.041*sin(x*2.7+v*6.2)*(.3+abs(x));
         const y=side*(.44*p+crease*p+.007)+curl+crimp;
-        xyz.push(.5*x*(.984+.014*cos(v*15+.4))+.009*sin(v*12),y,v-.5+(i%2?.003:0)*(1-end));
+        xyz.push(.5*x*(.984+.014*cos(v*15+.4))+.009*sin(v*12),y,v-.5+(i%2?(paper?.006:.003):0)*(1-end));
         uv.push(side===1?u*.5:1-u*.5,1-v);
         if(i===nx||j===rows.length-1)continue;
         const k=xyz.length/3-1,m=k+nx+1;
@@ -153,6 +153,7 @@ export function sachetKit(stock,m) {
           float sheen=(line*.32+.16*rim)*smoothstep(.02,.7,ray.y);
           vec3 base=.47*diffuseColor.rgb+.32*totalDiffuse;
           outgoingLight=base*mix(.95,.71+.14*ridges,clamp(seal,0.,1.))+${bag?'vec3(.012*rim)':'vec3(sheen+.04*seal)+.26*min(totalSpecular,vec3(.8))'};
+          ${bag||name==='herbes'?`outgoingLight*=.32+.76*(1.-smoothstep(.02,.81,seamUV.y));`:''}
           #include <opaque_fragment>`);
       };
       cache.set(name,{geometry:bag?kraft:film,material:mat});
@@ -173,6 +174,7 @@ function supports(width,length) {
     for(let i=0;i<attr.count;i++){
       const p=vertices[i]??=new Vector3();
       p.fromBufferAttribute(attr,i).multiply(scale).applyQuaternion(rotation).add(position);
+      if(abs(p.x)>=width/2-2.5 || abs(p.z)>=length/2-2.5)return Infinity;
       p.x+=stride/2; p.z+=h/2;
     }
     let top=0;
@@ -195,9 +197,11 @@ function supports(width,length) {
   }
   return (geometry,rotation,p,size,clearance)=>{
     const rise=scan(geometry,rotation,p,size);
-    let low=Infinity,high=0;
+    if(!Number.isFinite(rise))return false;
+    let high=0;
     for(const vertex of vertices) {
-      low=min(low,vertex.y+rise);
+      const r=max(0,1-(vertex.y+rise+2.5)/91.5)*28+2.53;
+      if(abs(vertex.x-stride/2)+r>=width/2 || abs(vertex.z-h/2)+r>=length/2)return false;
       high=max(high,vertex.y+rise);
     }
     if(high>clearance)return false;
@@ -215,25 +219,68 @@ export function stockBasket(model,kit,level,index,width,length) {
   const chance=()=>rand()-.5;
   const W=width*1000,D=length*1000;
   const drop=supports(W,D), cutlery=paper(name), short=name==='grandmere'||name==='herbes';
-  const thickness=cutlery?8.6:short?13.6:15.6;
-  const layers=cutlery?10:short?6:5;
+  const thickness=short?13.6:15.6;
+  const layers=short?6:5;
   const narrow=name==='cuillere';
   let placed=0;
+  // Paper cutlery stands on its crimped end in three overlapping fans.
+  // The lowest end crosses a wire. Place the front sleeve first so the
+  // remaining envelopes rest against it instead of hanging from a corner.
+  function fans(){
+    // Shorter sleeves lie across the front under the leaning row.
+    if(cutlery)for(let j=0;j<6;j++){
+      const span=W-78+j*2.86;
+      const height=j/6;
+      const rot=new Quaternion().setFromEuler(new Euler(chance()*.098,
+        (j%2?-.5:.5)*PI+chance()*.14,(j%2?PI:0)+height*.42,'YXZ'));
+      const dim=new Vector3(38+rand()*4,5.96,span);
+      const pos=new Vector3(chance()*8,0,D/2-61+4.38*j);
+      if(!drop(geometry,rot,pos,dim,74))continue;
+      const shade=Math.round((.61+height*.33)*255);
+      model.part('salades-portion-'+name).put(geometry,material,pos.multiplyScalar(.001).toArray(),
+        dim.multiplyScalar(.001).toArray(),rot,shade*0x010101);
+      placed++;
+    }
+    const rows=cutlery?7:4, columns=3;
+    for(let band=0;band<(cutlery?1:2);band++){
+      for(let j=0;j<rows;j++)for(let i=0;i<columns;i++){
+        const t=j/(rows-1), sign=i-1;
+        const yaw=.135*sign+chance()*(cutlery?.272:.361)+.098*sin(j+band);
+        const slope=(cutlery?.603:.98)+(cutlery?.132:.158)*t+chance()*(cutlery?.115:.249);
+        const span=(cutlery?(narrow?153:158):116)+chance()*(cutlery?16:12);
+        const thickness=cutlery?5.7:14.7;
+        const x=sign*(W-56)*.292+chance()*6.83;
+        const back=-D/2+35+band*94+(rows-1-j)*(cutlery?9.86:13.8);
+        const pos=new Vector3(x+.5*span*cos(slope)*sin(yaw),0,
+          back+.5*span*cos(slope)*cos(yaw));
+        const rot=new Quaternion().setFromEuler(new Euler(-slope,yaw,
+          (rand()<.33?PI:0)+chance()*.178,'YXZ'));
+        const dim=new Vector3((cutlery?43:45)+chance()*4,thickness,span);
+        if(!drop(geometry,rot,pos,dim,min(145,1000*level.clearance-12)))continue;
+        const shade=Math.round(min(1,.906+.069*t+.105*chance())*255);
+        model.part('salades-portion-'+name).put(geometry,material,pos.multiplyScalar(.001).toArray(),
+          dim.multiplyScalar(.001).toArray(),rot,shade*0x010101);
+        placed++;
+      }
+    }
+    return placed;
+  }
+  if(cutlery||name==='herbes')return fans();
   for(let i=0;i<=layers;i++){
     const high=i===layers, tilt=high?(rand()<.5?-1:1)*(.48+rand()*.55):chance()*(.16+.24*i/layers);
-    const cross=(!cutlery&&i%4===2)||short&&i%2===1;
+    const cross=(i%4===2)||short&&i%2===1;
     const angle=cross?PI*.5+tilt:tilt;
     const reach=2*(4+28*max(0,1-i*thickness*.87/94));
     const w=(cross?D:W)-reach, d=(cross?W:D)-reach;
-    const wide=cutlery?narrow?47:53:short?53:42;
-    const long=min(d-5,cutlery?190:short?121:191);
+    const wide=short?53:42;
+    const long=min(d-5,short?121:191);
     const count=high?1:max(2,Math.floor((w-abs(sin(tilt))*long*.46)/wide));
     const cols=short&&!high&&d>=212?2:1;
     for(let j=0;j<count;j++)for(let k=0;k<cols;k++){
       const a=angle+(rand()<.43?PI:0)+chance()*(high?.39:.097);
-      const reverse=rand()<(cutlery?.4:high?.12:.29);
+      const reverse=rand()<(high?.12:.29);
       const rot=new Quaternion().setFromEuler(new Euler(chance()*(high?.125:.079),a,
-        (reverse?PI:0)+chance()*(cutlery?.19:.33),'YXZ'));
+        (reverse?PI:0)+chance()*.33,'YXZ'));
       const side=(j-(count-1)/2)*wide+chance()*(high?45:5);
       const span=cols===2?min(104,(d-5)*.49):long;
       const shift=(k-(cols-1)*.5)*span+chance()*(cols===2?2:34);
