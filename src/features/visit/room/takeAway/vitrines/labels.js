@@ -1,6 +1,10 @@
 // One native-resolution print sheet for all the glass counters. The little
 // rules and registration marks stand for fine print, never for invented prices.
 const sheet = [
+  ['t-crevettes','#191819','#fcf8ed',['Crevettes','sautées','4²⁵'],'board'],
+  ['t-doux','#1c1a1c','#fcf8ed',['Poulet','aigre-doux','3⁹⁵'],'board'],
+  ['t-citron','#18191a','#fcf8ed',['Poulet','Citronelle','3⁹⁵'],'board'],
+  ['t-singapour','#191919','#fcf8ed',['Poulet','Singapour','4²⁵'],'board'],
   ['sleeve','#f2e4ca','#504035',[],'kraft'],
   ['spaghetti','#f1e6c9','#131937',['CAMPANIA','SPAGHETTI n.4'],'pasta'],
   ['salento','#a43926','#eed6af',['SALENTO','NEGROAMARO','ROSSO'],'pasta'],
@@ -41,7 +45,7 @@ const sheet = [
   ['manor','#14141a','#fffdf0',['MANOR','FOOD'],'seal'],
   ['band','#bad05e','#fffffe',[],'strip'],
   ['t-crumble','#15151a','#fffde5',['Crumble','aux pommes'],'board'],
-  ['t-local','#16171a','#fffeeb',['Pâté à la viande'],'board'],
+  ['t-local','#16171a','#fffeeb',['Pâté à la viande', '', '3⁴⁵'],'board'],
   ['chestnut','#19171b','#edc176',['4 mises en bouche','CHAUDES','Champignons','châtaignes'],'gold'],
   ['truffle','#1a181c','#edc176',['4 mises en bouche','CHAUDES','Chou-fleur','truffe noire'],'gold'],
   ['hot','#1c1611','#fbc760',['NOUVEAU','CHAUD'],'seal'],
@@ -64,11 +68,11 @@ const sheet = [
   ['t-cheese','#fcfbef','#272323',['6 MINI CHEESEBURGERS','14.95'],'price'],
   ['t-rossini','#fcfbef','#272323',['6 Mini Burgers Rossini','21.95'],'price'],
   ['t-blini','#fcfbef','#272323',['BLINIS BIO','3.70'],'price'],
-  ['t-salmon','#fcfbef','#272323',['4 verrines Duo de saumons','8.95'],'price'],
+  ['t-salmon','#fcfbef','#272323',['4 verrines Saint-Jacques','8.95'],'price'],
   ['t-shells','#19191c','#fcf8ed',['Escargots','de Bourgogne','10⁹⁵'],'board'],
   ['t-beef','#1c1a1c','#fcf8ed',['Bœuf','piquant','4⁵⁵'],'board'],
   ['t-noodles','#181919','#fcf8ed',['Nouilles','sautées','2⁸⁵'],'board'],
-  ['t-rice','#191819','#fcf8ed',['Riz','cantonais','3⁶⁵'],'board'],
+  ['t-rice','#191819','#fcf8ed',['Riz','cantonais','3⁰⁵'],'board'],
 ];
 
 const size=256, cols=8, rows=Math.ceil(sheet.length/cols);
@@ -249,7 +253,10 @@ function paint(c,[key,paper,ink,lines,style]) {
     } else {
       text(lines[0],105,74,'51px '+chalk,175);text(lines[1],128,124,'46px '+chalk,191);
     }
-    if(lines[2])text(lines[2],178,216,'bold 71px '+chalk,117);
+    if(lines[2]) {
+      text(lines[2],178,216,'bold 71px '+chalk,117);
+      text(key==='t-local'?'pce':key==='t-shells'?'12 pce':'100 g',53,221,'26px '+chalk,73);
+    }
   }else if(style==='price'){
     text(lines[0],106,75,'bold 31px Arial',181);text(lines[1],148,188,'bold 62px Arial',102);
     c.save();c.translate(238,35);c.rotate(Math.PI/2);hatch(0,0,166,30);c.restore();

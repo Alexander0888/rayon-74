@@ -11,10 +11,18 @@ export function seatPitch(type) {
 }
 
 function pesto(g) {
-  g.copy(kraft,skin.paper,null,0xbb8b58);
-  g.copy(lid,pet.wall);
-  g.copy(paper,skin.label,'sleeve');
-  g.at([0,0,0],[0,Math.PI/2,0],()=>g.copy(sealStrip,skin.label,'band'));
+  if(g.coarse) {
+    g.loft(0,0,0,181,181,-1,[[0,.896,.57],[44,.952],[49,1],[50,.948],[8,.873,.42]],0xbb8b58,skin.paper,7);
+    g.loft(0,0,0,186,186,-1,[[39,1],[50,.98],[51,.92]],0xffffff,pet.wall,7,2);
+    g.loft(0,0,0,146,146,-1,[[51,1],[58.6,.96],[58.6,.91],[51,.86]],0xffffff,pet.edge,5,0);
+    g.wrap('sleeve',0,2,0,82,86,40,.689,0,8);
+    g.label('band',0,51.32,0,184,15);
+  } else {
+    g.copy(kraft,skin.paper,null,0xbb8b58);
+    g.copy(lid,pet.wall);
+    g.copy(paper,skin.label,'sleeve');
+    g.at([0,0,0],[0,Math.PI/2,0],()=>g.copy(sealStrip,skin.label,'band'));
+  }
   g.label('manor',57,51.56,0,34,34);
   g.loft(0,8.42,0,156,156,-1,[[0,1,.51],[12,1.01,.69],[22,.985]],0xb6ab63,skin.food,6);
   for(let i=0;i<44;i++){

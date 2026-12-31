@@ -96,13 +96,18 @@ export function fixedStock(materials) {
       }
     }
     const batch=model.finish('emporter-assortiment',false);
-    const eye=new Vector3(), inverse=new Matrix4();
+    const eye=new Vector3(), vSize=new Vector3(), inverse=new Matrix4();
     for(const mesh of [...batch.children]) {
       const g=mesh.geometry, cut=g.userData.detailOffsets?.[1];
       mesh.computeBoundingBox();
       if(cut)mesh.onBeforeRender=(_renderer,_scene,camera)=>{
         eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse.copy(mesh.matrixWorld).invert());
-        const fine=mesh.boundingBox.distanceToPoint(eye)<2.35*camera.zoom;
+        // Preserve the detailed cut for close-ups even when zooming from
+        // the aisle. Avoid drawing millimetre crimping at a few pixels.
+        const metres=g.boundingBox.getSize(vSize).length();
+        const distance=mesh.boundingBox.distanceToPoint(eye);
+        const pixels=metres*camera.projectionMatrix.elements[5]*_renderer.domElement.height*.5;
+        const fine=distance<.86||pixels>distance*107;
         g.setDrawRange(fine?0:cut,fine?cut:g.index.count-cut);
       };
       if(mesh.material.transparent)mesh.renderOrder=mesh.material===spec.contact?3:7;

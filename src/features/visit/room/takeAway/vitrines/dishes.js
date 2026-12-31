@@ -77,12 +77,13 @@ const sauce = {
   rice: [0xf1dfa2,0xfdeec8,0xe2b762,0xffebc4],
   noodles: [0xc7983d,0xffdc57,0xffe582,0xf0ba34],
   beef: [0x954021,0xbd6129,0x88361a,0xe0ac6e],
+  aigreDoux: [0xb43917,0xf25d3b,0xdd4938,0xf58951],
   chicken: [0x935325,0xb9401c,0xe99627,0xe9b559],
   prawns: [0xe18765,0xffad78,0xff8971,0xfdf0d9],
 };
 
 function dish(g,type) {
-  const black=['rice','noodles','beef','chicken','prawns'].includes(type);
+  const black=['rice','noodles','beef','chicken','aigreDoux','prawns'].includes(type);
   const big=['penne','rigatoni'].includes(type);
   const w=black?164:big?129:107, d=black?132:big?178:147, h=black?43:big?49:44;
   const color=sauce[type], {rng}=g;

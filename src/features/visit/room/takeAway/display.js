@@ -5,6 +5,7 @@ import { Model, cylinder, rounded } from '../../model.js';
 import { takeAwaySurfaces } from './surfaces.js';
 import { sectionPose } from './layout.js';
 import { coldCounter } from './cases.js';
+import { solidPanels } from './vitrines/occlusion.js';
 import { hotStock } from './vitrines/roasts.js';
 import { hotCounter } from './vitrines/heated.js';
 import { canopy, cooking } from './cooking.js';
@@ -129,6 +130,7 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
       stock(node,null,spec,hotStock());
       model=node;
     }
+    if (spec.span || id==='emporter-vitrine-chaude')model.userData.opaquePanels=solidPanels(spec);
     place(id, model, pose, w, d, height, options);
     volumes.push(...fixtureVolumes(spec, pose));
   }

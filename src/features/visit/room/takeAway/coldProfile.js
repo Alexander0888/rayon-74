@@ -125,6 +125,12 @@ export function coldTrim(model, m, section, panel) {
       detail.put(cylinder,m.cream,[at,.572,.082],[.0048,.010,.0048],[halfTurn,0,0]);
     }
   }
+  if(!straight)for(const x of [.093,span-.093]) {
+    bar(m.brushed,x,.535,-.081,.096,.025,.008);
+    detail.rod(m.brushed,[x-.047,.546,.084],[x+.047,.546,.084],.0036);
+    bar(m.satin,x,.564,-.059,.014,.018,.014);
+    detail.put(cylinder,m.satin,[x,.572,.065],[.007,.031,.007],[halfTurn,0,0]);
+  }
   for (const [i, { y, lip }] of saladShelves.entries()) {
     if (!i) continue;
     // Finish the first and last pane on the plane of the mitre itself.

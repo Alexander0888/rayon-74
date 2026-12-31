@@ -11,7 +11,7 @@ export function preparedMeals(stack) {
     stack(j===1?'caponata':'rigatoni',0,4.011,.132+j*.192,j===2?1:2,-.038*Math.sin(1+j));
   }
   for(let i=0;i<3;i++)for(let j=0;j<4;j++){
-    stack(j===3?'prawns':i===0?'beef':'chicken',0,4.178+i*.18,.096+.149*j+.006*Math.sin(i+j),
+    stack(i===0?'beef':i===1?'prawns':'aigreDoux',0,4.178+i*.18,.096+.149*j+.006*Math.sin(i+j),
       j>0&&j!==2?2:1,.052*Math.sin(i+j*2.5));
   }
   for(let i=0;i<2;i++) for(let j=0;j<3;j++){

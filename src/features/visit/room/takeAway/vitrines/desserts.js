@@ -8,10 +8,16 @@ const pot = potMould({height:.071,support:'pot'}, geometry=>geometry);
 
 export function roundPot(g,fill,{width=120,height=71,tape=true,angle=0,print='ticket'}={}) {
   g.at([0,0,0],[0,0,0],()=>{
-    g.copy(pot.plastic,pet.wall);
-    g.copy(pot.label,skin.label,print);
+    if(g.coarse) {
+      g.loft(0,0,0,120,120,-1,[[0,.804],[60,.966],[64,1],[71,.941]],0xffffff,pet.wall,4);
+      g.wrap(print,0,3,0,50.5,57.5,57,1.04,0,8);
+    } else {
+      g.copy(pot.plastic,pet.wall);
+      g.copy(pot.label,skin.label,print);
+    }
     if(tape) g.at([0,0,0],[0,angle,0],()=>{
-      g.copy(pot.strip,skin.label,'band');
+      if(g.coarse)g.label('band',0,67.94,0,117,15);
+      else g.copy(pot.strip,skin.label,'band');
       g.label('manor',0,68.15,0,32,32);
     });
     fill();
@@ -101,10 +107,10 @@ export const desserts = {
 
 export function sweets(stack) {
   for(let i=0;i<4;i++) {
-    stack(i%2?'beef':'chicken',0,4.719,.102+i*.147,1,.058*Math.sin(1+i));
+    stack('chicken',0,4.719,.102+i*.147,1,.058*Math.sin(1+i));
     stack('rolls',1,4.483,.478+i*.14,i%2===0?2:1,.042*Math.cos(i));
   }
-  stack('prawns',0,4.898,.142,1,1.42);
+  stack('beef',0,4.898,.142,1,1.42);
   for(let i=0;i<3;i++)for(let j=0;j<4;j++){
     if(i===2&&j===3)continue;
     stack(i<2&&j!==2?'framboise':'vanille',0,5.054+i*.144,.101+j*.145+.009*Math.cos(i+j),
