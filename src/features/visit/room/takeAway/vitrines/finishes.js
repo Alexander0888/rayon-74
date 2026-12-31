@@ -180,5 +180,5 @@ export function counterMaterials(stock,shared) {
   const inscription=stock.material({map,roughness:.58,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.29});
   const hot = { solid:stockMaterial(stock,map,false,true,spice(stock)),
     clear:stockMaterial(stock,null,true,true), contact };
-  return { inscription, hot, solid:stockMaterial(stock,map,false,false), clear:stockMaterial(stock,null,true,false), contact };
+  return { inscription, hot, stand:shared.glass, solid:stockMaterial(stock,map,false,false), clear:stockMaterial(stock,null,true,false), contact };
 }

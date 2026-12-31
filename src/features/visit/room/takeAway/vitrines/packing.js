@@ -5,7 +5,7 @@ import { pet, skin } from './shapes.js';
 export function tray(g,w,d,h,r,base,color=0x1b1920,kind=skin.black) {
   const {loft,coarse}=g;
   const n=r<0 ? 7 : 3;
-  loft(0,0,0,w,d,r,coarse ? [[0,.825,.66],[base,.98],[base,.89,.67]] :
+  loft(0,0,0,w,d,r,coarse ? [[0,.80,.66],[base,1],[base,.89,.67]] :
     [[0,.80,.52],[1,.846,.72],[base-3,.936,.84],[base-2,.989,1.2],
       [base,1,1.02],[base+.4,.954,.9],[base-1,.923,.6],[3,.796,.46]],
     color,kind,n);

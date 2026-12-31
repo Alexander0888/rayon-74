@@ -44,6 +44,18 @@ function template(type,variant=0) {
   return {solid,clear,box,blocker:b.solid};
 }
 
+// The rear piles are too far back to support the upright packets. A
+// folded acrylic easel sits behind each one, clear of the next stack.
+function easel(root,pack,spec,item,y) {
+  const id='emporter-appui-'+item.index;
+  const stand=root.part(id);
+  pack.part(id).box(spec.stand,[0,-.00125,-.004],[.064,.0025,.074]);
+  const joint=new Vector3(0,-.002,-.026).applyMatrix4(pack.matrix);
+  const height=joint.y-y-.002;
+  stand.box(spec.stand,[joint.x,y+.002+height/2,joint.z],[.046,height,.002],[0,item.yaw,0]);
+  stand.box(spec.stand,[joint.x,y+.001,joint.z],[.064,.002,.018],[0,item.yaw,0]);
+}
+
 // One template per shape across returns, with no dependence on the salad
 // editor, its order of IDs or its current layout.
 export function fixedStock(materials) {
@@ -88,6 +100,7 @@ export function fixedStock(materials) {
         const mat=rotation.clone().setPosition(px,py,z).premultiply(shelf.matrix);
         const name=item.top?'emporter-'+type:'vitrine-'+type+'-'+item.index+'-'+layer;
         const pack=new Model(model.batches,mat,name);
+        if(tilt)easel(model,pack,spec,item,foot);
         const light=item.tone*(layer<item.count-1?.88:1);
         const value=Math.round(light*255)*0x010101;
         pack.put(part.solid,spec.solid,[0,0,0],undefined,undefined,value);

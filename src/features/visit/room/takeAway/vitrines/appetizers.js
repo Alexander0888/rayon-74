@@ -82,10 +82,14 @@ function burgers(g,type) {
     g.loft(x,18,z,41,41,-1,[[0,.88,.72],[4,1],[11,.84,1.1],[15,.55,1.14],[16,.24,1.1]],
       red?0xcf5434:0xf1ad54,skin.toast,4);
     if(!g.coarse) for(let i=0;i<24;i++) {
-      const a=g.rng()*6.283,t=g.rng()*.92;
-      const top=34.59-4.9*t*t;
-      const xx=x+t*18*Math.cos(a),zz=z+t*18*Math.sin(a);
-      g.rod([xx-1.53,top,zz],[xx+1.02,top+.24,zz+1.31],1.38,0xffdf9f,skin.food,1);
+      const a=i*2.39996+g.rng()*.39,t=Math.sqrt((i+.4)/24)*.794;
+      // Follow the curved bun surface and orient each seed in its tangent plane.
+      const dy=t<.24?0:t<.55?(t-.24)/.31:1+4*(t-.55)/.29;
+      const slope=t<.24?0:t<.55?.156:.592;
+      const r=t*20.5;
+      g.at([x+r*Math.cos(a),34.14-dy,z+r*Math.sin(a)],[0,-a,-slope,'YXZ'],()=>{
+        g.at([0,0,0],[0,g.rng()*Math.PI,0],()=>g.bead(0,0,0,2.92,.85,1.31,0xffdfa3,skin.food,2));
+      });
     }
   }
   g.label(type,0,38.9,-30,86,37);

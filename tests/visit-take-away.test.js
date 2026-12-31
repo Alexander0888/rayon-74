@@ -300,6 +300,61 @@ test('all fixed packets bear on a deck or lid, fit the mitres and clear the actu
   editor.dispose();
 });
 
+test('tilted sets bear on the same edge at both distances and lean against supported acrylic',()=>{
+  const {room,editor}=scene(.60);
+  const section=room.takeAway.cases[2], records=coldStock(section);
+  const {node}=editor.entries.get(section.id);
+  const vertices=new Vector3(), frame=new Matrix4(), local=new Matrix4();
+  const upright=new Map(records.filter(p=>p.tilt).map(p=>[p.index,{
+    item:p,near:Infinity, far:Infinity, back:new Matrix4(), stand:[], type:p.type,
+  }]));
+  node.traverse(mesh=>{
+    mesh.userData.parts?.forEach((name,i)=>{
+      const index=Number(name.split('-').at(-1));
+      mesh.getMatrixAt(i,frame);
+      if(name.startsWith('emporter-appui-')) {
+        upright.get(index).stand.push(frame.clone());
+        return;
+      }
+      const m=name.match(/^vitrine-\w+-(\d+)-0$/);
+      if(!m||!upright.has(+m[1]))return;
+      const set=upright.get(+m[1]);
+      set.back.copy(frame);
+      const {attributes,index:indices,userData:{detailOffsets}}=mesh.geometry;
+      for(let j=0;j<indices.count;j++){
+        vertices.fromBufferAttribute(attributes.position,indices.getX(j)).applyMatrix4(frame);
+        const k=j<detailOffsets[1]?'near':'far';
+        set[k]=Math.min(set[k],vertices.y);
+      }
+    });
+  });
+  assert.equal(upright.size,12);
+  for(const set of upright.values()){
+    near(set.near,saladShelves[3].y);
+    near(set.far,saladShelves[3].y);
+    assert.equal(set.stand.length,3);
+    const [plate,leg,foot]=set.stand;
+    // Face of the acrylic touches the underside of the box.
+    local.copy(set.back).invert().multiply(plate);
+    for(const x of [-.5,.5])for(const z of [-.5,.5]){
+      vertices.set(x,.5,z).applyMatrix4(local);
+      near(vertices.y,0);
+      assert.ok(Math.abs(vertices.x)<.043&&Math.abs(vertices.z)<.058);
+    }
+    near(new Vector3(0,-.5,0).applyMatrix4(foot).y,saladShelves[3].y);
+    // Compare each Float32 transform to the shared seat separately.
+    near(new Vector3(0,.5,0).applyMatrix4(foot).y,saladShelves[3].y+.002);
+    near(new Vector3(0,-.5,0).applyMatrix4(leg).y,saladShelves[3].y+.002);
+    vertices.set(0,.5,0).applyMatrix4(leg).applyMatrix4(local.copy(plate).invert());
+    assert.ok(vertices.y>-.51&&vertices.y<.5&&Math.abs(vertices.z)<.5);
+    const rear=records.find(p=>!p.tilt&&p.tier===3&&p.x===set.item.x);
+    assert.ok(rear);
+    const d=section.offset-foot.elements[14];
+    assert.ok(d+.011<rear.depth-.076);
+  }
+  editor.dispose();
+});
+
 test('the cold glazing, light strips and grille reach both mitres without duplicate trim at 3050 mm',()=>{
   const {room,editor}=scene(.6);
   const point=new Vector3(),matrix=new Matrix4();
