@@ -244,6 +244,137 @@ test('closed packs replace all seven gauges and leave every possible editor posi
   editor.dispose();
 });
 
+test('all fixed packets bear on a deck or lid, fit the mitres and clear the actual depth of the rails', ()=>{
+  const {room,editor}=scene(.6);
+  const probe=new Raycaster(), column=new Vector3(0,-1,0);
+  const types=new Set();
+  for(const s of room.takeAway.cases) {
+    const {node,proxy}=editor.entries.get(s.id);
+    const items=coldStock(s);
+    const packs=readStock(node,s,items);
+    const metal=proxy.children.filter(mesh=>mesh.material.customProgramCacheKey()==='takeaway-shelf');
+    assert.equal(metal.length,1);
+    for(const [i,p] of packs.entries()) {
+      const {min,max}=p.box;
+      const {tier,x,depth,type}=p.item;
+      types.add(type);
+      assert.ok(p.opaque,type);
+      assert.equal(p.clear,!['gazpacho','courgette'].includes(type),type);
+      const ledge=saladShelves[tier];
+      assert.ok(min.z>=ledge.front-1e-6&&max.z<=ledge.back+1e-6,type);
+      assert.ok(min.x>=0&&max.x<=s.span,type);
+      // For the projecting neck of a bottle or tall carton the available
+      // support is restricted to the deck in front of the very first rail.
+      if(max.y>ledge.y+ledge.clearance) {
+        assert.equal(tier,0);
+        assert.ok(max.z<saladShelves[1].lip-caseProfile.nose-.002);
+        assert.ok(max.y<saladShelves[2].y-caseProfile.priceRail);
+      }
+      if (p.layer) {
+        const lower=packs.find(q=>q.item===p.item&&q.layer===p.layer-1);
+        near(min.y,lower.box.max.y);
+      } else {
+        near(min.y,ledge.y);
+        const origin=new Vector3(x-s.span/2-s.shift,ledge.y+.008,s.offset-depth).applyMatrix4(node.matrixWorld);
+        probe.set(origin,column);
+        const first=probe.intersectObjects(metal,false)[0];
+        assert.ok(first);
+        near(first.distance,.008);
+      }
+      for(const other of packs.slice(i+1)) {
+        if(p.item===other.item||p.layer||other.layer||tier!==other.item.tier) continue;
+        const {min:a,max:b}=other.box;
+        assert.ok(Math.max(a.x-max.x,min.x-b.x,a.z-max.z,min.z-b.z)>.00045,
+          s.id+' '+type+' / '+other.item.type);
+      }
+    }
+  }
+  for(const type of ['chestnut','cheese','canape','salmon','bio','escargot','beef','tree','noodles',
+    'kiwi','pineapple','strawberry','crumble','coulis','prune','apple','mango','orange','soup',
+    'courgette','gazpacho','pagnotto','panini','trancheRose','wrap','slaw'])assert.ok(types.has(type),type);
+  editor.dispose();
+});
+
+test('the cold glazing, light strips and grille reach both mitres without duplicate trim at 3050 mm',()=>{
+  const {room,editor}=scene(.6);
+  const point=new Vector3(),matrix=new Matrix4();
+  for(const s of room.takeAway.cases){
+    const {node}=editor.entries.get(s.id);
+    const targets=[
+      ['takeaway-clear',caseProfile.glass.front,caseProfile.glass.top],
+      ...saladShelves.slice(1).map(l=>['takeaway-clear',l.lip-.002,l.y+.044]),
+      ['takeaway-glass-rim',-.0785,.7155],
+      ['takeaway-ticket-rail',-.035,.5552],
+    ];
+    const anchors=new Set();
+    const posts=[];
+    let grilles=0;
+    node.traverse(mesh=>{
+      if(!mesh.isInstancedMesh)return;
+      const program=mesh.material.customProgramCacheKey();
+      const p=mesh.geometry.attributes.position;
+      const glass=targets.filter(t=>t[0]===program);
+      for(let i=0;i<mesh.count;i++) {
+        mesh.getMatrixAt(i,matrix);
+        if(program==='takeaway-brushed'&&mesh.geometry.type==='ExtrudeGeometry')grilles++;
+        if(program==='takeaway-brushed'&&mesh.geometry.type==='BoxGeometry'&&
+           Math.abs(matrix.elements[13]-.635)<1e-6)posts.push(matrix.elements[12]+s.span/2+s.shift);
+        if(!glass.length)continue;
+        for(let k=0;k<p.count;k++) {
+          point.fromBufferAttribute(p,k).applyMatrix4(matrix);
+          const x=point.x+s.span/2+s.shift,d=s.offset-point.z;
+          for(const target of glass) {
+            const [,z,y]=target;
+            if(Math.abs(y-point.y)>1e-6||Math.abs(d-z)>1e-6)continue;
+            if(Math.abs(x-s.a*d)<1e-6)anchors.add('l'+z);
+            if(Math.abs(x-s.span+s.b*d)<1e-6)anchors.add('r'+z);
+          }
+        }
+      }
+    });
+    for(const [,z] of targets)for(const side of ['l','r'])assert.ok(anchors.has(side+z),s.id+side+z);
+    assert.equal(grilles,Math.floor((s.span-(s.a+s.b)*caseProfile.grille[1])/.0135));
+    assert.equal(posts.length,s.id==='traiteur'?5:1);
+    if(s.id==='traiteur')panelJoints.forEach((u,i)=>near(posts[i],u));
+  }
+  editor.dispose();
+});
+
+test('the pot and the tilted lid occupy a single protected spot above Conveniences',()=>{
+  const {room,editor,space}=scene(.6);
+  const s=room.takeAway.cases.at(-1);
+  const {node}=editor.entries.get(s.id);
+  const top=s.hitBoxes.filter(b=>b.base===caseProfile.height);
+  assert.equal(top.length,1);
+  const [guard]=top;
+  let count=0;
+  const box=new Box3(), matrix=new Matrix4(),point=new Vector3();
+  node.traverse(mesh=>{
+    mesh.userData.parts?.forEach((key,index)=>{
+      if(key!=='emporter-casserole')return;
+      count++;
+      mesh.getMatrixAt(index,matrix);
+      const p=mesh.geometry.attributes.position;
+      for(let j=0;j<p.count;j++)box.expandByPoint(point.fromBufferAttribute(p,j).applyMatrix4(matrix));
+    });
+  });
+  assert.equal(count,2);
+  near(box.min.y,caseProfile.height);
+  assert.ok(box.max.y>1.96&&box.max.y<guard.height);
+  assert.ok(box.min.x>guard.x-guard.w/2&&box.max.x<guard.x+guard.w/2);
+  assert.ok(box.min.z>guard.z-guard.d/2&&box.max.z<guard.z+guard.d/2);
+  assert.ok(s.offset-box.max.z>caseProfile.fascia&&s.offset-box.min.z<caseProfile.rear);
+  const at=(z,y)=>new Vector3(guard.x,y,z).applyMatrix4(node.matrixWorld);
+  assert.ok(!space.path(at(.7,1.83),at(-.65,1.83)));
+  assert.ok(space.clear(at(guard.z,2.14)));
+  assert.ok(!space.clear(at(s.offset-.24,.75)));
+  const bounds=box.applyMatrix4(node.matrixWorld);
+  for(const id of ['emporter-bac','emporter-preparation','emporter-presse-agrumes']) {
+    assert.ok(!bounds.intersectsBox(new Box3().setFromObject(editor.entries.get(id).node)),id);
+  }
+  editor.dispose();
+});
+
 test('the lowered cabinet can be flown over while the tiled return stays solid past the juicer', () => {
   for (const pitch of pitches) {
     const { room, space, editor, at } = scene(pitch);
@@ -297,10 +428,11 @@ test('walk both ways past the column, bevels and bin with the actual desktop and
   for (const pitch of pitches) {
     const { room, editor, space, at, labels } = scene(pitch);
     const applied=[];
-    editor.entries.get('traiteur').node.traverse(m=>{
+    for (const s of room.takeAway.cases)editor.entries.get(s.id).node.traverse(m=>{
       if(m.geometry?.userData.sign)applied.push(m.geometry.userData.sign);
     });
-    assert.deepEqual([labels[0],...applied,...labels.slice(1)], ['Plats cuisinés', 'Plats cuisinés', 'Desserts', 'Conveniences']);
+    assert.deepEqual(labels,[]);
+    assert.deepEqual(applied, ['Plats cuisinés', 'Plats cuisinés', 'Desserts', 'Conveniences']);
     const { proxy } = editor.entries.get('traiteur');
     assert.ok(proxy.children.some(mesh => mesh.userData.parts?.includes('salades') && mesh.geometry.type === 'ExtrudeGeometry'));
     const path = [[-1.79, 2.81], [-1.59, .30], [-.74, -.54], [.37, -.78], [6.10, -.78],

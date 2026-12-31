@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
-import { coldTrim, finishedRun, linedProfile } from './coldProfile.js';
+import { coldTrim, oakRun, seamsFor } from './coldProfile.js';
 import { menuRails } from './vitrines/tickets.js';
 import { saladSign, counterSign } from './saladSign.js';
 import { Model, plane } from '../../model.js';
@@ -53,6 +53,12 @@ function slopingEnd(model, m, x) {
   g.setAttribute('position', new Float32BufferAttribute([0,1,2,0,2,3,0,3,4].flatMap(i => v[i]), 3));
   g.computeVertexNormals();
   side.put(g, m.endPanel, [0,0,0]);
+  const dir=Math.sign(x);
+  side.box(m.planks,[dir*.004,.285,-.466],[1.026,.389,.009],[0,Math.PI/2,0]);
+  side.box(m.cap,[dir*.004,.488,-.466],[1.026,.016,.009],[0,Math.PI/2,0]);
+  side.box(m.frame,[0,.512,-.448],[.017,.03,1.05]);
+  side.rod(m.frame,v[0],v[4],.008);
+  side.rod(m.frame,v[1],v[2],.011);
   side.rod(m.frame, v[3], v[4], .013);
   side.rod(m.frame, v[2], v[3], .011);
 }
@@ -89,86 +95,42 @@ function baskets(model, m) {
 
 export function coldCounter(m, section) {
   const model = new Model();
-  const { id, span, a, b, label, shift, offset } = section;
-  const { rear, height, fascia, underside, bumper, glass, grille, shelfThickness } = caseProfile;
-  const bay = model.part(id).child([-shift, 0, offset]);
-  const { slab: panel, finish } = profile(bay, section);
-  const slab = linedProfile(panel, m, section);
-  const detailed = finishedRun(section);
-  const straight = id === 'traiteur';
-  const half = span / 2;
-  const seams = straight ? panelJoints : [half];
-  function strip(mat, y, h, t, d) {
-    // Fit both rear corners of each rail to the mitre.
-    const back = t + d / 2;
-    const start = detailed || a * back;
-    const end = span - b * back;
-    if (end > start) bay.box(mat, [(start + end) / 2 - half, y, -t], [end - start - .004, h, d]);
-  }
-  slab(m.frame, 0, .09, 0, rear);
-  slab(m.wood, .09, .465, -.048, rear);
-  slab(m.steel, .465, .492, -bumper, rear);
-  slab(m.wood, .492, .519, -.08, rear);
-  slab(m.shelf, .519, saladShelves[0].y, saladShelves[0].lip, rear);
-  // The back steps forward above the second shelf. Each shelf overlaps
-  // the two adjacent liner edges, so the deck remains solid at the step.
-  saladShelves.forEach(({ y, liner }, i) => {
-    const next = saladShelves[i + 1];
-    slab(m.backPanel, y, next ? next.y - shelfThickness : caseProfile.diffuser, liner, rear);
+  const { id, span, b, label, shift, offset } = section;
+  const { rear, height, fascia, underside, bumper, glass, shelfThickness } = caseProfile;
+  const bay = model.part(id).child([-shift,0,offset]);
+  const { slab, finish } = profile(bay, section);
+  const half=span/2;
+
+  slab(m.frame,0,.09,0,rear);
+  oakRun(slab,section,m.planks,.09,.465,-.048,rear);
+  slab(m.brushed,.465,.492,-bumper,rear);
+  oakRun(slab,section,m.planks,.492,.519,-.08,rear);
+  slab(m.deck,.519,saladShelves[0].y,saladShelves[0].lip,rear);
+  saladShelves.forEach(({y,liner,lip},i)=>{
+    const next=saladShelves[i+1];
+    if(i)slab(m.deck,y-shelfThickness,y,lip,rear);
+    slab(m.liner,y,next?next.y-shelfThickness:caseProfile.diffuser,liner,rear);
   });
-  slab(m.backPanel, caseProfile.diffuser, underside, fascia + .012, rear);
-  slab(m.frame, caseProfile.diffuser, caseProfile.diffuser + .004, fascia, fascia + .012);
-  slab(m.wood, underside, height, fascia, rear);
-  strip(m.satin, .488, .006, -bumper + .001, .002);
-  strip(m.cool, caseProfile.diffuser - .0005, .001, fascia + .056, .032);
-  strip(m.frame, .557, .004, (grille[0] + grille[1]) / 2, grille[1] - grille[0]);
-  const slots = Math.floor((span - detailed - .06) / .018);
-  for (let i = 0; i < slots; i++) {
-    bay.box(m.satin, [detailed / 2 + (i - (slots - 1) / 2) * .018, .56, -(grille[0] + grille[1]) / 2], [.006, .004, .041]);
-  }
-  slab(m.glass, .555, glass.top, glass.front, glass.back);
-  strip(m.steel, glass.top, .005, glass.front + .005, .011);
-  for (let i = 1; i < saladShelves.length; i++) {
-    const { y, lip } = saladShelves[i];
-    slab(m.shelf, y - shelfThickness, y, lip, rear);
-    const rearEdge = lip + .0085;
-    let start = a * rearEdge + .002;
-    for (const end of [...seams, span - b * rearEdge - .002]) {
-      if (end > detailed) bay.box(m.steel, [(start + end) / 2 - half, y - .016, -lip],
-        [end - start - .004, caseProfile.priceRail, .017]);
-      start = end;
-    }
-    strip(m.cool, y - .030, .008, lip + .037, .029);
-    strip(m.glass, y + .022, .044, lip + .001, .006);
-    strip(m.frame, y + .044, .003, lip + .001, .006);
-  }
-  coldTrim(bay, m, section, panel);
+  slab(m.liner,caseProfile.diffuser,underside,fascia+.012,rear);
+  slab(m.frame,caseProfile.diffuser,caseProfile.diffuser+.004,fascia,fascia+.012);
+  oakRun(slab,section,m.cap,underside,height,fascia,rear);
+  slab(m.pane,.555,glass.top,glass.front,glass.back);
+  coldTrim(bay,m,section,slab);
   finish();
-  for (const u of seams) {
-    bay.box(m.frame, [u - half, .274, .048], [.004, .37, .002]);
-    if (u <= detailed) continue;
-    bay.box(m.steel, [u - half, .635, -glass.front - .005], [.006, .16, .015]);
-    bay.box(m.satin, [u - half, .54, .068], [.102, .015, .008]);
-  }
-  if (straight || label) {
-    for (const u of straight ? [.72, 3.23, 5.69] : [span * .3]) {
-      if (u < detailed) continue;
-      bay.box(m.satin, [u - half, .387, .05], [.128, .099, .006]);
-      bay.box(m.frame, [u - half, .382, .054], [.069, .031, .005]);
-    }
+  for(const x of seamsFor(section)) {
+    bay.box(m.frame,[x-half,.274,.048],[.004,.37,.002]);
   }
   menuRails(bay.child([-half,0,0]), m, id);
-  if (straight) {
+  if (id==='traiteur') {
     for (const { id: key, text, from, to } of counterLabels) {
       const centre = [(from + to) / 2 - half, (height+underside)/2, -fascia + .002];
       if (key === 'salades') saladSign(bay.part(key), m.lettering, centre);
-      else if (key==='plats') counterSign(bay,m.lettering,text,centre);
-      else m.letters(bay.part(key), text, centre, text.length * .068, .128, 'wood');
+      else counterSign(bay,m.lettering,text,centre);
     }
     const display = bay.child([-half, 0, 0]);
     baskets(display.part('emporter-paniers'), m);
   } else if (label) {
-    m.letters(bay, label, [(a - b) * fascia / 2, (height+underside)/2, -fascia + .002], label.length * .066, .128, 'wood');
+    counterSign(bay,m.lettering,label,[b?-.24:.24,(height+underside)/2,-fascia+.002]);
     slopingEnd(bay, m, (b ? -1 : 1) * (half + .002));
   }
   return model;

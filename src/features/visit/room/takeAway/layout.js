@@ -1,4 +1,5 @@
 import { worldOffset } from '../../floorGeometry.js';
+import { attachments } from './vitrines/attachments.js';
 import { caseProfile, saladShelves } from './shelves.js';
 
 // Fixed cabinet sizes estimated from the two returns and front panel joints.
@@ -69,6 +70,7 @@ function counter(id, from, to, miterLeft, miterRight, label) {
       hitBoxes.push({ ...volume(front, .72 + i * band, .72 + (i + 1) * band), x, w: .03 });
     }
   }
+  hitBoxes.push(...attachments(id,w,shift,offset,height));
   return {
     id, from, to, turn, span: w, a, b, label, offset, shift,
     u: u + shift * Math.cos(turn) - offset * Math.sin(turn),

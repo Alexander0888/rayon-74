@@ -104,6 +104,10 @@ export function coldFinishes(stock, shared) {
       + min(totalSpecular,vec3(.18))*.28)*shadow;
   `);
   return {
+    endPanel: finish(stock,'black-end',{color:0x201e21,side:DoubleSide,roughness:.24},reflections+`
+      float light = .39 + .53*satin + .57*hot + .34*cool;
+      outgoingLight = vec3(.011,.010,.013)*light + .044*grazing + .12*min(totalSpecular,vec3(.24));
+    `),
     wire: finish(stock, 'enamel', {color:0x1f1a18,roughness:.26,metalness:.55}, `
       float rim = pow(max(0.,mirror.y),16.);
       float gleam = 1.-smoothstep(.0,.070+fwidth(mirror.z),abs(mirror.z-.47));

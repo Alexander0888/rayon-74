@@ -23,51 +23,63 @@ function opening() {
 }
 const vent = opening();
 
-export function finishedRun({ id, span }) {
-  if (id === 'traiteur') return span;
-  if (id === 'emporter-angle-salades') return span;
-  return 0;
+export function seamsFor({id,span}) {
+  if(id==='traiteur')return panelJoints;
+  if(id==='emporter-conveniences')return [.55];
+  if(id==='emporter-plats-cote')return [1.25];
+  return [span/2];
 }
 
-// Split the long refrigerated case only on a real joint. The next bay
-// and the return retain their 01 materials until their own review.
-export function linedProfile(panel, m, section) {
-  const end = finishedRun(section);
-  if (!end) return panel;
-  return (mat, low, high, front, back, from, to) => {
-    let facing = mat;
-    if (mat === m.wood) facing = low >= 1 ? m.cap : m.planks;
-    if (mat === m.backPanel) facing = m.liner;
-    if (mat === m.shelf) facing = m.deck;
-    if (mat === m.steel) facing = m.brushed;
-    if (mat === m.glass) facing = m.pane;
-    if (mat === facing || from >= end) return panel(mat, low, high, front, back, from, to);
-    const right = to ?? section.span;
-    let left = from;
-    for (const joint of panelJoints) {
-      if (mat !== m.wood || joint <= (left ?? 0) || joint >= Math.min(end, right)) continue;
-      panel(facing, low, high, front, back, left, joint, left === panelJoints[0]);
-      left = joint;
-    }
-    panel(facing, low, high, front, back, left, right > end ? end : to, mat === m.wood && section.id !== 'traiteur');
-    if (right > end) panel(mat, low, high, front, back, end, to);
-  };
+// Only the wooden elements are split into boards. The other materials
+// follow one continuous cross-section from one mitre to the next.
+export function oakRun(panel,section,material,y0,y1,front,back) {
+  let left;
+  const seams=seamsFor(section);
+  for(const [i,u] of [...seams,undefined].entries()){
+    panel(material,y0,y1,front,back,left,u,i%2===1);
+    left=u;
+  }
 }
+
+function controller(model,m,x,value) {
+  const meter=model.part('emporter-afficheur').child([x,.395,.05]);
+  meter.box(m.satin,[0,.001,0],[.089,.087,.005]);
+  meter.box(m.frame,[0,0,.005],[.095,.036,.011]);
+  meter.box(m.charcoal,[-.009,0,.011],[.052,.026,.004]);
+  const segments=[[0,7,6,1.1],[3.6,3.55,1.1,6.2],[3.6,-3.55,1.1,6.2],
+    [0,-7,6,1.1],[-3.6,-3.55,1.1,6.2],[-3.6,3.55,1.1,6.2],[0,0,6,1.1]];
+  for(const [i,digit] of value.split('').entries()){
+    const lit=['012345','12','01643','01236','5612','05623','056234','012','0123456','012356'][digit];
+    for(const k of lit){
+      const [u,v,w,h]=segments[k];
+      meter.box(m.cool,[(u-16+13*i)*.001,v*.001,.0132],[w*.001,h*.001,.0007]);
+    }
+  }
+  meter.box(m.cool,[-.0098,-.006,.0132],[.0014,.0014,.0007]);
+  for(const [dx,dy] of [[.029,.007],[.029,-.007],[-.041,0]]) {
+    meter.box(m.satin,[dx,dy,.0107],[.006,.003,.001]);
+  }
+  meter.put(cylinder,m.brushed,[.087,-.001,.004],[.014,.013,.014],[halfTurn,0,0]);
+  meter.put(cylinder,m.frame,[.087,-.001,.011],[.007,.005,.007],[halfTurn,0,0]);
+}
+
+const displays={
+  traiteur:[[.72,'24'],[3.23,'13'],[5.69,'25']],
+  'emporter-angle-desserts':[[.68,'26']],
+  'emporter-conveniences':[[.71,'29']],
+};
 
 // Coordinates here are measured from the beginning of the current run.
 // Cut each end on the true mitre, including the bevel at the left corner.
 export function coldTrim(model, m, section, panel) {
   const { a, b, span } = section;
-  const end = finishedRun(section);
-  if (!end) return;
   const { glass, grille, bumper, fascia, underside, diffuser } = caseProfile;
   const glassCenter = (glass.front + glass.back) / 2;
   const straight = section.id === 'traiteur';
   const detail = model.child([-span / 2,0,0]);
-  const joints = straight ? panelJoints.filter(u => u <= end) : [span / 2];
-  const last = d => end === span ? span - b * d : end;
-  const strip = (mat, y, h, d, thickness) =>
-    panel(mat, y - h/2, y + h/2, d - thickness/2, d + thickness/2, undefined, end === span ? undefined : end);
+  const joints=seamsFor(section);
+  const last=d=>span-b*d;
+  const strip=(mat,y,h,d,thickness)=>panel(mat,y-h/2,y+h/2,d-thickness/2,d+thickness/2);
   const bar = (mat, x, y, d, w, h, depth, tint) =>
     detail.box(mat, [x,y,-d], [w,h,depth], undefined, tint);
 
@@ -103,7 +115,6 @@ export function coldTrim(model, m, section, panel) {
     bar(m.brushed,u,.635,glassCenter,.003,.16,.012);
     for (const side of [-1,1]) {
       const at = u + side*.068;
-      if (at > end) continue;
       bar(m.brushed,at,.535,-.081,.100,.025,.008,0xd6c9ad);
       bar(m.brushed,at,.536,-.084,.022,.027,.007,0xd8ceb6);
       detail.rod(m.brushed,[at-.049,.546,.084],[at+.049,.546,.084],.0036);
@@ -114,39 +125,38 @@ export function coldTrim(model, m, section, panel) {
   }
   for (const [i, { y, lip }] of saladShelves.entries()) {
     if (!i) continue;
-    let start = a*(lip+.02)+.001;
-    const stops = joints.slice();
-    if (end === span) stops.push(last(lip+.02)-.001);
-    for (const to of stops) {
-      const x = (start+to)/2, width = to-start-.005;
-      bar(m.rail,x,y-.016,lip,width,.034,.017);
-      bar(m.brushed,x,y-.0009,lip-.0086,width,.0018,.001);
-      bar(m.brushed,x,y-.030,lip-.0086,width,.0015,.001);
-      bar(m.brushed,x,y-.0327,lip-.0082,width,.0006,.0016);
-      bar(m.pane,x,y+.022,lip+.001,width-.001,.044,.006);
-      bar(m.edge,x,y+.044,lip+.001,width,.003,.006);
-      for (const side of [-1,1]) {
-        const seam = x+side*width/2;
-        bar(m.edge,seam,y+.022,lip+.001,.0015,.043,.0064);
-        bar(m.frame,seam,y-.016,lip,.0022,.034,.017);
+    // Finish the first and last pane on the plane of the mitre itself.
+    // Only the internal mechanical joints have a narrow silicone joint.
+    const stops = [undefined,...joints,undefined];
+    for (let i=0;i<stops.length-1;i++) {
+      const start=stops[i]===undefined ? undefined : stops[i]+.0025;
+      const end=stops[i+1]===undefined ? undefined : stops[i+1]-.0025;
+      function rail(mat,h,thick,d,width) {
+        panel(mat,h-thick/2,h+thick/2,d-width/2,d+width/2,start,end);
       }
-      for (let bolt=start+.073; bolt<to-.035; bolt+=.41) {
+      rail(m.rail,y-.016,.034,lip,.017);
+      rail(m.brushed,y-.0009,.0018,lip-.0086,.001);
+      rail(m.brushed,y-.030,.0015,lip-.0086,.001);
+      rail(m.brushed,y-.0327,.0006,lip-.0082,.0016);
+      rail(m.pane,y+.022,.044,lip+.001,.006);
+      rail(m.edge,y+.044,.003,lip+.001,.006);
+      rail(m.cool,y-.030,.008,lip+.037,.029);
+      const left=start??a*(lip+.009);
+      const right=end??span-b*(lip+.009);
+      for(const [dir,x] of [[1,left],[-1,right]]){
+        bar(m.edge,x+dir*.0009,y+.022,lip+.001,.0015,.043,.0064);
+        bar(m.frame,x+dir*.00112,y-.016,lip,.0022,.034,.017);
+      }
+      for(let bolt=left+.073; bolt<right-.035; bolt+=.41) {
         detail.put(cylinder,m.brushed,[bolt,y-.010,-lip+.0086],[.002,.001,.002],[halfTurn,0,0]);
       }
-      // The back of the light is deeper than the glass. Its two ends
-      // must clear the cut even where the mitre narrows the shelf.
-      const rear = lip + .037 + .029 / 2;
-      const left = Math.max(start + .0105, a * rear + .001);
-      const right = Math.min(to - .0105, span - b * rear - .001);
-      bar(m.cool,(left+right)/2,y-.030,lip+.037,right-left,.008,.029);
-      start=to;
     }
   }
 
-  if (!straight) return;
+  for(const [x,value] of displays[section.id]??[])controller(detail,m,x,value);
   for (const u of joints) {
     // Each pair of slotted rails follows the depth of its liner.
-    const x = u + (u === panelJoints[0] || u === end ? -.016 : .016);
+    const x = u + (u === panelJoints[0] || u === panelJoints.at(-1) ? -.016 : .016);
     for (const [i, { y, liner }] of saladShelves.entries()) {
       const next = saladShelves[i+1]?.y;
       const bottom = y+.001, top = next ? next-caseProfile.shelfThickness-.001 : diffuser;
@@ -158,26 +168,13 @@ export function coldTrim(model, m, section, panel) {
     for (const side of [-1,1]) {
       const z = .006-saladShelves[3].liner;
       const ax = x+.054*side;
-      if (ax > end) continue;
+      if (ax-.017<a*.92||ax+.017>span-b*.92) continue;
       bar(m.frame,ax,diffuser-.068,-z,.032,.063,.012);
       for (const s of [-1,1]) detail.put(cylinder,m.frame,[ax,diffuser-.068+s*.031,z],[.016,.012,.016],[halfTurn,0,0]);
     }
   }
 
-  for (const panelX of [.72,3.23,5.69]) {
-  bar(m.satin,panelX,.396,-.050,.089,.087,.005);
-  bar(m.frame,panelX,.395,-.055,.095,.036,.011);
-  bar(m.charcoal,panelX-.009,.395,-.061,.052,.026,.004);
-  for (const sign of [-1,1]) bar(m.cool,panelX-.009+sign*.014,.394,-.0632,.006,.0013,.0008);
-  for (const [x,y,w,h] of [[0,0,.006,.001], [0,-.007,.006,.001],[-.0035,-.0035,.001,.008],[.0035,.0005,.001,.016]]) {
-    bar(m.cool,panelX-.009+x,.398+y,-.0632,w,h,.0008);
-  }
-  for (const [dx,dy] of [[.029,.007],[.029,-.007],[-.041,0]]) {
-    bar(m.satin,panelX+dx,.395+dy,-.0607,.006,.003,.001);
-  }
-  detail.put(cylinder,m.brushed,[panelX+.087,.394,.054],[.014,.013,.014],[halfTurn,0,0]);
-  detail.put(cylinder,m.frame,[panelX+.087,.394,.061],[.007,.005,.007],[halfTurn,0,0]);
-  }
+  if (!straight) return;
   if (m.tags) {
     for (const [idx, x] of [.596,.732].entries()) {
       detail.put(plane,m.tags[idx],[x,.5556,.051],[.067,.030,1],[-halfTurn,0,0]);

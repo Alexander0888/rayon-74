@@ -1,6 +1,46 @@
 // One native-resolution print sheet for all the glass counters. The little
 // rules and registration marks stand for fine print, never for invented prices.
 const sheet = [
+  ['spaghetti','#f1e6c9','#131937',['CAMPANIA','SPAGHETTI n.4'],'pasta'],
+  ['salento','#a43926','#eed6af',['SALENTO','NEGROAMARO','ROSSO'],'pasta'],
+  ['olio','#f7e9cb','#2b3021',['OLIO EXTRA','VERGINE'],'pasta'],
+  ['gazpacho','#efe5cc','#c42116',['Alvalle','GAZPACHO'],'carton'],
+  ['courgette','#1e1e1d','#b7c46d',['SOUPE','COURGETTE'],'carton'],
+  ['pagnotto','#cbad83','#d26812',['ALPINO','il Pagnotto'],'bag'],
+  ['pagnottoRose','#dbc49c','#cf5d7d',['PRIMAVERA','il Pagnotto'],'bag'],
+  ['pagnottoThon','#c7b18b','#205a80',['THON','il Pagnotto'],'bag'],
+  ['pagnottoRouge','#d4b38d','#b32b23',['PAIN','il Pagnotto'],'bag'],
+  ['pagnottoVert','#274c30','#e99934',['SALMONE AVOCADO','il Pagnotto'],'bag'],
+  ['panini','#ff9026','#ece3c5',['Breadinos'],'burger'],
+  ['italienne','#fdf2cf','#ed8529',['Sodebo','SALADE','Manhattan'],'box'],
+  ['cesar','#ffffdb','#9bc35c',['Sodebo','Garden','Caesar'],'box'],
+  ['bleu','#185191','#e5923d',['Suédois','Poulet'],'box'],
+  ['wrap','#eca83c','#f8ce4e',['Sodebo','Wrap'],'box'],
+  ['trancheRose','#cfa167','#c84347',['Schinken'],'slice'],
+  ['trancheVerte','#bb8f5a','#6f9831',['GRUYÈRE'],'slice'],
+  ['trancheBleue','#cd9b62','#3761a6',['THON'],'slice'],
+  ['trancheOrange','#e3bb8d','#ef8428',['SAUMON'],'slice'],
+  ['rougeFrais','#bd2c34','#f5edd8',[],'red'],
+  ['petit','#f7efd9','#a9ba68',[],'juice'],
+  ['prune','#211825','#eee2cd',[],'juice'],
+  ['rouge','#fff7e8','#b93745',['SUPER','FRUIT'],'juice'],
+  ['pommeBoisson','#fffae9','#9abe4b',['SUPER','FRUIT'],'juice'],
+  ['mangue','#fffaf3','#ffad22',['SUPER','FRUIT'],'juice'],
+  ['orange','#fff3cb','#f48d23',['Orange'],'juice'],
+  ['orangeVerte','#f2edca','#97ae37',['Orange'],'juice'],
+  ['orangeCitron','#fff6bd','#e9b400',['Orange'],'juice'],
+  ['soupe','#211c22','#e4a33d',['Soupe'],'juice'],
+  ['rougeSoupe','#c92316','#fff5e8',['Soupe'],'seal'],
+  ['strawberry','#fff9ea','#262727',['FRAISES'],'white'],
+  ['kiwi','#fff9ea','#262727',['KIWI'],'white'],
+  ['citrus','#fff9ea','#262727',['AGRUMES'],'white'],
+  ['pineapple','#fff9ea','#262727',['ANANAS'],'white'],
+  ['pomme','#fff9ea','#262727',['CRUMBLE','AUX POMMES'],'white'],
+  ['sweet','#fff9ea','#262727',['DESSERT'],'white'],
+  ['manor','#14141a','#fffdf0',['MANOR','FOOD'],'seal'],
+  ['band','#bad05e','#fffffe',[],'strip'],
+  ['t-crumble','#15151a','#fffde5',['Crumble','aux pommes'],'board'],
+  ['t-local','#16171a','#fffeeb',['Pâté à la viande'],'board'],
   ['chestnut','#19171b','#edc176',['4 mises en bouche','CHAUDES','Champignons','châtaignes'],'gold'],
   ['truffle','#1a181c','#edc176',['4 mises en bouche','CHAUDES','Chou-fleur','truffe noire'],'gold'],
   ['hot','#1c1611','#fbc760',['NOUVEAU','CHAUD'],'seal'],
@@ -30,13 +70,13 @@ const sheet = [
   ['t-rice','#191819','#fcf8ed',['Riz','cantonais','3⁶⁵'],'board'],
 ];
 
-const size=256, cols=8;
+const size=256, cols=8, rows=Math.ceil(sheet.length/cols);
 const indices=new Map(sheet.map(([key],i)=>[key,i]));
 
 export function labelUV(key,u,v) {
   const i=indices.get(key);
   if (i == null) throw new Error('Unknown print: '+key);
-  return [((i%cols)+.02+u*.96)/cols, 1-(Math.floor(i/cols)+.98-v*.96)/cols];
+  return [((i%cols)+.02+u*.96)/cols, 1-(Math.floor(i/cols)+.98-v*.96)/rows];
 }
 
 function paint(c,[key,paper,ink,lines,style]) {
@@ -51,7 +91,100 @@ function paint(c,[key,paper,ink,lines,style]) {
     for (let i=0;i<29;i++) rect(ink,x+i*w/29,y,w*(i%5===3?.026:.014),h);
   }
   rect(paper,0,0,size,size);
-  if(style==='gold'){
+  if(style==='strip') {
+    for(const y of [17,228])rect('#fbf6da',0,y,256,9);
+    text('MANOR FOOD',126,155,'bold 58px Arial',207,'#fffffc');
+  }else if(style==='pasta'){
+    if(key==='spaghetti') {
+      for(const y of [44,104]){
+        dot('#19193d',128,y,24);dot('#c9a24d',128,y,18);
+        dot('#181b43',128,y,15);
+        for(let j=0;j<13;j++)dot('#b09154',128+Math.cos(6.28*j/13)*12,y+Math.sin(6.28*j/13)*12,1);
+      }
+    }
+    lines.forEach((s,i)=>text(s,128,150+i*29,'bold 24px Georgia',223));
+    for(let j=0;j<4;j++)rect(ink,34+j*7,221+j*4,189-j*13,1);
+  }else if(style==='carton'){
+    const dark=key==='courgette';
+    rect(ink,0,3,256,9);
+    const accent=dark?'#e8dbb5':'#c33619';
+    if(!dark){dot('#242b14',128,39,82);rect('#202416',0,13,256,48);rect(paper,0,58,256,111);}
+    text(lines[0],128,49,'bold italic 39px Georgia',208,dark?ink:'#fffcde');
+    text(lines[1],128,83,'bold 22px Arial',217,accent);
+    if(dark) {
+      dot('#d8c697',122,175,88);dot('#eadebc',122,175,79);dot('#bab875',122,175,72);
+      for(let i=0;i<24;i++)dot('#62763a',122+Math.cos(7*i)*i*2.4,174+Math.sin(7*i)*i*2.4,3);
+      text('GREEN',122,128,'bold 28px Arial',147,'#fef9dc');
+    } else {
+      for(const [x,y,r] of [[45,161,36],[122,193,49],[221,143,39]]){
+        dot('#961f10',x,y,r);dot('#d6301a',x+2,y-6,r*.88);dot('#fb5822',x+8,y-13,r*.61);
+        for(let j=0;j<5;j++){
+          c.save();c.translate(x,y-r*.46);c.rotate(1.256*j);
+          rect('#536027',0,0,24,5);c.restore();
+        }
+      }
+      dot('#83230c',68,286,87);dot('#d93414',68,286,81);
+    }
+  }else if(style==='bag'){
+    const green=key==='pagnottoVert';
+    c.strokeStyle=green?'#53904b':'#936b49'; c.lineWidth=1.6;
+    for(let i=0;i<75;i++){
+      c.save();c.translate((53*i)%271,(67*i)%268);c.rotate(i*.61);
+      c.beginPath();c.ellipse(0,0,12,6,0,0,Math.PI*2);c.stroke();
+      c.beginPath();c.moveTo(-8,0);c.lineTo(14,2);c.stroke();c.restore();
+    }
+    rect(ink,53,5,150,76);
+    text(lines[0],128,51,'bold 23px Arial',133,'#fff3da');
+    c.strokeStyle=green?'#274c30':'#ecdcb9'; c.lineWidth=8;
+    c.font='italic bold 54px Georgia';c.textAlign='center';c.strokeText(lines[1],128,177,226);
+    text(lines[1],128,177,'bold italic 54px Georgia',226,green?'#ffefd2':'#543319');
+    rect(green?'#f8e9c1':'#714b33',55,208,146,3);
+  }else if(style==='box'){
+    const blue=key==='bleu';
+    rect(blue?'#15508b':'#232617',0,8,256,74);
+    text(lines[0],126,65,'bold italic 57px Georgia',211,'#fffdf6');
+    rect(ink,0,145,256,91);
+    text(lines[1],128,137,'bold 46px Arial',203,blue?'#fffbef':'#232012');
+    if(lines[2])text(lines[2],128,207,'bold 41px Arial',226,'#ffffff');
+  }else if(style==='slice') {
+    rect(ink,0,57,256,137);
+    text(lines[0],128,145,'bold 45px Arial',213,'#fffdf6');
+    hatch(40,209,161,25);
+  }else if(style==='red') {
+    rect(ink,104,97,142,131);
+    for(let i=0;i<11;i++)rect('#796a5c',119,117+i*8,90-((13*i)%40),3);
+    for(let i=0;i<4;i++)dot(ink,32+i*17,126+Math.sin(i*2.1)*27,8-i);
+    rect(ink,15,200,53,4);
+  }else if(style==='juice'){
+    // Ink follows the bottle wall. Hand-drawn leaf and fruit sections
+    // remain readable at thumbnail size as a change in hue on the shelf.
+    const dark=key==='prune'||key==='soupe';
+    rect(ink,0,6,256,11);
+    rect(ink,0,234,256,12);
+    if(!dark){
+      for(const [x,y] of [[38,54],[224,172],[60,210]]){
+        dot(ink,x,y,34);dot('#ffefc1',x,y,31);dot(ink,x,y,28);
+        for(let j=0;j<8;j++){
+          c.save(); c.translate(x,y); c.rotate(j*Math.PI/4);
+          rect('#fff4c5',0,-1.5,29,3); c.restore();
+        }
+        c.fillStyle='#67813c';c.beginPath();c.ellipse(x+21,y-27,19,6,-.61,0,Math.PI*2);c.fill();
+      }
+    }
+    if(key==='orange'||key==='orangeVerte'||key==='orangeCitron') {
+      const fill=key==='orange'?'#e07a2e':key==='orangeVerte'?'#8d9e39':'#eda828';
+      rect(fill,34,32,183,179);rect('#fff3cd',43,45,164,4);
+      text('JUS',124,117,'bold 47px Arial',144,'#fff5d8');
+      text('Orange',124,154,'bold 27px Georgia',157,'#fff5d1');
+      rect('#ffefc9',60,182,121,3);
+    } else if(key==='petit'||key==='prune') {
+      dot('#141310',121,127,47);
+      text('MANOR',121,127,'bold 17px Arial',75,'#fffdfa');
+      text('FOOD',121,145,'bold 17px Arial',75,'#fffdfa');
+    } else {
+      lines.forEach((s,i)=>text(s,131,98+31*i,'500 29px Arial',111,dark?'#ffd25b':'#324239'));
+    }
+  }else if(style==='gold'){
     rect(ink,13,9,7,238);
     for(let i=0;i<23;i++)rect('#553923',12,14+10*i,i%3?4:10,2);
     lines.forEach((s,i)=>text(s,136,37+39*i,i===1?'bold 39px Georgia':'bold 23px Arial',213));
@@ -101,7 +234,14 @@ function paint(c,[key,paper,ink,lines,style]) {
   }else if(style==='board'){
     c.strokeStyle=ink;c.lineWidth=2;c.strokeRect(10,10,236,236);
     const chalk='"Chalkboard SE", "Comic Sans MS", cursive';
-    text(lines[0],105,74,'51px '+chalk,175);text(lines[1],128,124,'46px '+chalk,191);
+    if (key==='t-crumble'||key==='t-local') {
+      rect('#b5bf5b',10,10,236,53);
+      text(key==='t-crumble'?'Frais & fait maison':'Local',128,48,'bold 29px Georgia',222,'#211f18');
+      text(lines[0],127,144,'56px '+chalk,219);
+      if(lines[1])text(lines[1],128,201,'39px '+chalk,193);
+    } else {
+      text(lines[0],105,74,'51px '+chalk,175);text(lines[1],128,124,'46px '+chalk,191);
+    }
     if(lines[2])text(lines[2],178,216,'bold 71px '+chalk,117);
   }else if(style==='price'){
     text(lines[0],106,75,'bold 31px Arial',181);text(lines[1],148,188,'bold 62px Arial',102);
@@ -117,8 +257,7 @@ function paint(c,[key,paper,ink,lines,style]) {
 
 export function printMap(shared) {
   if (!shared.print) return null;
-  if (sheet.length>cols*cols) throw new Error('Full counter print sheet');
-  return shared.print(size*cols,size*cols,ctx=>{
+  return shared.print(size*cols,size*rows,ctx=>{
     sheet.forEach((entry,i)=>{
       ctx.save();
       ctx.translate((i%cols)*size,Math.floor(i/cols)*size);

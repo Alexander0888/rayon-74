@@ -1,9 +1,20 @@
-import { plane } from '../../../model.js';
+import { cylinder, plane } from '../../../model.js';
 import { saladShelves, caseProfile } from '../shelves.js';
 import { labelUV } from './labels.js';
 
 const notes = {
+  'emporter-angle-desserts':[
+    [0,.38,'ticket'],[0,.61,'ticket'],[0,.78,'ticket'],[0,.876,'ticket'],
+    [1,.439,'ticket'],[1,.571,'ticket'],[2,.587,'ticket'],[3,.569,'ticket'],
+  ],
+  'emporter-conveniences':[
+    ...[.168,.394,.707,1.293,1.484,1.58].map(x=>[0,x,'ticket']),
+    ...[.346,.598,.843,1.051,1.315,1.505,1.663].map(x=>[1,x,'ticket']),
+    ...[.344,.512,.713,.889,1.133,1.306,1.459,1.581].map(x=>[2,x,'ticket']),
+    ...[.482,.669,.871,1.062,1.23,1.417,1.555].map(x=>[3,x,'ticket']),
+  ],
   traiteur:[
+    [3,5.315,'t-crumble',true],
     [0,2.455,'ticket'], [0,2.932,'ticket'], [0,3.119,'t-shells',true], [0,3.655,'ticket'], [0,4.171,'t-beef',true],
     [1,2.11,'ticket'], [1,2.61,'t-salmon'], [1,3.096,'ticket'], [1,3.218,'ticket'], [1,3.425,'ticket'],
     [1,3.551,'ticket'], [1,3.67,'ticket'], [1,4.236,'t-rice',true],
@@ -22,6 +33,13 @@ function ticket(name) {
 }
 
 export function menuRails(model,m,id) {
+  if(id==='traiteur') {
+    const post=model.child([4.592,saladShelves[3].y,-.685],[0,.21,0]);
+    post.put(cylinder,m.frame,[0,.0015,0],[.031,.003,.031]);
+    post.put(cylinder,m.frame,[0,.051,0],[.002,.101,.002]);
+    post.box(m.frame,[0,.103,0],[.094,.077,.004]);
+    post.put(ticket('t-local'),m.inscription,[0,.103,.0022],[.093,.076,1]);
+  }
   for(const [tier,x,name,sign] of notes[id]??[]) {
     const level=saladShelves[tier];
     const edge=tier? -level.lip+.0095 : -caseProfile.glass.front+.001;

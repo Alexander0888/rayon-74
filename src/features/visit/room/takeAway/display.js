@@ -108,7 +108,7 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
     const { id, w, d, height, hitBoxes } = spec;
     const pose = sectionPose(plan, spec);
     const options = { fixed: true, hitBoxes };
-    if (id === 'traiteur' || id === 'emporter-angle-salades') {
+    if (spec.span) {
       // Reuse the same solid meshes for selection. The clear guards
       // stay visible in front of the PET without intercepting the ray.
       const node = model.finish(id, false);
