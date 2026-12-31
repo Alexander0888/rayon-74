@@ -2,6 +2,7 @@
 // is at d=.598 and the kitchen face is at d=.980. These local boxes only
 // extend the camera obstruction where something projects above the ledge.
 export const ornaments={
+  'emporter-plats-cote': {type:'menu',x:.314,depth:.711,w:.227,d:.133,h:.345},
   'emporter-conveniences': {type:'casserole', x:1.312,depth:.787, w:.422,d:.302,h:.412},
 };
 

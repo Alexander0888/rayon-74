@@ -4,7 +4,9 @@ import { fixtureVolumes, overheadObstacles } from '../../mobile/obstacles.js';
 import { Model, cylinder, rounded } from '../../model.js';
 import { takeAwaySurfaces } from './surfaces.js';
 import { sectionPose } from './layout.js';
-import { coldCounter, hotCounter } from './cases.js';
+import { coldCounter } from './cases.js';
+import { hotStock } from './vitrines/roasts.js';
+import { hotCounter } from './vitrines/heated.js';
 import { canopy, cooking } from './cooking.js';
 import { counterMaterials } from './vitrines/finishes.js';
 import { coldStock, fixedStock } from './vitrines/stock.js';
@@ -121,6 +123,11 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
       stock(node, proxy, spec, coldStock(spec));
       options.proxy = proxy;
       model = node;
+    } else if (id === 'emporter-vitrine-chaude') {
+      const node=model.finish(id,false);
+      for(const mesh of node.children)if(mesh.material.transparent)mesh.renderOrder=10;
+      stock(node,null,spec,hotStock());
+      model=node;
     }
     place(id, model, pose, w, d, height, options);
     volumes.push(...fixtureVolumes(spec, pose));

@@ -8,6 +8,7 @@ import { landing, landingAim } from '../src/features/visit/mobile/landing.js';
 import { roomSpaceFactory } from '../src/features/visit/mobile/obstacles.js';
 import { roomFixtures } from '../src/features/visit/room/kit.js';
 import { roomPlan, roomViews } from '../src/features/visit/room/plan.js';
+import { hotStock } from '../src/features/visit/room/takeAway/vitrines/roasts.js';
 import { coldStock } from '../src/features/visit/room/takeAway/vitrines/stock.js';
 import { placeTakeAway } from '../src/features/visit/room/takeAway/display.js';
 import { charcuterie, inTakeAway, sectionPose } from '../src/features/visit/room/takeAway/layout.js';
@@ -418,12 +419,127 @@ test('heated shelves and their stops tilt together towards the customer', () => 
       assert.ok(front.y < back.y);
       const slope = Math.atan2(back.y - front.y, front.z - back.z);
       assert.ok(Math.abs(slope - heatedShelves.slope) < 1e-6);
-      if (front.z - back.z > .50 && matrix.elements[0] > 1) plates.push(front.y);
+      assert.ok(front.z-back.z>.59);
+      near(matrix.elements[0],(.5*(1.535-.081)));
+      plates.push({y:front.y,x:matrix.elements[12]});
     }
   });
-  assert.equal(plates.length, 5);
+  assert.equal(plates.length,10);
   assert.ok(heatedShelves.slope > 0 && heatedShelves.slope < .12);
-  plates.forEach((y, i) => near(y, heatedShelves.frontHeights[i]));
+  for(const [i,y] of heatedShelves.frontHeights.entries()){
+    const pair=plates.slice(2*i,2*i+2);
+    for (const p of pair)near(p.y,y);
+    near(pair[0].x,-pair[1].x);
+    near(pair[1].x-pair[0].x,.730);
+  }
+  editor.dispose();
+});
+
+test('heated trays stand on both halves of five inclined decks and clear glass, stops, rails and heaters',()=>{
+  const {room,editor}=scene(.6);
+  const id='emporter-vitrine-chaude', unit=room.takeAway.units.find(s=>s.id===id);
+  const {node}=editor.entries.get(id);
+  const items=hotStock();
+  assert.equal(items.length,46);
+  assert.deepEqual(heatedShelves.frontHeights,[.28,.58,.91,1.25,1.585]);
+  near(heatedShelves.slope,Math.PI/40);
+  const boxes=items.map(()=>new Box3());
+  const feature=items.map(()=>new Set());
+  const matrix=new Matrix4(),shelf=new Matrix4(),point=new Vector3();
+  const elements=[],brackets=[],glass=[],feet=[],lights=[],sign=[];
+  node.traverse(mesh=>{
+    mesh.userData.parts?.forEach((part,i)=>{
+      mesh.getMatrixAt(i,matrix);
+      const center=new Vector3().setFromMatrixPosition(matrix);
+      if(part==='emporter-resistance-haute')elements.push(center);
+      if(part==='emporter-grille-lampe')brackets.push(center);
+      if(part==='emporter-verre-chaud'&&mesh.material.customProgramCacheKey()==='emporter-chaud-vitre')glass.push(center);
+      if(part==='emporter-pieds-chauds'&&center.y<.027)feet.push(center);
+      if(part==='emporter-eclairage-sous-tablette')lights.push(center);
+      if(part==='emporter-saucisse')sign.push(center);
+      const m=part.match(/^vitrine-([a-z]+)-(\d+)-0$/);
+      if(!m)return;
+      const index=+m[2], item=items[index];
+      assert.equal(item.type,m[1]);
+      const h=heatedShelves.frontHeights[item.tier];
+      const {position:p,finishCode:k}=mesh.geometry.attributes;
+      shelf.makeRotationX(heatedShelves.slope).setPosition(0,h,unit.d/2-.04).invert();
+      matrix.premultiply(shelf);
+      const foot=new Box3();
+      for(let j=0;j<p.count;j++){
+        point.fromBufferAttribute(p,j).applyMatrix4(matrix);
+        point.z=-point.z;
+        boxes[index].expandByPoint(point);
+        if(k.getX(j)>=8)feature[index].add('food');
+        if(k.getX(j)<0)feature[index].add('cover');
+        if(Math.abs(point.y)<1e-6)foot.expandByPoint(point);
+      }
+      if(!mesh.material.transparent){
+        // The front and rear corners and both long sides touch the
+        // inclined support. A level tray would rest on just one edge.
+        assert.ok(foot.max.x-foot.min.x>.155);
+        assert.ok(foot.max.z-foot.min.z>.146);
+      }
+    });
+  });
+  assert.equal(elements.length,4);
+  assert.ok(elements.every(p=>p.y>1.84&&p.z>0));
+  assert.equal(lights.length,4);
+  assert.ok(brackets.length>400);
+  assert.equal(glass.length,3);
+  assert.ok(glass.some(p=>Math.abs(p.y-1.925)<1e-6));
+  for(const side of [-1,1])assert.ok(glass.some(p=>p.x*side>.743));
+  assert.ok(feet.length>=4);
+  assert.ok(sign.length&&sign.every(p=>p.x>.48&&p.y>1.25&&p.y<1.39));
+  for (const [i,{min,max}] of boxes.entries()){
+    assert.ok(feature[i].has('cover')&&feature[i].has('food'));
+    const tier=items[i].tier;
+    near(min.y,0);
+    assert.ok(min.x>-.70&&max.x<.70&&(min.x>.002||max.x<-.002));
+    assert.ok(min.z>.010&&max.z<unit.d-.101);
+    const y=heatedShelves.frontHeights[tier];
+    if(tier===4){
+      assert.ok(y+max.y*Math.cos(heatedShelves.slope)+max.z*Math.sin(heatedShelves.slope)<1.814);
+    } else {
+      const gap=(heatedShelves.frontHeights[tier+1]-y)*Math.cos(heatedShelves.slope);
+      assert.ok(max.y<gap-(tier===3?.093:.05));
+    }
+    for(let j=i+1;j<items.length;j++)if(tier===items[j].tier)assert.ok(!boxes[i].intersectsBox(boxes[j]));
+  }
+  for(const type of ['entier','demi','cuisse','steak','moutarde']){
+    assert.deepEqual(new Set(items.filter(p=>p.type===type).map(p=>p.variant)),new Set([0,1,2]));
+  }
+  for(let i=0;i<5;i++)for(const sign of [-1,1]) {
+    const group=items.filter(p=>p.tier===i&&p.x*sign>0);
+    assert.ok(group.length>=3&&group.some(p=>p.depth>.32));
+  }
+  editor.dispose();
+});
+
+test('Poulet sits on the cold oak rail on the hot end, with its own camera stop',()=>{
+  const {room,editor,space}=scene(.60);
+  const section=room.takeAway.cases[0];
+  const {node}=editor.entries.get(section.id);
+  const box=new Box3(),matrix=new Matrix4(),v=new Vector3();
+  const guard=section.hitBoxes.find(b=>b.base===caseProfile.height);
+  node.traverse(mesh=>{
+    mesh.userData.parts?.forEach((key,index)=>{
+      if(key!=='emporter-carte-poulet')return;
+      mesh.getMatrixAt(index,matrix);
+      const p=mesh.geometry.attributes.position;
+      for(let j=0;j<p.count;j++)box.expandByPoint(v.fromBufferAttribute(p,j).applyMatrix4(matrix));
+    });
+  });
+  near(box.min.y,caseProfile.height);
+  assert.ok(box.max.y>1.89&&box.max.y<guard.height);
+  assert.ok(box.min.x>guard.x-guard.w/2&&box.max.x<guard.x+guard.w/2);
+  assert.ok(box.min.z>guard.z-guard.d/2&&box.max.z<guard.z+guard.d/2);
+  assert.ok(section.offset-box.max.z>caseProfile.fascia&&section.offset-box.min.z<caseProfile.rear);
+  const at=(z,y)=>new Vector3(guard.x,y,z).applyMatrix4(node.matrixWorld);
+  assert.ok(!space.path(at(.68,1.76),at(-.56,1.76)));
+  assert.ok(space.clear(at(guard.z,2.11)));
+  const hot=new Box3().setFromObject(editor.entries.get('emporter-vitrine-chaude').node);
+  assert.ok(!box.applyMatrix4(node.matrixWorld).intersectsBox(hot));
   editor.dispose();
 });
 

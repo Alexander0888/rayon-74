@@ -1,11 +1,12 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { coldTrim, oakRun, seamsFor } from './coldProfile.js';
+import { pouletBoard } from './vitrines/menu.js';
 import { menuRails } from './vitrines/tickets.js';
 import { saladSign, counterSign } from './saladSign.js';
 import { Model, plane } from '../../model.js';
 import { counterLabels } from './layout.js';
 import { stockBasket } from './salads/sachets.js';
-import { caseProfile, heatedShelves, panelJoints, saladShelves, sideBaskets, wireRadius } from './shelves.js';
+import { caseProfile, saladShelves, sideBaskets, wireRadius } from './shelves.js';
 
 // At a joint each edge moves by depth * tan(half the change in bearing).
 // Continue all five profiles to the same cut plane, including the inset
@@ -121,6 +122,7 @@ export function coldCounter(m, section) {
     bay.box(m.frame,[x-half,.274,.048],[.004,.37,.002]);
   }
   menuRails(bay.child([-half,0,0]), m, id);
+  if(id==='emporter-plats-cote')pouletBoard(bay.child([-half,0,0]),m);
   if (id==='traiteur') {
     for (const { id: key, text, from, to } of counterLabels) {
       const centre = [(from + to) / 2 - half, (height+underside)/2, -fascia + .002];
@@ -133,31 +135,5 @@ export function coldCounter(m, section) {
     counterSign(bay,m.lettering,label,[b?-.24:.24,(height+underside)/2,-fascia+.002]);
     slopingEnd(bay, m, (b ? -1 : 1) * (half + .002));
   }
-  return model;
-}
-
-export function hotCounter(m, unit) {
-  const model = new Model().part(unit.id);
-  const { w, height, d } = unit;
-  model.box(m.frame, [0, .05, 0], [w - .054, .10, d - .045]);
-  model.box(m.steel, [0, .16, 0], [w, .12, d]);
-  model.box(m.steel, [0, height - .032, 0], [w, .064, d]);
-  model.box(m.charcoal, [0, height / 2, -d / 2 + .02], [w - .084, height - .06, .04]);
-  for (const side of [-1, 1]) {
-    model.box(m.glass, [side * (w / 2 - .016), 1.05, 0], [.011, 1.68, d - .045]);
-    for (const z of [-1, 1]) model.box(m.steel, [side * (w / 2 - .021), 1.05, z * (d / 2 - .02)], [.042, 1.69, .04]);
-  }
-  const { frontHeights, slope } = heatedShelves;
-  const run = d - .096;
-  frontHeights.forEach((y, i) => {
-    const tray = model.part(unit.id + '-' + (i + 1)).child([0, y, d / 2 - .04], [slope, 0, 0]);
-    tray.box(m.warm, [0, -.0195, -run / 2], [w - .068, .039, run]);
-    for (const side of [-1, 1]) {
-      tray.box(m.steel, [side * (w / 2 - .031), -.022, -run / 2], [.014, .044, run + .044]);
-    }
-    tray.box(m.steel, [0, -.015, .009], [w - .05, .052, .018]);
-    if (i) tray.box(m.warmLamp, [0, -.045, -.067], [w - .095, .012, .023]);
-  });
-  model.box(m.warmLamp, [0, height - .070, d / 2 - .107], [w - .095, .012, .023]);
   return model;
 }

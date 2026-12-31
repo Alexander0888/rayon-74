@@ -7,7 +7,7 @@ import { labelUV } from './labels.js';
 export const tau = 2 * Math.PI;
 const ink = new Color(), point = new Vector3(), axis = new Vector3();
 const identity = new Matrix4();
-export const skin = { matte: 0, food: 1, paper: 2, black: 3, foil: 4, label: 5, toast: 6, wet: 7 };
+export const skin = { matte: 0, food: 1, paper: 2, black: 3, foil: 4, label: 5, toast: 6, wet: 7, roast: 8, cut: 9, grill: 10, sausage: 11 };
 export const pet = { wall: -1, lid: -2, edge: -3, film: -4 };
 
 class Surface {

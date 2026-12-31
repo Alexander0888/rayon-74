@@ -1,4 +1,5 @@
-import { DoubleSide } from 'three';
+import { randomSource } from '../../../model.js';
+import { DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import { printMap } from './labels.js';
 import { caseProfile, shelfValue } from '../shelves.js';
 
@@ -82,11 +83,63 @@ const plastic = `
   diffuseColor.a = min(.86,.071+edge*(.26+.11*snap)+.36*rim + .315*gleam + .19*shineLine + film*.17);
 `;
 
-function stockMaterial(stock, map, transparent, warm) {
+const honeyGlaze = `
+  vec2 loc = vec2(vLocal.x + .54*vLocal.y, vLocal.z - .68*vLocal.y);
+  float glowY = smoothstep(0.,.074,vLocal.y);
+  if (vSurface > 7.5) {
+    vec3 rough = texture2D(pores,loc*1.39).rgb;
+    vec3 mid = texture2D(pores,loc*.356).rgb;
+    vec3 slow = texture2D(pores,loc*.109).rgb;
+    float glaze = smoothstep(.26,.81,mid.x*.56+slow.r*.44);
+    float blister = smoothstep(.628,.914,rough.g*.70+mid.y*.30);
+    float roast = .18+.72*glaze+.15*slow.b;
+    vec3 amber = mix(vec3(1.22,1.55,1.16),vec3(.41,.156,.066),roast);
+    float oil = smoothstep(.29,.92,mid.b+.32*rough.r);
+    float gloss = pow(max(0.,dot(n,normalize(vec3(.32,1.,-.29)))),13.);
+    if(vSurface < 8.5) {
+      dye *= amber*(1.-.33*blister)*(.79+.43*rough.r);
+      float fleck=smoothstep(.897,.965,rough.y*.76+mid.x*.24);
+      float crust=smoothstep(.45,.835,slow.z*.43+mid.g*.46+rough.r*.11);
+      dye *= mix(vec3(1.),vec3(.58,.31,.18),crust*.82);
+      dye *= 1.-.77*fleck;
+      dye += vec3(.11,.051,.018)*oil*gloss;
+    } else if(vSurface < 9.5) {
+      float fibres=sin((vLocal.x*.26+vLocal.y*.66+vLocal.z)*3712.+8.*mid.y);
+      dye *= .77+.16*fibres+.31*rough.x;
+    } else if(vSurface < 10.5) {
+      float marks = cos(vLocal.x*361.+vLocal.z*146.+1.3*slow.g+.43*mid.x);
+      float stripes=smoothstep(.64,.954,marks)*(.31+.67*glaze);
+      dye *= mix(amber,vec3(.146,.05,.034),stripes)*(.86+.23*rough.x);
+    } else {
+      dye *= mix(vec3(1.14,1.1,.93),vec3(.54,.30,.23),glaze) * (.86+.28*rough.b);
+      dye += vec3(.035,.015,.006)*oil;
+    }
+    amount = .026+.139*oil;
+    topLight = .39+.681*max(0.,n.y)+.27*max(0.,dot(n,vec3(-.44,.81,-.48)));
+    dye *= (.49+.54*glowY);
+  }
+`;
+
+// A small tile of independent noise channels for the blistered skin and
+// seasoning. The texture follows the other department material resources.
+function spice(stock) {
+  const rand=randomSource(3317);
+  const map=new DataTexture(Uint8Array.from({length:256*256*4},()=>Math.floor(rand()*256)),256,256);
+  map.wrapS=map.wrapT=RepeatWrapping;
+  map.generateMipmaps=true;
+  map.minFilter=LinearMipmapLinearFilter;
+  map.magFilter=LinearFilter;
+  map.needsUpdate=true;
+  if(stock.textures)stock.textures['emporter-peau']=map;
+  return map;
+}
+
+function stockMaterial(stock, map, transparent, warm, pores) {
   const m = stock.material({ vertexColors:true, map, transparent, roughness:.52, toneMapped:false,
     side:DoubleSide, depthWrite:!transparent, forceSinglePass:true });
   m.customProgramCacheKey=()=> 'emporter-stock-'+(transparent?'pet':'ink')+(warm?'-hot':'');
   m.onBeforeCompile=shader=>{
+    if (pores) shader.uniforms.pores={value:pores};
     shader.vertexShader=common+'attribute float finishCode;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       vCabinet = (instanceMatrix * vec4(transformed,1.)).xyz;
@@ -94,7 +147,8 @@ function stockMaterial(stock, map, transparent, warm) {
       vSurface = finishCode;
       vPrint = uv;
     `);
-    shader.fragmentShader=common+shader.fragmentShader.replace('#include <map_fragment>',`
+    const color = warm&&!transparent?solid.replace('float led =', honeyGlaze+'float led ='):solid;
+    shader.fragmentShader=(pores?'uniform sampler2D pores;\n':'')+common+shader.fragmentShader.replace('#include <map_fragment>',`
       #ifdef USE_MAP
         if (abs(vSurface-5.)<.1) {
           diffuseColor *= texture2D(map,vPrint);
@@ -102,10 +156,10 @@ function stockMaterial(stock, map, transparent, warm) {
         }
       #endif
     `).replace('#include <opaque_fragment>',highlights+(warm?`
-      lightColor = vec3(1.24,.955,.72);
+      lightColor = vec3(1.29,.934,.615);
       wash = .84+.26*cos(vCabinet.x*7.)*cos(vCabinet.z*9.);
-      shine += .31*track;
-    `:'')+(transparent?plastic:solid)+'\n#include <opaque_fragment>');
+      shine += .216*track + .26*smoothstep(.94,1.,cos(reflected.y*7.1+2.*reflected.x));
+    `:'')+(transparent?plastic:color)+'\n#include <opaque_fragment>');
   };
   return m;
 }
@@ -124,5 +178,7 @@ export function counterMaterials(stock,shared) {
     `);
   };
   const inscription=stock.material({map,roughness:.58,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.29});
-  return { inscription, solid:stockMaterial(stock,map,false,false), clear:stockMaterial(stock,null,true,false), contact };
+  const hot = { solid:stockMaterial(stock,map,false,true,spice(stock)),
+    clear:stockMaterial(stock,null,true,true), contact };
+  return { inscription, hot, solid:stockMaterial(stock,map,false,false), clear:stockMaterial(stock,null,true,false), contact };
 }

@@ -1,4 +1,6 @@
 import { sachetKit } from './salads/sachets.js';
+import { menuSurfaces } from './vitrines/menu.js';
+import { heatedFinishes } from './vitrines/heatedFinishes.js';
 import { coldFinishes } from './coldFinishes.js';
 
 // Local materials share the department's lifetime and texture cache. A
@@ -19,10 +21,8 @@ export function takeAwaySurfaces(stock, m) {
     `);
   };
   return {
-    ...m, ...coldFinishes(stock, m), steel,
+    ...m, ...coldFinishes(stock, m), ...heatedFinishes(stock), ...menuSurfaces(m), steel,
     sachets: sachetKit(stock,m),
-    warm: stock.material({ color: 0x714738, roughness: .34, metalness: .60, emissive: 0x2d150b }),
-    warmLamp: stock.material({ color: 0xffdda0, emissive: 0xffbf6f, emissiveIntensity: 2 }),
     wood: stock.material({ map: m.wood.map, roughness: .54, emissiveMap: m.wood.map,
       emissive: 0xffd4a0, emissiveIntensity: .36 }),
   };

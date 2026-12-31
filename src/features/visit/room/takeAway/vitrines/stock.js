@@ -11,9 +11,11 @@ import { drinks, fan, fruitDrinks } from './drinks.js';
 import { snacks, atTurn, convenience } from './snacks.js';
 import { casserole } from './casserole.js';
 import { leftCorner, seatPitch, shortRun, shortSide } from './shortSide.js';
+import { hotTypes, roast } from './roasts.js';
+import { shelfFrame } from './heated.js';
 import { ornaments } from './attachments.js';
 
-const products = { casserole, ...shortSide, ...starters, ...dishes, ...desserts, ...drinks, ...snacks };
+const products = { ...Object.fromEntries(hotTypes.map(type=>[type,roast])), casserole, ...shortSide, ...starters, ...dishes, ...desserts, ...drinks, ...snacks };
 
 // Distinct label, crimp and food geometry share the same two draw calls.
 // The distant cut is also the opaque ray obstruction. Never ray-test the
@@ -28,11 +30,11 @@ function combine(near,far) {
   return both;
 }
 
-function template(type) {
+function template(type,variant=0) {
   const seed = [...type].reduce((acc,c)=>acc*31+c.charCodeAt(0)|0,174);
   function make(coarse) {
-    const g=mould(seed,coarse);
-    products[type](g,type);
+    const g=mould(seed+977*variant,coarse);
+    products[type](g,type,variant);
     return {solid:g.solid.finish(),clear:g.clear.finish()};
   }
   const a=make(false), b=make(true);
@@ -47,16 +49,18 @@ function template(type) {
 export function fixedStock(materials) {
   const catalogue=new Map();
   function dress(node,proxy,section,items) {
-    const prop=ornaments[section.id];
+    const prop=section.id==='emporter-conveniences'?ornaments[section.id]:null;
     if(!items.length&&!prop)return;
     const list=prop?[...items,{...prop,top:true,yaw:0,tilt:0,count:1,tone:1}]:items;
     const model=new Model(), blocks=new Map();
     const { offset,shift,span }=section;
-    const spec=materials;
+    const heated=section.id==='emporter-vitrine-chaude';
+    const spec=heated?materials.hot:materials;
     for(const item of list){
       const {type,tier,x,depth,yaw,tilt}=item;
-      if (!catalogue.has(type)) catalogue.set(type,template(type));
-      const part=catalogue.get(type);
+      const key=type+(item.variant??'');
+      if (!catalogue.has(key)) catalogue.set(key,template(type,item.variant));
+      const part=catalogue.get(key);
       const rotation=pose(0,0,0,[tilt,yaw,0,'YXZ']);
       const bounds=new Box3();
       const v=new Vector3();
@@ -69,18 +73,19 @@ export function fixedStock(materials) {
         }
       } else bounds.copy(part.box).applyMatrix4(rotation);
       const {min,max}=bounds;
-      const foot=item.top?caseProfile.height:saladShelves[tier].y;
-      const px=x-span/2-shift, pz=offset-depth;
+      const shelf=heated?shelfFrame(model,section,tier):model;
+      const foot=heated?0:item.top?caseProfile.height:saladShelves[tier].y;
+      const px=heated?x:x-span/2-shift, pz=heated?-depth:offset-depth;
       const h=seatPitch(type)??max.y-min.y;
       const width=part.box.max.x-part.box.min.x, length=part.box.max.z-part.box.min.z;
       const isPot = Math.abs(width-length)<.0005;
-      const shade=model.part('emporter-contact');
+      const shade=shelf.part('emporter-contact');
       shade.put(plane,spec.contact,[px,foot+.00032,pz],
         [item.top?.287:width*.957,tilt?max.z-min.z:length*.957,1],[-Math.PI/2,isPot?0:yaw,0,'YXZ']);
       for(let layer=0;layer<item.count;layer++) {
         const py=foot-min.y+layer*h;
         const z=pz-(max.z+min.z)/2;
-        const mat=rotation.clone().setPosition(px,py,z);
+        const mat=rotation.clone().setPosition(px,py,z).premultiply(shelf.matrix);
         const name=item.top?'emporter-'+type:'vitrine-'+type+'-'+item.index+'-'+layer;
         const pack=new Model(model.batches,mat,name);
         const light=item.tone*(layer<item.count-1?.88:1);
