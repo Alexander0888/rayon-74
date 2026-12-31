@@ -817,6 +817,89 @@ test('December Take Away exchanges visible bowls through the glass and restores 
   expect(errors).toEqual([]);
 });
 
+test('Take Away opens a specific top salad through glass, protects edits and restores the live tour', async ({ page }, info) => {
+  test.setTimeout(165_000);
+  const { errors } = await prepareDecemberTour(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const touch = info.project.use.hasTouch;
+  const btn = name => page.getByRole('button', {name,exact:true});
+  const act = node => touch ? node.tap() : node.click();
+  const panel = page.locator('.dish-panel');
+  const views = page.getByRole('combobox',{name:'Se placer dans le rayon'});
+  const canvas = page.locator('.noel-canvas');
+  const store = () => page.evaluate(()=>localStorage.getItem('rayon74.visit-layout.december-2026'));
+  const { PerspectiveCamera, Vector3 } = await import('three');
+  await page.goto('/#/visit/decembre?vue=rayonSalades');
+  await expect(canvas).toHaveAttribute('data-ready','true',{timeout:90_000});
+  async function tap(column) {
+    const spot = roomViews().rayonSalades, box = await canvas.boundingBox();
+    const eye = new Vector3(...spot.eye), aim = new Vector3(...spot.target);
+    const aspect = box.width/box.height;
+    const fit = 360/Math.PI * Math.atan(spot.frameWidth/(2*eye.distanceTo(aim)*aspect));
+    const camera = new PerspectiveCamera(Math.min(122,Math.max(spot.fov,fit)),aspect,.023,68);
+    camera.position.copy(eye);
+    camera.lookAt(aim);
+    camera.updateMatrixWorld();
+    const p = new Vector3(eye.x+1.1-(.596+.192*column),.659,eye.z+1.355).project(camera);
+    const x = box.x+(1+p.x)*box.width/2, y = box.y+(1-p.y)*box.height/2;
+    if (touch) await page.touchscreen.tap(x,y);
+    else await page.mouse.click(x,y);
+  }
+  const original = await store();
+  await tap(0);
+  await expect(panel).toHaveCount(0);
+  await tap(2);
+  await expect(panel).toHaveAttribute('data-dish','rampon');
+  await act(btn('Retour au rayon'));
+  await expect(panel).toHaveCount(0);
+  for(const [column,type,group] of [[2,'rampon','walnut'],[4,'bianca','mozzarella']]) {
+    await tap(column);
+    await expect(panel).toHaveAttribute('data-dish',type);
+    await expect(panel).toHaveAttribute('data-phase','closed',{timeout:25_000});
+    await act(btn('Ouvrir'));
+    for(let j=0;j<8;j++)await act(btn('Suite'));
+    await expect(panel).toHaveAttribute('data-phase','open');
+    await act(btn('Voir les ingrédients'));
+    for(let j=0;j<6;j++)await act(btn('Suite'));
+    await expect(panel).toHaveAttribute('data-phase','airborne');
+    await act(panel.locator('[data-group="'+group+'"]'));
+    await expect(panel).toHaveAttribute('data-group-focus',group);
+    await act(btn('Vue d’ensemble'));
+    await act(btn('Rassembler'));
+    for(let j=0;j<6;j++)await act(btn('Suite'));
+    await expect(panel).toHaveAttribute('data-phase','open');
+    await act(btn('Refermer'));
+    for(let j=0;j<8;j++)await act(btn('Suite'));
+    await expect(panel).toHaveAttribute('data-phase','closed');
+    await act(btn('Retour au rayon'));
+    await expect(panel).toHaveCount(0);
+    await expect(views).toHaveValue('rayonSalades');
+    expect(await store()).toBe(original);
+  }
+  await act(btn('Mode déplacement'));
+  await tap(2);
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('.noel-object-name strong')).toHaveText(/Rampon/);
+  await act(btn('Plan des salades'));
+  const map = page.locator('.salad-plan');
+  await act(map.locator('[data-item="takeaway-bianca-006"]'));
+  await act(btn('Retour à la vitrine'));
+  await act(btn('Mode déplacement'));
+  const saved = await store();
+  expect(JSON.parse(saved).crates['takeaway-rampon-004'].slot).toBe('ta3-1-768-1:2');
+  await tap(2);
+  await expect(panel).toHaveAttribute('data-dish','bianca');
+  await expect(panel).toHaveAttribute('data-phase','closed',{timeout:25_000});
+  await page.goto('/#/visit/decembre?vue=pileRampon');
+  await act(btn('Retour au rayon'));
+  await expect(views).toHaveValue('pileRampon');
+  expect(await store()).toBe(saved);
+  await act(btn('Mode déplacement'));
+  await act(btn('Annuler la dernière modification'));
+  expect(JSON.parse(await store()).crates).toEqual({});
+  expect(errors).toEqual([]);
+});
+
 test('December imports stay local and restores are independent across produce stands', async ({ page }) => {
   test.setTimeout(150_000);
   const { previous, errors } = await prepareDecemberTour(page);
