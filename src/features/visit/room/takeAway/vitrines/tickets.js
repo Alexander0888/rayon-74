@@ -3,6 +3,8 @@ import { saladShelves, caseProfile } from '../shelves.js';
 import { labelUV } from './labels.js';
 
 const notes = {
+  'emporter-plats-cote':[[0,.237,'ticket'],[0,.572,'ticket'],[0,1.143,'ticket'],[1,.817,'ticket']],
+  'emporter-angle-salades':[[0,.345,'ticket'],[0,.716,'ticket']],
   'emporter-angle-desserts':[
     [0,.38,'ticket'],[0,.61,'ticket'],[0,.78,'ticket'],[0,.876,'ticket'],
     [1,.439,'ticket'],[1,.571,'ticket'],[2,.587,'ticket'],[3,.569,'ticket'],

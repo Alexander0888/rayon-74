@@ -7,11 +7,15 @@ function finish(stock, name, options, light) {
   const material = stock.material({ toneMapped: false, ...options });
   material.customProgramCacheKey = () => 'takeaway-' + name;
   material.onBeforeCompile = shader => {
-    const vary = 'varying vec3 cupboard; varying vec2 uvPad;\n';
+    const vary = 'varying vec3 cupboard; varying vec2 uvPad; varying float bayJoint;\n';
     shader.vertexShader = vary + shader.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
       cupboard = (instanceMatrix * vec4(transformed,1.)).xyz;
       uvPad = uv;
+      // End boards are split at 550 / 1250 mm. Compensate for the
+      // different bumper overhang at the square and mitred ends.
+      bayJoint = abs(modelMatrix[0].z)>.95 ? -sign(modelMatrix[0].z) *
+        ${(.35-(caseProfile.bumper*Math.tan(Math.PI/8)-.015)/2).toFixed(7)} : 0.;
     `);
     shader.fragmentShader = vary + shader.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 sight = normalize(vViewPosition);
@@ -46,7 +50,8 @@ const shelf = reflections + `
   vec3 steel = mix(vec3(.055,.056,.069), vec3(.125,.148,.187),wash);
   steel += vec3(.003*brush) + vec3(.15,.22,.32)*shine + vec3(.136,.115,.08)*hot*.35;
   // Flush mechanical joints stop on the mitre, never above the support.
-  float joint = abs(cupboard.x - 1.25*round(cupboard.x/1.25));
+  float dx = cupboard.x - bayJoint;
+  float joint = abs(dx - 1.25*round(dx/1.25));
   float aa = min(.01,fwidth(joint));
   float seam = 1.-smoothstep(.0003,.001+aa,joint);
   outgoingLight = (steel*(satin+.48)+.06*min(totalSpecular,vec3(.6))) * shade *
@@ -63,8 +68,8 @@ const satin = reflections + `
 
 const liner = `
   // Staggered punched holes, with a small folded highlight at the rim.
-  vec3 face = normal * mat3(viewMatrix);
-  vec2 p = vec2(abs(face.x) > .91 ? depth : cupboard.x, cupboard.y) / .0072;
+  // The perforation follows the cabinet, including the two 90° returns.
+  vec2 p = cupboard.xy / .0072;
   vec2 grad = fwidth(p);
   p.x += .5*mod(floor(p.y),2.);
   vec2 uvHole = fract(p)-.5;

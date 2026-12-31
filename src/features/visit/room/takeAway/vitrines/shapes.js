@@ -162,7 +162,7 @@ export function mould(seed, coarse = false) {
     for(let i=0;i<n;i++) patch([p(i,r0,0),p(i+1,r0,0),p(i+1,r1,h),p(i,r1,h)],
       0xffffff,skin.label,name,[i/n,0,(i+1)/n,1]);
   }
-  function copy(geometry,kind,print) {
+  function copy(geometry,kind,print,color=0xffffff) {
     const {position:p,uv}=geometry.attributes;
     const dst=side(kind);
     const indices=geometry.userData[coarse?'distant':'medium']??geometry.index.array;
@@ -171,7 +171,7 @@ export function mould(seed, coarse = false) {
       if(!cache.has(i)){
         const coords=print?labelUV(print,uv.getX(i),uv.getY(i)):[0,0];
         const k=kind===pet.wall&&uv.getY(i)>.18?pet.edge:kind;
-        const key=dst.vertex(transform,1000*p.getX(i),1000*p.getY(i),1000*p.getZ(i),0xffffff,1,k,...coords);
+        const key=dst.vertex(transform,1000*p.getX(i),1000*p.getY(i),1000*p.getZ(i),color,geometry.attributes.color?.getX(i)??1,k,...coords);
         cache.set(i,key);
       }
       dst.index.push(cache.get(i));

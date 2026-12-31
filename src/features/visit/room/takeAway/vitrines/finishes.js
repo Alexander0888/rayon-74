@@ -119,7 +119,7 @@ export function counterMaterials(stock,shared) {
       '#include <begin_vertex>\nvFoot = position.xy*2.;');
     shader.fragmentShader='varying vec2 vFoot;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       float r=length(abs(vFoot)*abs(vFoot));
-      diffuseColor.a=.62*(1.-smoothstep(.4,1.,r));
+      diffuseColor.a=.68*(1.-smoothstep(.4,1.,r));
       #include <opaque_fragment>
     `);
   };

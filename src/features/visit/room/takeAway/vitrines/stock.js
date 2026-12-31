@@ -10,9 +10,10 @@ import { desserts, sweets } from './desserts.js';
 import { drinks, fan, fruitDrinks } from './drinks.js';
 import { snacks, atTurn, convenience } from './snacks.js';
 import { casserole } from './casserole.js';
+import { leftCorner, seatPitch, shortRun, shortSide } from './shortSide.js';
 import { ornaments } from './attachments.js';
 
-const products = { casserole, ...starters, ...dishes, ...desserts, ...drinks, ...snacks };
+const products = { casserole, ...shortSide, ...starters, ...dishes, ...desserts, ...drinks, ...snacks };
 
 // Distinct label, crimp and food geometry share the same two draw calls.
 // The distant cut is also the opaque ray obstruction. Never ray-test the
@@ -70,7 +71,7 @@ export function fixedStock(materials) {
       const {min,max}=bounds;
       const foot=item.top?caseProfile.height:saladShelves[tier].y;
       const px=x-span/2-shift, pz=offset-depth;
-      const h=max.y-min.y;
+      const h=seatPitch(type)??max.y-min.y;
       const width=part.box.max.x-part.box.min.x, length=part.box.max.z-part.box.min.z;
       const isPot = Math.abs(width-length)<.0005;
       const shade=model.part('emporter-contact');
@@ -172,5 +173,7 @@ export function coldStock(section) {
     fan(stack);
     atTurn(stack);
   } else if(section.id==='emporter-conveniences')convenience(stack);
+  else if(section.id==='emporter-angle-salades')leftCorner(stack);
+  else if(section.id==='emporter-plats-cote')shortRun(stack);
   return items;
 }

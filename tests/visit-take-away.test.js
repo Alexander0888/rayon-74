@@ -272,7 +272,10 @@ test('all fixed packets bear on a deck or lid, fit the mitres and clear the actu
       }
       if (p.layer) {
         const lower=packs.find(q=>q.item===p.item&&q.layer===p.layer-1);
-        near(min.y,lower.box.max.y);
+        if(type==='pesto') {
+          near(min.y,lower.box.min.y+bowlSize.stackStep);
+          near(lower.box.max.y-lower.box.min.y,bowlSize.height);
+        } else near(min.y,lower.box.max.y);
       } else {
         near(min.y,ledge.y);
         const origin=new Vector3(x-s.span/2-s.shift,ledge.y+.008,s.offset-depth).applyMatrix4(node.matrixWorld);
@@ -291,7 +294,7 @@ test('all fixed packets bear on a deck or lid, fit the mitres and clear the actu
   }
   for(const type of ['chestnut','cheese','canape','salmon','bio','escargot','beef','tree','noodles',
     'kiwi','pineapple','strawberry','crumble','coulis','prune','apple','mango','orange','soup',
-    'courgette','gazpacho','pagnotto','panini','trancheRose','wrap','slaw'])assert.ok(types.has(type),type);
+    'courgette','gazpacho','pagnotto','panini','trancheRose','wrap','slaw','carpaccio','pesto','tall','orangeCup','mushroom','terrine'])assert.ok(types.has(type),type);
   editor.dispose();
 });
 

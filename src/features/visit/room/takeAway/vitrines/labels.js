@@ -1,6 +1,7 @@
 // One native-resolution print sheet for all the glass counters. The little
 // rules and registration marks stand for fine print, never for invented prices.
 const sheet = [
+  ['sleeve','#f2e4ca','#504035',[],'kraft'],
   ['spaghetti','#f1e6c9','#131937',['CAMPANIA','SPAGHETTI n.4'],'pasta'],
   ['salento','#a43926','#eed6af',['SALENTO','NEGROAMARO','ROSSO'],'pasta'],
   ['olio','#f7e9cb','#2b3021',['OLIO EXTRA','VERGINE'],'pasta'],
@@ -94,6 +95,12 @@ function paint(c,[key,paper,ink,lines,style]) {
   if(style==='strip') {
     for(const y of [17,228])rect('#fbf6da',0,y,256,9);
     text('MANOR FOOD',126,155,'bold 58px Arial',207,'#fffffc');
+  }else if(style==='kraft'){
+    for(let i=0;i<13;i++)rect('#897960',19,17+i*8,209-((i*23)%98),i===0?5:2);
+    for(let i=0;i<6;i++)rect('#927e66',32,125+i*6,204-((i*67)%95),1.8);
+    c.strokeStyle='#705b40'; c.lineWidth=2.2; c.beginPath();
+    c.moveTo(0,192);c.bezierCurveTo(64,155,195,159,256,192);c.stroke();
+    hatch(56,197,148,36);
   }else if(style==='pasta'){
     if(key==='spaghetti') {
       for(const y of [44,104]){
@@ -249,6 +256,9 @@ function paint(c,[key,paper,ink,lines,style]) {
     rect('#8f8684',17,216,176,2);
   }else{
     rect('#b7a886',9,13,238,4);
+    if(!lines.length){
+      for(let i=0;i<6;i++)rect('#847766',16,29+11*i,209-((13*i)%32),i===0?5:2.4);
+    }
     lines.forEach((s,i)=>text(s,128,55+32*i,'bold 25px Georgia',225));
     for(let i=0;i<10;i++)rect('#908379',20,105+i*9,126-((i*17)%55),2.5);
     hatch(157,131,76,60);rect('#81786e',18,212,218,2);

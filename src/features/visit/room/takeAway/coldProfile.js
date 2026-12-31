@@ -64,6 +64,8 @@ function controller(model,m,x,value) {
 }
 
 const displays={
+  'emporter-plats-cote':[[.171,'43'],[1.452,'33']],
+  'emporter-angle-salades':[[.655,'28']],
   traiteur:[[.72,'24'],[3.23,'13'],[5.69,'25']],
   'emporter-angle-desserts':[[.68,'26']],
   'emporter-conveniences':[[.71,'29']],
