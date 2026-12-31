@@ -1,4 +1,4 @@
-import { band, clearPack, cover, flecks, tray } from './packing.js';
+import { band, clearPack, cover, flecks, seal, tray } from './packing.js';
 import { pet, skin } from './shapes.js';
 
 function mises(g,type) {
@@ -53,13 +53,13 @@ function canapé(g,type) {
   for(const [i,[x,z]] of set.entries()){
     const size=oval?39:50;
     g.at([x,4,z],[0,(i%2?1:-1)*.13,0],()=>{
-      g.slab(0,0,0,size,oval?11:18,size,6,0xf4ce8a,skin.toast);
+      g.slab(0,0,0,size,oval?11:18,size,6,0xd8a34a,skin.toast);
       g.slab(0,oval?10:17,0,size-2,6,size-3,5,0xffedc8);
       const y=oval?17:24;
       for(let j=0;j<3;j++) {
-        const a=j*2.094, accent=[0xef8e4a,0xfbdb89,0xedb3a2,0xfdf0cd][(i+j)%4];
+        const a=j*2.094, accent=[0xdb5a21,0xffc449,0xde7b61,0xf9d89e][(i+j)%4];
         g.at([Math.cos(a)*size*.22,y+3,Math.sin(a)*size*.22],[.13,a+.82,.37],()=>{
-          g.bead(0,0,0,size*.68,oval?9:16,size*.39,accent,skin.wet,2);
+          g.bead(0,0,0,size*.69,oval?11:16,size*.41,accent,skin.wet,3);
         });
       }
       if (!oval) g.bead(0,y+11,0,24,18,26,0xfbe7b3,skin.food);
@@ -68,8 +68,7 @@ function canapé(g,type) {
   }
   g.label(oval?'canape':'mini',0,h,-23,oval?79:76,oval?47:53,-.045);
   if(oval) {
-    g.label('ticket',-5,h,59,55,24);
-    g.face('ticket',-4,5,89.65,51,29);
+    seal(g,-4,50,d,bh,h);
   }
 }
 

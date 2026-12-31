@@ -296,7 +296,11 @@ test('heated shelves and their stops tilt together towards the customer', () => 
 test('walk both ways past the column, bevels and bin with the actual desktop and touch obstacles', () => {
   for (const pitch of pitches) {
     const { room, editor, space, at, labels } = scene(pitch);
-    assert.deepEqual(labels, ['Plats cuisinés', 'Plats cuisinés', 'Desserts', 'Conveniences']);
+    const applied=[];
+    editor.entries.get('traiteur').node.traverse(m=>{
+      if(m.geometry?.userData.sign)applied.push(m.geometry.userData.sign);
+    });
+    assert.deepEqual([labels[0],...applied,...labels.slice(1)], ['Plats cuisinés', 'Plats cuisinés', 'Desserts', 'Conveniences']);
     const { proxy } = editor.entries.get('traiteur');
     assert.ok(proxy.children.some(mesh => mesh.userData.parts?.includes('salades') && mesh.geometry.type === 'ExtrudeGeometry'));
     const path = [[-1.79, 2.81], [-1.59, .30], [-.74, -.54], [.37, -.78], [6.10, -.78],

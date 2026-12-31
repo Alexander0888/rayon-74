@@ -25,9 +25,9 @@ const sheet = [
   ['t-blini','#fcfbef','#272323',['BLINIS BIO','3.70'],'price'],
   ['t-salmon','#fcfbef','#272323',['4 verrines Duo de saumons','8.95'],'price'],
   ['t-shells','#19191c','#fcf8ed',['Escargots','de Bourgogne','10⁹⁵'],'board'],
-  ['t-beef','#1c1a1c','#fcf8ed',['Bœuf','piquant','4⁵⁰'],'board'],
+  ['t-beef','#1c1a1c','#fcf8ed',['Bœuf','piquant','4⁵⁵'],'board'],
   ['t-noodles','#181919','#fcf8ed',['Nouilles','sautées','2⁸⁵'],'board'],
-  ['t-rice','#191819','#fcf8ed',['Riz','cantonais','3⁶⁰'],'board'],
+  ['t-rice','#191819','#fcf8ed',['Riz','cantonais','3⁶⁵'],'board'],
 ];
 
 const size=256, cols=8;

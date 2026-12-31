@@ -2,7 +2,7 @@ import { ExtrudeGeometry, Path, Shape } from 'three';
 
 // Narrow, widely spaced applied lettering. Plot the outlines directly so
 // the lower-case a, tilted e and open terminals don't depend on local fonts.
-function glyphs() {
+function glyphs(extra = false) {
   const shapes = [];
   function outline(x, path, hole) {
     const draw = (s, entries) => {
@@ -38,7 +38,35 @@ function glyphs() {
     [6,17],[6,4,14,2,26,8]], [[6,21],[21,21],[21,36,8,37,6,21]]);
   outline(301, [[22,30],[12,35,2,31,9,24],[15,20,24,20,24,11],
     [24,0,10,-2,1,2],[1,8],[10,3,22,5,17,13],[12,17,0,17,0,27],[0,36,11,40,22,35]]);
-  return shapes;
+  if (!extra) return shapes;
+  // The same single-storey a, terminals and letter weight continue along
+  // both returns. Accents are separate pieces of black applied lettering.
+  const [,smallA,l,,d,e,s]=shapes;
+  const alphabet={a:[smallA],l:[l],d:[d],e:[e],s:[s]};
+  const letter=(key,points,hole)=>{
+    outline(0,points,hole);
+    (alphabet[key]??=[]).push(shapes.pop());
+  };
+  letter('P',[[0,0],[6,0],[6,19],[14,19],[36,19,35,49,15,49],[0,49]],
+    [[6,24],[6,44],[14,44],[27,44,28,24,14,24]]);
+  letter('t',[[7,46],[13,48],[13,36],[22,36],[22,31],[13,31],[13,9],
+    [13,3,18,4,22,6],[22,1],[11,-2,7,1,7,9],[7,31],[1,31],[1,36],[7,36]]);
+  letter('c',[[25,35],[25,30],[1,41,0,-5,25,7],[25,2],[-8,-12,-8,49,25,35]]);
+  letter('u',[[1,36],[7,36],[7,12],[7,3,13,2,22,9],[22,36],[28,36],[28,0],[23,0],[22,4],
+    [12,-4,1,-1,1,11]]);
+  letter('i',[[0,0],[6,0],[6,36],[0,36]]);
+  letter('i',[[3,45],[-2,45,-2,53,3,53],[8,53,8,45,3,45]]);
+  letter('n',[[0,0],[6,0],[6,28],[12,33,21,35,21,25],[21,0],[27,0],[27,26],
+    [27,38,17,41,6,32],[5,36],[0,36]]);
+  letter('D',[[0,0],[12,0],[40,0,41,49,12,49],[0,49]],
+    [[6,5],[6,44],[12,44],[32,44,33,5,12,5]]);
+  letter('r',[[0,0],[6,0],[6,25],[10,31,15,32,20,31],[20,37],[14,38,9,35,6,31],[5,36],[0,36]]);
+  letter('C',[[32,48],[32,42],[-2,56,-2,-8,32,7],[32,1],[-10,-13,-10,61,32,48]]);
+  letter('o',[[14,0],[-5,0,-5,37,14,37],[34,37,34,0,14,0]],
+    [[14,5],[26,5,26,32,14,32],[3,32,3,5,14,5]]);
+  letter('v',[[0,36],[6,36],[15,7],[24,36],[30,36],[18,0],[12,0]]);
+  letter('é',[[11,42],[18,42],[28,55],[20,55]]);
+  return alphabet;
 }
 
 const word = new ExtrudeGeometry(glyphs(), {
@@ -49,4 +77,38 @@ word.scale(.00149,.00142,.001);
 
 export function saladSign(model, material, center) {
   model.put(word, material, center);
+}
+
+const alphabet = glyphs(true), words=new Map();
+function lettering(text) {
+  const shapes=[];
+  let x=0;
+  for(const ch of text) {
+    if(ch===' ') {x+=28;continue;}
+    const group=alphabet[ch==='é'?'e':ch];
+    const pts=group.flatMap(s=>s.getPoints(14));
+    const left=Math.min(...pts.map(p=>p.x));
+    const right=Math.max(...pts.map(p=>p.x));
+    function offset(path,dx) {
+      return path.getPoints(14).map(p=>p.setX(p.x+dx));
+    }
+    for(const path of group) {
+      const shape=new Shape(offset(path,x-left));
+      for(const hole of path.holes)shape.holes.push(new Path(offset(hole,x-left)));
+      shapes.push(shape);
+    }
+    if (ch==='é')shapes.push(new Shape(offset(alphabet['é'][0],x)));
+    x+=right-left+24;
+  }
+  const mesh=new ExtrudeGeometry(shapes,{depth:1.6,bevelEnabled:false});
+  const width={'Plats cuisinés':.967,Desserts:.638,Conveniences:.965}[text];
+  mesh.translate(-(x-24)/2,-27,0);
+  mesh.scale(width/(x-24),.00176,.001);
+  mesh.userData.sign=text;
+  return mesh;
+}
+
+export function counterSign(model,material,text,center) {
+  if(!words.has(text))words.set(text,lettering(text));
+  model.part('enseigne-'+text).put(words.get(text),material,center);
 }

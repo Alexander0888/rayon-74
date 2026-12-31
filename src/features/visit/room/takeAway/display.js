@@ -101,7 +101,9 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
   const { takeAway: plan, ceiling } = room;
   const volumes = [];
   const m = takeAwaySurfaces(materials, shared);
-  const stock = fixedStock(counterMaterials(materials, shared));
+  const finishes = counterMaterials(materials, shared);
+  m.inscription = finishes.inscription;
+  const stock = fixedStock(finishes);
   function put(spec, model) {
     const { id, w, d, height, hitBoxes } = spec;
     const pose = sectionPose(plan, spec);

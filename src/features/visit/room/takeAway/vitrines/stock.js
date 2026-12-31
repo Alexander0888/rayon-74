@@ -5,7 +5,10 @@ import { saladShelves } from '../shelves.js';
 import { mould, pose } from './shapes.js';
 import { starters } from './appetizers.js';
 
-const products = { ...starters };
+import { dishes } from './dishes.js';
+import { preparedMeals } from './front.js';
+
+const products = { ...starters, ...dishes };
 
 // Distinct label, crimp and food geometry share the same two draw calls.
 // The distant cut is also the opaque ray obstruction. Never ray-test the
@@ -154,6 +157,7 @@ export function coldStock(section) {
       stack('bio',3,3.116+i*.126,.819,i%2?3:4);
     }
     stack('bio',3,3.886,.717,5,.036);
+    preparedMeals(stack);
   }
   return items;
 }

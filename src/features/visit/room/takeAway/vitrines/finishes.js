@@ -75,9 +75,11 @@ const plastic = `
   float film = 1.-step(.35,abs(vSurface+4.));
   float snap = .5+.5*sin(vLocal.y*1750.+vLocal.x*55.);
   float streak = shine + .37*line + .21*track;
-  float gleam = clamp(streak+.29*edge*snap,0.,1.);
+  float bar = 1.-smoothstep(.009,.071+fwidth(reflected.z),abs(reflected.z-.42+.10*sin(5.*vCabinet.x)));
+  float shineLine = bar*smoothstep(.02,.39,reflected.y);
+  float gleam = clamp(streak+.29*edge*snap+.62*shineLine,0.,1.);
   outgoingLight = lightColor*mix(vec3(.116,.146,.158),vec3(1.),.33+.66*gleam);
-  diffuseColor.a = min(.86,.071+edge*(.26+.11*snap)+.36*rim + .315*gleam + film*.124);
+  diffuseColor.a = min(.86,.071+edge*(.26+.11*snap)+.36*rim + .315*gleam + .19*shineLine + film*.17);
 `;
 
 function stockMaterial(stock, map, transparent, warm) {
@@ -121,5 +123,6 @@ export function counterMaterials(stock,shared) {
       #include <opaque_fragment>
     `);
   };
-  return { solid:stockMaterial(stock,map,false,false), clear:stockMaterial(stock,null,true,false), contact };
+  const inscription=stock.material({map,roughness:.58,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.29});
+  return { inscription, solid:stockMaterial(stock,map,false,false), clear:stockMaterial(stock,null,true,false), contact };
 }

@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { coldTrim, finishedRun, linedProfile } from './coldProfile.js';
-import { saladSign } from './saladSign.js';
+import { menuRails } from './vitrines/tickets.js';
+import { saladSign, counterSign } from './saladSign.js';
 import { Model, plane } from '../../model.js';
 import { counterLabels } from './layout.js';
 import { stockBasket } from './salads/sachets.js';
@@ -156,10 +157,12 @@ export function coldCounter(m, section) {
       bay.box(m.frame, [u - half, .382, .054], [.069, .031, .005]);
     }
   }
+  menuRails(bay.child([-half,0,0]), m, id);
   if (straight) {
     for (const { id: key, text, from, to } of counterLabels) {
       const centre = [(from + to) / 2 - half, (height+underside)/2, -fascia + .002];
       if (key === 'salades') saladSign(bay.part(key), m.lettering, centre);
+      else if (key==='plats') counterSign(bay,m.lettering,text,centre);
       else m.letters(bay.part(key), text, centre, text.length * .068, .128, 'wood');
     }
     const display = bay.child([-half, 0, 0]);

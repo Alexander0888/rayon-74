@@ -34,6 +34,15 @@ export function band(g,print,x,w,d,h,front=0) {
   g.face(print,x,2,r+front,w,h*.73-2);
 }
 
+// A single sticker folds from the horizontal seal around the front rim.
+export function seal(g, x, w, d, lip, h, print='ticket') {
+  const z=d/2+.11, front=z*.86;
+  const a=x-w/2, b=x+w/2;
+  g.label(print,x,h,front-14,w,28);
+  g.patch([[a,lip,z],[b,lip,z],[b,h,front],[a,h,front]],0xf6efdc);
+  g.patch([[a,4,z*.84],[b,4,z*.84],[b,lip,z],[a,lip,z]],0xffffff,skin.label,print);
+}
+
 // Irregular little shavings and crumbs visible through the PET.
 export function flecks(g,x,y,z,w,d,count,colors,length=4.5,spread=1) {
   if(g.coarse)return;

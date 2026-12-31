@@ -24,7 +24,7 @@ function opening() {
 const vent = opening();
 
 export function finishedRun({ id, span }) {
-  if (id === 'traiteur') return panelJoints[3];
+  if (id === 'traiteur') return span;
   if (id === 'emporter-angle-salades') return span;
   return 0;
 }
@@ -164,7 +164,7 @@ export function coldTrim(model, m, section, panel) {
     }
   }
 
-  for (const panelX of [.72,3.23]) {
+  for (const panelX of [.72,3.23,5.69]) {
   bar(m.satin,panelX,.396,-.050,.089,.087,.005);
   bar(m.frame,panelX,.395,-.055,.095,.036,.011);
   bar(m.charcoal,panelX-.009,.395,-.061,.052,.026,.004);
