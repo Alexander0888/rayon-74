@@ -11,6 +11,14 @@ export function takeAwayViews(plan, view) {
     const aisle = inTakeAway(plan, u, Math.min(depth, -.42));
     return { ...view, frameWidth, start: { ...view.start, ...aisle, pitch: -.47 } };
   }
+  // Separate the close-up eye from its walking start, especially above
+  // the drinks and on either side of the pot. Never change the controls.
+  function counter(u, d, y, targetU, targetD, targetY, fov, frameWidth, aisle) {
+    const pose = shot(u, d, y, targetU, targetD, targetY, fov);
+    pose.frameWidth = frameWidth;
+    if (aisle) pose.start = shot(...aisle, 1.57, targetU, targetD, targetY, fov).start;
+    return pose;
+  }
   const { frontRun, right, board } = plan;
   return {
     ilotEmporter: shot(-3.10, -.98, 1.80, .24, .96, .93, 76),
@@ -43,6 +51,28 @@ export function takeAwayViews(plan, view) {
     rouleauxSalades: detail(1.603, .375, 1.406, 1.597, .687, 1.209, 28, .168),
     saucesSalades: detail(.393, -.113, 1.299, .371, .26, .621, 44, .32),
     couvertsSalades: detail(.75, .12, 1.275, .477, .594, 1.04, 32, .374),
+    chaudEmporter: counter(-2.728, 2.346, 1.627, -0.405, 3.144, 0.983, 55, 2.35),
+    pouletsRotis: counter(-1.447, 3.744, 2.014, -0.484, 3.426, 1.661, 35, 0.892),
+    demiPoulets: counter(-1.31, 3.695, 0.922, -0.496, 3.634, 0.652, 35, 0.692),
+    saucissesMoutarde: counter(-1.234, 2.868, 1.524, -0.528, 2.87, 1.311, 36, 0.639),
+    cartePoulet: counter(-1.59, 2.181, 1.753, 0.015, 2.195, 1.735, 20, 0.48),
+    platsCote: counter(-2.395, 1.068, 1.619, -0.35, 1.475, 1.012, 54, 2.02),
+    bolsPesto: counter(-1.152, 2.152, 1.198, -0.481, 1.933, 0.639, 35, 0.674),
+    angleCouverts: counter(-1.631, -0.891, 1.635, -0.131, 0.712, 0.841, 55, 1.745),
+    misesEnBouche: counter(2.54, -1.308, 1.58, 2.58, 0.33, 0.919, 53, 1.549),
+    coffretsEmporter: counter(2.426, -0.156, 0.986, 2.376, 0.153, 0.612, 40, 0.424, [2.426, -0.53]),
+    miniBurgers: counter(2.661, 0.047, 1.318, 2.795, 0.671, 1.249, 29, 0.836, [2.63, -0.52]),
+    platsFacade: counter(3.71, -1.387, 1.63, 3.684, 0.309, 0.895, 56, 1.82),
+    escargotsEmporter: counter(3.408, -0.407, 1.271, 3.481, 0.175, 0.618, 39, 0.79),
+    dessertsEmporter: counter(5.314, -1.23, 1.601, 5.202, 0.311, 0.934, 54, 1.81),
+    fruitsDecoupes: counter(5.37, 0.065, 1.31, 5.33, 0.586, 0.872, 42, 0.71, [5.35, -0.53]),
+    crumbleEmporter: counter(5.23, 0.125, 1.298, 5.35, 0.7, 1.223, 33, 0.64, [5.3, -0.48]),
+    angleBoissons: counter(7.429, -0.693, 1.801, 6.26, 0.653, 0.949, 54, 1.95),
+    jusEnEventail: counter(6.873, -0.038, 1.969, 6.317, 0.508, 0.672, 38, 1.193, [7.21, -0.21]),
+    conveniencesEmporter: counter(8.493, 1.659, 1.703, 6.442, 1.607, 1.053, 58, 2.25),
+    sandwichsEmporter: counter(7.176, 1.805, 1.297, 6.22, 1.777, 1.026, 39, 1.15, [7.43, 1.8]),
+    casseroleEmporter: counter(6.626, 1.272, 1.959, 6.046, 2.031, 1.774, 36, 0.589, [7.426, 1.44]),
+    casseroleAtelier: counter(5.485, 2.785, 2.032, 6.022, 2.017, 1.721, 37, 0.64, [5.312, 2.965]),
     // Aim through the narrow part of the aisle. Holding forward must
     // clear the black end panel, then pass the bin on the oven side.
     entreeAtelier: shot(right + 3.08, 3.22, 1.71, board + .92, 2.53, .75, 68),
