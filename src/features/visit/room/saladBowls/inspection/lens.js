@@ -9,7 +9,7 @@ const compose = `
   uniform float flight, layer;
   uniform sampler2D wide;
   uniform float focal, aperture, framing, shade, fade, distanceToPlate;
-  uniform bool store, softContact, copyStore;
+  uniform bool store, softContact;
   varying vec2 v;
   float depthAt(vec2 uv) {
     float raw=texture2D(sceneZ,uv).r;
@@ -38,10 +38,6 @@ const compose = `
     return max(0.,w.x+w.y-.69*smoothstep(.0,.53*r,-min(h.x,h.y)));
   }
   void main(){
-    if (copyStore) {
-      gl_FragColor=sRGBTransferEOTF(texture2D(original,v));
-      return;
-    }
     vec4 light=texture2D(sceneRGB,v);
     vec3 behind=storeLight(v);
     if(flight>.0){
@@ -122,7 +118,6 @@ export function createLens(renderer, quality = true) {
     layer: { value: 0 },
     wide: { value: null },
     store: { value: false },
-    copyStore: { value: false },
     softContact: { value: false },
     shade: { value: 1 },
     focal: { value: 1 },
@@ -143,11 +138,26 @@ export function createLens(renderer, quality = true) {
     }),
   );
   screen.frustumCulled = false;
+  // This pass samples only the canvas. In particular, it cannot bind a
+  // background or a depth attachment while that attachment is resizing.
+  const copy = new T.Mesh(quad, new T.ShaderMaterial({
+    uniforms: { original: u.original },
+    vertexShader: screen.material.vertexShader,
+    fragmentShader: `
+      varying vec2 v;
+      uniform sampler2D original;
+      void main() { gl_FragColor = sRGBTransferEOTF(texture2D(original, v)); }`,
+    depthTest: false, depthWrite: false, toneMapped: false,
+  }));
+  copy.frustumCulled = false;
   const size = new T.Vector2();
   function resize() {
     renderer.getDrawingBufferSize(size);
     const [w, h] = snapshotSize(size.x, size.y, !quality);
-    target.setSize(w, h);
+    if (w !== target.width || h !== target.height) {
+      target.setSize(w, h);
+      target.depthTexture = new T.DepthTexture(w, h);
+    }
     u.pixels.value.set(w, h);
     back.setSize(w, h);
     if (size.x !== initial.image.width || size.y !== initial.image.height) {
@@ -183,16 +193,10 @@ export function createLens(renderer, quality = true) {
         // Keep the hall's ACES + MSAA result. A second material pass into
         // an offscreen target would compile the whole visible store again.
         renderer.setRenderTarget(back);
-        // WebGL rejects a bound sampler of the current attachment even
-        // when the copy branch does not read it.
-        u.aisle.value = null;
-        u.copyStore.value = true;
-        renderer.render(screen,camera);
+        renderer.render(copy, camera);
       }
       u.store.value = true;
     } finally {
-      u.copyStore.value = false;
-      u.aisle.value = back.texture;
       renderer.setRenderTarget(old);
     }
   }
@@ -266,6 +270,7 @@ export function createLens(renderer, quality = true) {
       back.dispose();
       quad.dispose();
       screen.material.dispose();
+      copy.material.dispose();
     },
   };
 }

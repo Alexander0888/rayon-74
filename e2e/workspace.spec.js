@@ -824,6 +824,9 @@ test('Take Away opens a specific top salad through glass, protects edits and res
   const touch = info.project.use.hasTouch;
   const btn = name => page.getByRole('button', {name,exact:true});
   const act = node => touch ? node.tap() : node.click();
+  page.on('console', message => {
+    if (/GL_INVALID|WebGL: INVALID_OPERATION/.test(message.text())) errors.push(message.text());
+  });
   const panel = page.locator('.dish-panel');
   const views = page.getByRole('combobox',{name:'Se placer dans le rayon'});
   const canvas = page.locator('.noel-canvas');
@@ -864,6 +867,11 @@ test('Take Away opens a specific top salad through glass, protects edits and res
     await expect(panel).toHaveAttribute('data-phase','airborne');
     await act(panel.locator('[data-group="'+group+'"]'));
     await expect(panel).toHaveAttribute('data-group-focus',group);
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width:viewport.height, height:viewport.width });
+    await expect(panel).toHaveAttribute('data-group-focus',group);
+    await expect(btn('Vue d’ensemble')).toBeInViewport();
+    await page.setViewportSize(viewport);
     await act(btn('Vue d’ensemble'));
     await act(btn('Rassembler'));
     for(let j=0;j<6;j++)await act(btn('Suite'));
