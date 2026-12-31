@@ -17,6 +17,7 @@ export function inspectionSession({
   reduced = false,
   quality = true,
   fresh = false,
+  inset,
   ingredients = null,
   load = () => import('./studio.js'),
   onError = console.error,
@@ -55,7 +56,7 @@ export function inspectionSession({
         fresh,
         ingredients,
         shelfCamera,
-        preview: unit.preview,
+        preview: unit.preview, inset,
       });
       audio.prime();
       candidate = await preparation;
@@ -80,8 +81,15 @@ export function inspectionSession({
     const start = performance.now();
     const target = source.take(id);
     if (!target) return false;
-    audio.arm();
-    const preview = target.template.finish(id);
+    let preview;
+    try {
+      audio.arm();
+      preview = target.template.finish(id, false);
+    } catch (error) {
+      target.restore();
+      onError(error);
+      return false;
+    }
     preview.matrixAutoUpdate = false;
     preview.matrix.copy(target.world);
     world.add(preview);
@@ -152,10 +160,11 @@ export function inspectionSession({
     }
     changed();
   }
+  const aspect = () => shelfCamera.aspect / (inset ? 1-inset.top-inset.bottom : 1);
   function gesture(mode, dx, dy, factor = 1, cx = 0, cy = 0) {
     if (!active || (!active.driver.canTurn && !active.flight?.inHold)) return;
     if (active.driver.state.flight) {
-      active.flight.gesture(mode, dx, dy, factor, cx, cy, shelfCamera.aspect);
+      active.flight.gesture(mode, dx, dy, factor, cx, cy, aspect());
       return changed();
     }
     if (active.flight?.inHold) active.flight.hold();
@@ -168,7 +177,7 @@ export function inspectionSession({
       magnify(view, factor, cx, cy);
       view.x += dx;
       view.y += dy;
-      clampPan(view, shelfCamera.aspect);
+      clampPan(view, aspect());
     }
     changed();
   }
@@ -203,7 +212,6 @@ export function inspectionSession({
     u.preview.matrixWorldNeedsUpdate = true;
     if (state.progress <= 0.224 || !u.studio) {
       u.preview.visible = true;
-      renderer.shadowMap.needsUpdate = true;
       renderer.render(world, shelfCamera);
     } else {
       u.studio.draw(state, u.preview);
@@ -241,7 +249,7 @@ export function inspectionSession({
     },
     resize() {
       active?.studio?.resize();
-      if (active) clampPan(active.driver.state.view, shelfCamera.aspect);
+      if (active) clampPan(active.driver.state.view, aspect());
     },
     visibility(off) {
       hidden = off;

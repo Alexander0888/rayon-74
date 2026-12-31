@@ -680,6 +680,24 @@ export const decemberVisit = {
   },
 };
 
+export const saladInspection = {
+  rampon: 'Rampon & lard', bianca: 'La Bianca',
+  back: 'Retour au rayon', open: 'Ouvrir', close: 'Refermer',
+  rise: 'Voir les ingrédients', hold: 'Garder ouvert', overview: 'Vue d’ensemble',
+  pause: 'Pause', play: 'Reprendre', next: 'Suite', gather: 'Rassembler',
+  hide: 'Masquer les noms', show: 'Afficher les noms',
+  soundOff: 'Couper le son', soundOn: 'Activer le son',
+  zoomIn: 'Zoom avant', zoomOut: 'Zoom arrière', pan: 'Déplacer la vue', reset: 'Recentrer',
+  taking: 'Préparation du gros plan…', returning: 'Retour au rayon…',
+  opening: 'Ouverture', keeping: 'Le bol restera ouvert', closing: 'Fermeture',
+  lifting: 'Les ingrédients se séparent', gathering: 'Retour dans le bol',
+  closed: touch => touch ? 'Touchez la salade pour l’ouvrir' : 'Cliquez sur la salade pour l’ouvrir',
+  airborne: touch => touch ? 'Touchez un ingrédient' : 'Cliquez sur un ingrédient',
+  turn: touch => touch ? 'Glissez pour tourner · Pincez pour zoomer' : 'Glissez pour tourner · Molette pour zoomer',
+  help: 'Glisser pour tourner · Molette pour zoomer · Entrée pour agir · Échap pour revenir',
+  unavailable: 'Impossible de préparer le gros plan. Le bol est de retour en rayon. Réessayez.',
+};
+
 export const saladPlanText = {
   title: 'Plan des salades', close: 'Retour à la vitrine', front: 'Bord de la vitrine', rear: 'Fond',
   levels: ['1 · Bas', '2', '3', '4 · Haut'], shelf: n => 'Étagère ' + n,

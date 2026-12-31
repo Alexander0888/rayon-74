@@ -9,7 +9,7 @@ const compose = `
   uniform float flight, layer;
   uniform sampler2D wide;
   uniform float focal, aperture, framing, shade, fade, distanceToPlate;
-  uniform bool store, softContact;
+  uniform bool store, softContact, copyStore;
   varying vec2 v;
   float depthAt(vec2 uv) {
     float raw=texture2D(sceneZ,uv).r;
@@ -38,6 +38,10 @@ const compose = `
     return max(0.,w.x+w.y-.69*smoothstep(.0,.53*r,-min(h.x,h.y)));
   }
   void main(){
+    if (copyStore) {
+      gl_FragColor=sRGBTransferEOTF(texture2D(original,v));
+      return;
+    }
     vec4 light=texture2D(sceneRGB,v);
     vec3 behind=storeLight(v);
     if(flight>.0){
@@ -118,6 +122,7 @@ export function createLens(renderer, quality = true) {
     layer: { value: 0 },
     wide: { value: null },
     store: { value: false },
+    copyStore: { value: false },
     softContact: { value: false },
     shade: { value: 1 },
     focal: { value: 1 },
@@ -171,11 +176,23 @@ export function createLens(renderer, quality = true) {
     try {
       // The original shelf blends PET against the display framebuffer.
       // Preserve its exact colours on the first and last transition frame.
-      renderer.setRenderTarget(handoff ? null : back);
+      renderer.setRenderTarget(null);
       renderer.render(scene, camera);
-      if (handoff) renderer.copyFramebufferToTexture(initial);
+      renderer.copyFramebufferToTexture(initial);
+      if (!handoff) {
+        // Keep the hall's ACES + MSAA result. A second material pass into
+        // an offscreen target would compile the whole visible store again.
+        renderer.setRenderTarget(back);
+        // WebGL rejects a bound sampler of the current attachment even
+        // when the copy branch does not read it.
+        u.aisle.value = null;
+        u.copyStore.value = true;
+        renderer.render(screen,camera);
+      }
       u.store.value = true;
     } finally {
+      u.copyStore.value = false;
+      u.aisle.value = back.texture;
       renderer.setRenderTarget(old);
     }
   }

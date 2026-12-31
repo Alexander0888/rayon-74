@@ -6,10 +6,11 @@ import {
 import { useBlocker, useNavigate, useSearchParams } from 'react-router';
 import { AppHeader } from '../../../app/AppHeader.jsx';
 import { PlanDialog } from '../../../components/PlanDialog.jsx';
-import { christmas as copy, decemberVisit, departmentVisit, fr, mobileVisit, pageTitle, productHud, saladPlanText, visit, visitFocus, visitPublication } from '../../../content/fr.js';
+import { christmas as copy, decemberVisit, departmentVisit, fr, mobileVisit, saladInspection, pageTitle, productHud, saladPlanText, visit, visitFocus, visitPublication } from '../../../content/fr.js';
 import { herbById } from '../../herbs/data/herbs.js';
 import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
 import { PerformancePanel } from '../performance/PerformancePanel.jsx';
+import { SaladLayer } from '../focus/SaladLayer.jsx';
 import { FocusLayer } from '../focus/FocusLayer.jsx';
 import { useVisitPublication } from '../useVisitPublication.js';
 import { useVisitFullscreen } from './useVisitFullscreen.js';
@@ -322,7 +323,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
         const [{ openChristmasViewer }, initialLayout] = await Promise.all([import('./viewer.js'), openLayout(controller.signal)]);
         if (controller.signal.aborted) return;
         const active=await openChristmasViewer(canvas.current,{
-          touchNavigation, onBlocked: () => setBlocked(value => value + 1),
+          onInspectionError: setNotice, touchNavigation, onBlocked: () => setBlocked(value => value + 1),
           frameMeter: frameMeter.current, onFocusChange: (state) => {
             if (state) operations.current?.removeAttribute('open');
             setFocus(state);
@@ -590,6 +591,8 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           />
           {showHud && <ProductHudLayer hud={hud} account={account} />}
           {december && ready && viewer.current?.focus && (
+            focus?.salad ? <SaladLayer controls={viewer.current.focus.salad} state={focus}
+              exitControl={exitControl} toggleFullscreen={toggleFullscreen} /> :
             <FocusLayer focus={viewer.current.focus} state={focus}
               fullscreen={fullscreen} exitControl={exitControl} toggleFullscreen={toggleFullscreen} />
           )}
@@ -702,7 +705,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
         </div>
         <figcaption className="noel-caption">
           <span id="noel-help">
-            {ready && (focus ? <span className="noel-desktop-help">{focus.action?.planet ? visitFocus.planetKeyboard : visitFocus.keyboard}</span> : showSticks ? (
+            {ready && (focus ? <span className="noel-desktop-help">{focus.salad ? saladInspection.help : focus.action?.planet ? visitFocus.planetKeyboard : visitFocus.keyboard}</span> : showSticks ? (
               <>{mobileVisit.help} {mode === 'fly' && mobileVisit.height}</>
             ) : mode==='walk' ? (
               <>{copy.walkHelp} <span className="noel-desktop-help">{copy.keyboardWalkHelp}</span></>

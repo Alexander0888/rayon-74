@@ -64,7 +64,7 @@ export function saladVisibility(root, stock, pieces) {
     return false;
   }
 
-  function update(camera, bufferHeight, matrices, positions) {
+  function update(camera, bufferHeight, matrices, positions, hidden) {
     camera.updateMatrixWorld();
     toLocal.copy(root.matrixWorld).invert();
     eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toLocal);
@@ -107,7 +107,7 @@ export function saladVisibility(root, stock, pieces) {
       const src = source.instanceMatrix.array;
       for (let slot = 0; slot < indices.length; slot++) {
         const i = indices[slot];
-        if (detail[i] < 0) continue;
+        if (i === hidden || detail[i] < 0) continue;
         // A second cup hides the top but not the food seen through the side.
         // Only the opaque kraft wall permits the coarsest filling underneath.
         const level = filling && buried[i] && sizes[i].support === 'bowl' ? 2 : detail[i];

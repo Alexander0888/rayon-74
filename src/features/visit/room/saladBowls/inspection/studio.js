@@ -23,6 +23,7 @@ export async function prepareStudio({
   ingredients = null,
   shelfCamera,
   preview,
+  inset,
 }) {
   let detail;
   if (typeof Worker === 'function') {
@@ -89,14 +90,12 @@ export async function prepareStudio({
     // Use the exact render targets and shadow programs of the handoff
     // while presenting the original shelf at 100% weight.
     preview.visible = false;
-    renderer.shadowMap.needsUpdate = true;
     try {
       lens.capture(world, shelfCamera);
       dirty = false;
     } finally {
       preview.visible = true;
     }
-    renderer.shadowMap.needsUpdate = true;
     lens.capture(world, shelfCamera, true);
     await yieldTask();
     signal.throwIfAborted();
@@ -120,17 +119,20 @@ export async function prepareStudio({
     const weight = T.MathUtils.smoothstep(progress, 0.224, 0.326);
     if (dirty) {
       preview.visible = false;
-      renderer.shadowMap.needsUpdate = true;
       lens.capture(world, shelfCamera);
       dirty = false;
     }
     if (weight < 1) {
       preview.visible = true;
-      renderer.shadowMap.needsUpdate = true;
       lens.capture(world, shelfCamera, true);
     }
     preview.visible = false;
-    let distance = frameCamera(camera, shelfCamera, target, progress, view);
+    // Match the shelf projection during pickup. Reserve the actual toolbar
+    // heights as the bowl comes forward, without resizing the store canvas.
+    const tracking = inset ? T.MathUtils.smootherstep(progress,.33,1) : 0;
+    const top = tracking * (inset?.top ?? 0), bottom = tracking * (inset?.bottom ?? 0);
+    const scale = 1 - top - bottom;
+    let distance = frameCamera(camera, shelfCamera, target, progress, view, scale);
     const air = state.flight;
     let flightLens;
     if (air?.progress > 0) {
@@ -147,6 +149,12 @@ export async function prepareStudio({
     }
     dress?.(air?.progress || 0, flightLens?.isolation, air?.focus?.key);
     lightFlying = !!(air?.progress > 0);
+    if (scale !== 1) {
+      const proj = camera.projectionMatrix.elements;
+      proj[5] *= scale;
+      proj[9] = proj[9]*scale + top - bottom;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     pose.seek(time, view);
     if (time !== previous || weight < 1) renderer.shadowMap.needsUpdate = true;
     previous = time;

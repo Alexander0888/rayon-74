@@ -49,12 +49,13 @@ export function clampPan(view, aspect) {
 export function placement(source, progress, track = false) {
   const { lift, forward } = source.clearance;
   const t = track && progress > 0.33 ? 0.33 + 0.067 * Math.tanh((progress - 0.33) / 0.067) : progress;
+  if (source.clearance.place) return source.clearance.place(source.world, t);
   const h = lift * e(t, 0, 0.55);
   const z = forward * e(t, 0.52, 1);
   return source.world.clone().multiply(new T.Matrix4().makeTranslation(0, h, z));
 }
 
-export function frameCamera(camera, shelfCamera, source, progress, view) {
+export function frameCamera(camera, shelfCamera, source, progress, view, scale = 1) {
   const { size } = source.template;
   const center = new T.Vector3(0, size.height * 0.563, 0);
   const start = placement(source, progress, true).invert().multiply(shelfCamera.matrixWorld);
@@ -65,7 +66,7 @@ export function frameCamera(camera, shelfCamera, source, progress, view) {
   const tracking = e(progress, 0.328, 1);
   const anchor = initial.lerp(new T.Vector3(0, 0, -distance), tracking);
   const fov = shelfCamera.fov,
-    aspect = shelfCamera.aspect;
+    aspect = shelfCamera.aspect / scale;
   const fit = (2 * Math.tan((fov * pi) / 360) * distance * Math.min(1, aspect) * 0.821) / size.diameter;
   camera.quaternion.slerpQuaternions(startRotation, hero, tracking);
   camera.position.copy(center).sub(anchor.applyQuaternion(camera.quaternion));

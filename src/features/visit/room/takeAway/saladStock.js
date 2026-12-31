@@ -126,7 +126,7 @@ export function createSampleStock(root) {
   }
   return {
     rebuild, show, hit, dispose, templates, root,
-    prepareView: (camera, height) => visibility.update(camera, height, matrices, current),
+    prepareView: (camera, height, hidden) => visibility.update(camera, height, matrices, current, hidden),
     get stock() { return stock; },
     get pieces() { return pieces; },
     readPose: i => matrices[i].clone(),
