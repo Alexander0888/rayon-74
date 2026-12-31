@@ -59,7 +59,10 @@ function slopingEnd(model, m, x) {
   side.box(m.cap,[dir*.004,.488,-.466],[1.026,.016,.009],[0,Math.PI/2,0]);
   side.box(m.frame,[0,.512,-.448],[.017,.03,1.05]);
   side.rod(m.frame,v[0],v[4],.008);
-  side.rod(m.frame,v[1],v[2],.011);
+  // The planning panel starts flush with the kitchen face. Seat the
+  // rounded rear trim inside that face, including its full radius.
+  const radius=.011;
+  side.rod(m.frame,[0,v[1][1],radius-rear],[0,v[2][1],radius-rear],radius);
   side.rod(m.frame, v[3], v[4], .013);
   side.rod(m.frame, v[2], v[3], .011);
 }

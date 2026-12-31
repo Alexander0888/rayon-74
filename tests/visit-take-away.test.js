@@ -87,6 +87,7 @@ test('every glass clip, folded rail and light stays on its own side of the mitre
         for (let j = 0; j < vertices.count; j++) {
           point.fromBufferAttribute(vertices, j).applyMatrix4(transform);
           const depth = offset - point.z, u = point.x + span / 2 + shift;
+          if (depth>caseProfile.rear+1e-6) assert.fail(id+' crosses the kitchen face');
           if (a) assert.ok(u + 1e-6 >= a * depth, id + ' left');
           if (b) assert.ok(u - 1e-6 <= span - b * depth, id + ' right');
         }
