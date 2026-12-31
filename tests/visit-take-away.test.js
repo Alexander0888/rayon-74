@@ -8,6 +8,7 @@ import { landing, landingAim } from '../src/features/visit/mobile/landing.js';
 import { roomSpaceFactory } from '../src/features/visit/mobile/obstacles.js';
 import { roomFixtures } from '../src/features/visit/room/kit.js';
 import { roomPlan, roomViews } from '../src/features/visit/room/plan.js';
+import { coldStock } from '../src/features/visit/room/takeAway/vitrines/stock.js';
 import { placeTakeAway } from '../src/features/visit/room/takeAway/display.js';
 import { charcuterie, inTakeAway, sectionPose } from '../src/features/visit/room/takeAway/layout.js';
 import { cellAt, packageSize, samplePieces } from '../src/features/visit/room/takeAway/saladSample.js';
@@ -182,25 +183,61 @@ test('all 3D shelf surfaces, liners and overhead clearances agree with editable 
   editor.dispose();
 });
 
-test('there is no fixed salad stock inside the four editable fields', () => {
+function readStock(node,section,items) {
+  const byPackage=new Map(), matrix=new Matrix4(), point=new Vector3();
+  const {span,shift,offset,a,b}=section;
+  node.traverse(mesh=>{
+    const parts=mesh.userData.parts??[];
+    for(const tag of ['emporter-gabarits','emporter-voisins']) assert.ok(!parts.includes(tag));
+    parts.forEach((tag,i)=>{
+      const m=tag.match(/^vitrine-(.+)-(\d+)-(\d+)$/);
+      if (!m) return;
+      const item=items[+m[2]], layer=+m[3];
+      assert.equal(m[1],item.type);
+      if (!byPackage.has(tag)) byPackage.set(tag,{item,layer,box:new Box3(),opaque:false,clear:false});
+      const part=byPackage.get(tag);
+      part[mesh.material.transparent?'clear':'opaque']=true;
+      mesh.getMatrixAt(i,matrix);
+      const vertices=mesh.geometry.attributes.position;
+      for(let j=0;j<vertices.count;j++) {
+        point.fromBufferAttribute(vertices,j).applyMatrix4(matrix);
+        point.x+=span/2+shift;
+        point.z=offset-point.z;
+        // Includes all edges of the film, the writing and the distant cut.
+        if (point.x<a*point.z-1e-6||point.x>span-b*point.z+1e-6)assert.fail(tag+' crossed mitre');
+        part.box.expandByPoint(point);
+      }
+    });
+  });
+  assert.equal(byPackage.size,items.reduce((n,s)=>n+s.count,0));
+  return [...byPackage.values()];
+}
+
+test('closed packs replace all seven gauges and leave every possible editor position and basket free', () => {
   const { editor, space, at, room } = scene(.60);
   const { node } = editor.entries.get('traiteur');
   const [base, second, , top] = saladShelves;
-  const matrix = new Matrix4(), point = new Vector3();
-  let boxes = 0;
-  node.traverse(mesh => {
-    const parts = mesh.userData.parts ?? [];
-    assert.ok(!parts.includes('emporter-gabarits'));
-    parts.forEach((tag,i) => {
-      if (tag !== 'emporter-voisins') return;
-      mesh.getMatrixAt(i,matrix);
-      point.setFromMatrixPosition(matrix).applyMatrix4(mesh.matrixWorld);
-      const u = room.takeAway.origin.x - point.x, w = matrix.elements[0];
-      assert.ok(u-w/2 > base.frames[1][1]+wireRadius && u+w/2 < panelJoints[2]);
-      boxes++;
-    });
-  });
-  assert.equal(boxes,14);
+  const section=room.takeAway.cases[2];
+  const pieces=readStock(node,section,coldStock(section));
+  const neighbours=pieces.filter(({item})=>['chestnut','truffle'].includes(item.type));
+  const front=neighbours.filter(p=>!p.layer&&p.box.min.z<.070).sort((a,b)=>a.box.min.x-b.box.min.x);
+  assert.equal(front.length,7);
+  for(const [i,{box:{min,max},clear,opaque}] of front.entries()) {
+    assert.ok(clear&&opaque);
+    near((min.x+max.x)/2,2.196+i*.13);
+    near(max.x-min.x,.124);
+    near(min.z,.062);
+    near(max.z,.222);
+    near(min.y,base.y);
+    assert.ok(max.y>.620&&max.y<.621);
+    assert.ok(min.x>base.frames[1][1]+wireRadius && max.x<panelJoints[2]);
+    assert.ok(neighbours.some(other=>other.box.min.z>max.z&&Math.abs(other.box.min.x-min.x)<.002));
+  }
+  for (const {item:{tier},box:{min,max}} of pieces) {
+    const s=saladShelves[tier];
+    const blocks=[[s.left,s.right],...sideBaskets(s).map(f=>[f.left-wireRadius,f.right+wireRadius])];
+    assert.ok(blocks.every(([l,r])=>min.x>r+.001||max.x<l-.001));
+  }
   assert.ok(space.clear(at(2, .26, .90)));
   assert.ok(!space.clear(at(2, second.front, second.y)));
   assert.ok(!space.clear(at(2, top.front, top.y)));

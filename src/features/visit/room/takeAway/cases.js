@@ -4,7 +4,6 @@ import { saladSign } from './saladSign.js';
 import { Model, plane } from '../../model.js';
 import { counterLabels } from './layout.js';
 import { stockBasket } from './salads/sachets.js';
-import { adjacentBoxes } from './gauges.js';
 import { caseProfile, heatedShelves, panelJoints, saladShelves, sideBaskets, wireRadius } from './shelves.js';
 
 // At a joint each edge moves by depth * tan(half the change in bearing).
@@ -165,7 +164,6 @@ export function coldCounter(m, section) {
     }
     const display = bay.child([-half, 0, 0]);
     baskets(display.part('emporter-paniers'), m);
-    adjacentBoxes(display.part('emporter-voisins'), m);
   } else if (label) {
     m.letters(bay, label, [(a - b) * fascia / 2, (height+underside)/2, -fascia + .002], label.length * .066, .128, 'wood');
     slopingEnd(bay, m, (b ? -1 : 1) * (half + .002));

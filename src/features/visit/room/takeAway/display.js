@@ -6,6 +6,8 @@ import { takeAwaySurfaces } from './surfaces.js';
 import { sectionPose } from './layout.js';
 import { coldCounter, hotCounter } from './cases.js';
 import { canopy, cooking } from './cooking.js';
+import { counterMaterials } from './vitrines/finishes.js';
+import { coldStock, fixedStock } from './vitrines/stock.js';
 import { preparation, washingUp } from './worktops.js';
 
 function trolley(model, m, { w, d }) {
@@ -99,6 +101,7 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
   const { takeAway: plan, ceiling } = room;
   const volumes = [];
   const m = takeAwaySurfaces(materials, shared);
+  const stock = fixedStock(counterMaterials(materials, shared));
   function put(spec, model) {
     const { id, w, d, height, hitBoxes } = spec;
     const pose = sectionPose(plan, spec);
@@ -113,6 +116,7 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
         else proxy.add(mesh);
       }
       node.add(proxy);
+      stock(node, proxy, spec, coldStock(spec));
       options.proxy = proxy;
       model = node;
     }

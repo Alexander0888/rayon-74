@@ -24,7 +24,7 @@ function opening() {
 const vent = opening();
 
 export function finishedRun({ id, span }) {
-  if (id === 'traiteur') return panelJoints[2];
+  if (id === 'traiteur') return panelJoints[3];
   if (id === 'emporter-angle-salades') return span;
   return 0;
 }
@@ -164,7 +164,7 @@ export function coldTrim(model, m, section, panel) {
     }
   }
 
-  const panelX = .72;
+  for (const panelX of [.72,3.23]) {
   bar(m.satin,panelX,.396,-.050,.089,.087,.005);
   bar(m.frame,panelX,.395,-.055,.095,.036,.011);
   bar(m.charcoal,panelX-.009,.395,-.061,.052,.026,.004);
@@ -177,6 +177,7 @@ export function coldTrim(model, m, section, panel) {
   }
   detail.put(cylinder,m.brushed,[panelX+.087,.394,.054],[.014,.013,.014],[halfTurn,0,0]);
   detail.put(cylinder,m.frame,[panelX+.087,.394,.061],[.007,.005,.007],[halfTurn,0,0]);
+  }
   if (m.tags) {
     for (const [idx, x] of [.596,.732].entries()) {
       detail.put(plane,m.tags[idx],[x,.5556,.051],[.067,.030,1],[-halfTurn,0,0]);

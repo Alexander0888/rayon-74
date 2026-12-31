@@ -46,7 +46,7 @@ const shelf = reflections + `
   vec3 steel = mix(vec3(.055,.056,.069), vec3(.125,.148,.187),wash);
   steel += vec3(.003*brush) + vec3(.15,.22,.32)*shine + vec3(.136,.115,.08)*hot*.35;
   // Flush mechanical joints stop on the mitre, never above the support.
-  float joint = min(abs(cupboard.x + 1.25),abs(cupboard.x + 2.5));
+  float joint = abs(cupboard.x - 1.25*round(cupboard.x/1.25));
   float aa = min(.01,fwidth(joint));
   float seam = 1.-smoothstep(.0003,.001+aa,joint);
   outgoingLight = (steel*(satin+.48)+.06*min(totalSpecular,vec3(.6))) * shade *
