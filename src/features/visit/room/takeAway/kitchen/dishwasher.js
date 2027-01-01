@@ -98,7 +98,7 @@ export function serviceFridge(model, m, { w, d }, top) {
   fasteners(door, m, -0.094, 0.199, 0.016, 0.519, 0.174);
   const counter = model.child([0, top, 0]);
   racks(counter.child([0.016, 0, -0.181], [0, -0.052, 0]), m);
-  pot(counter.part('emporter-faitout'), m, 0.135, 0, 0.157, 0.142, 0.167);
+  pot(counter.part('emporter-faitout'), m, 0.135, 0, 0.157, 0.142, 0.167, m.spun);
   mineralWater(counter.part('emporter-eau').child([-0.143, 0, 0.061]), m);
 }
 

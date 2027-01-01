@@ -25,7 +25,7 @@ export function crate(model, m, x, y, z, w, h, d, light = false) {
   }
 }
 
-export function pot(model, m, x, y, z, r, h) {
+export function pot(model, m, x, y, z, r, h, finish = m.polished) {
   const g = model.child([x, y, z]);
   shadow(g, m, 0, 0, 0, 2.44 * r, 2.36 * r);
   const profile = [
@@ -42,7 +42,7 @@ export function pot(model, m, x, y, z, r, h) {
     [r - 0.013, 0.008],
     [0, 0.008],
   ];
-  g.put(lathe(profile, 42), m.polished, [0, 0, 0]);
+  g.put(lathe(profile, 42), finish, [0, 0, 0]);
   for (const s of [-1, 1]) {
     line(
       g,

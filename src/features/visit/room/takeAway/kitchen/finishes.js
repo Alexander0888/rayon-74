@@ -195,13 +195,28 @@ const steel = `
   inox*=1.-.29*endWall;
   outgoingLight=diffuseColor.rgb*inox*.78+.064*min(outgoingLight,vec3(.67));
 `;
+// Broad reflections on curved cookware. The flat cabinet light strips
+// otherwise curl down the bowl like extra wires from the whisk.
+const spun = `
+  float sweep = .5 + .5 * sin(4.1 * R.x - 2.2 * R.z + .94 * R.y + .19 * p.x);
+  float key = pow(max(0., .91 * R.x + .41 * R.z), 10.);
+  float fill = pow(max(0., -.68 * R.x + .73 * R.z), 13.);
+  vec3 pan = mix(vec3(.052,.047,.045), vec3(.383,.389,.406), sweep);
+  pan += .086 * store + .39 * key * sky + .49 * fill * sun + .134 * glint;
+  float bottom = smoothstep(.74,.98,N.y);
+  pan = mix(pan, vec3(.268,.249,.232) + .127 * glint, bottom);
+  pan *= clamp(.94 + .82 * wear + .58 * brush, .54, 1.37);
+  pan *= .65 + .35 * smoothstep(.916,.994,p.y);
+  outgoingLight = pan + .13 * rim + .095 * min(outgoingLight,vec3(.76));
+`;
+
 const glass = `
   vec3 glintColor=store+.49*beam+vec3(.023,.041,.057);
   outgoingLight=glintColor*diffuseColor.rgb;
   diffuseColor.a=min(.72,diffuseColor.a+.13*rim+.092*glint+.073*track+.17*abs(brush));
 `;
 
-function reflected(stock, uniforms, polish, opacity = 1, color = 0xffffff) {
+function reflected(stock, uniforms, polish, opacity = 1, color = 0xffffff, finish = steel) {
   const clear = opacity < 1;
   const m = stock.material({
     roughness: 0.31,
@@ -214,7 +229,7 @@ function reflected(stock, uniforms, polish, opacity = 1, color = 0xffffff) {
     opacity,
     color,
   });
-  m.customProgramCacheKey = () => (clear ? 'atelier-vitre' : 'atelier-metal');
+  m.customProgramCacheKey = () => (clear ? 'atelier-vitre' : finish === spun ? 'atelier-bol' : 'atelier-metal');
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { polish: { value: polish } });
     shader.vertexShader =
@@ -231,7 +246,7 @@ function reflected(stock, uniforms, polish, opacity = 1, color = 0xffffff) {
       'varying vec3 vBench; uniform sampler2D hallMap,satinMap;uniform float polish;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
-        surface + (clear ? glass : steel) + '\n#include <opaque_fragment>',
+        surface + (clear ? glass : finish) + '\n#include <opaque_fragment>',
       );
   };
   return m;
@@ -334,6 +349,7 @@ export function kitchenFinishes(stock, shared, finishes, plan) {
     roast: skin(stock),
     inox: reflected(stock, uniforms, 4.0),
     trim: reflected(stock, uniforms, 2.56),
+    spun: reflected(stock, uniforms, 3.0, 1, 0xffffff, spun),
     polished: reflected(stock, uniforms, 1.62),
     etched: reflected(stock, uniforms, 4.6, 1, 0xb9b8b5),
     pane: reflected(stock, uniforms, 0.55, 0.106),

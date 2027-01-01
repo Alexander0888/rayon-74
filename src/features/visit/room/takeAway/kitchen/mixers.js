@@ -120,7 +120,7 @@ function mixerBowl(part, m) {
       ],
       48,
     ),
-    m.polished,
+    m.spun,
     [0, 0, 0],
   );
   part.put(hoop, m.trim, [0, 0.229, 0], [0.134, 0.134, 0.134], flat);
