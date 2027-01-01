@@ -73,6 +73,7 @@ test('all named room views frame their target and the plan fits on phone and des
   const camera = new THREE.PerspectiveCamera();
   const orbit = new OrbitControls(camera);
   const views = roomViews();
+  assert.equal(Object.keys(views).length, 388);
   assert.deepEqual(Object.keys(views), Object.keys(decemberVisit.views));
   const navigation = createCameraNavigation({ camera, orbit, views, showDepartment: true, bounds: room.bounds,
     fixtures: { location: () => null }, canWalk: () => true });

@@ -1,4 +1,5 @@
 import { cellWidth, cellDepth, crateSize } from '../../carrot/layout.js';
+import { takeAwayPlan } from '../takeAway/layout.js';
 
 // From potatoes to the gift cart. Each column runs down the sloping bed,
 // with a pair in brackets occupying one 40 × 60 cm slot. No floor stock.
@@ -36,11 +37,9 @@ export const positions = columns.flatMap((rows, col) => rows.flatMap((row, i) =>
 // Register the new 15:39:03 floor grid there, leaving the crate pitch metric.
 export function cabbageCorner(end, front, tile) {
   const x = end + 0.22 * tile, z = front + 1.39 * tile;
-  const farEnd = x + 0.94 * tile;
-  const width = 8.08, depth = 1.06;
+  const column = { x, z, radius: 0.173 };
   return {
-    column: { x, z, radius: 0.173 },
-    takeAway: { x: farEnd - width / 2, z: z + 2.52 * tile + depth / 2, yaw: Math.PI, width, depth },
+    column, takeAway: takeAwayPlan(column, tile),
     scale: { x: end - cabbageWidth - 0.407, z: front + 0.225, yaw: 0.055 },
   };
 }

@@ -37,6 +37,8 @@ import { seasonalStand } from './season.js';
 import { loadPrimeurs } from './primeurs/display.js';
 import { prepareLighting } from './lighting.js';
 import { createSushiCorner } from './sushizen/display.js';
+import { createSaladSection } from './takeAway/saladEditor.js';
+import { placeTakeAway } from './takeAway/display.js';
 import { perimeter } from './perimeter.js';
 import { decemberFocusObjects } from './focusObjects.js';
 export { visibleObstruction } from '../focus/targets.js';
@@ -153,18 +155,24 @@ export async function createDepartment(materials, renderer, signal) {
     placeDairy(dairy, place, overhead, room.ceiling);
     bakeryReturn(m, place);
     seasonalStand(m, place, overhead);
-    perimeter(m, place, overhead, vegetables);
+    perimeter(m, place, overhead);
+    const constrainFree = placeTakeAway(materials, m, place, overhead, room);
+    const cabinet = fixtures.find(f => f.id === 'traiteur');
+    const takeaway = createSaladSection(room.takeAway, cabinet.proxy);
+    corner.add(takeaway.root);
+    sections.push(takeaway);
     if (!await buildExit({ corner, place, overhead, room }, materials, m, renderer, signal)) return null;
     place(filets.id, bags, basketPose(room), 2 * filets.radius, 2 * filets.radius, filets.height, { radius: filets.radius });
     const exotic = cartsAndScales(m, place, materials, cartLight, fruit);
     return {
-      room, reserve, overhead, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
+      room, reserve, overhead, constrainFree, views: roomViews(), lightRoom: prepareLighting(materials, m), floor: roomFloor(m), corner, haze: 0xb8b4ac,
       focusObjects: decemberFocusObjects(corner, cleanup.release),
       editors: sections.flatMap((section) => section.editors ?? [section.crates]), fixtures,
       get hudSources() {
         return [exotic, ...islands.hudSources, ...carrots.crates.hudSources, ...salads.editors.flatMap((editor) => editor.hudSources)];
       },
       prepareView(camera, fog) {
+        takeaway.prepareView(camera, renderer.domElement.height);
         const { x, y, z } = camera.position;
         // Keep the islands legible when the free camera pulls back above or outside the room.
         const dx = Math.max(room.bounds.left - x, x - room.bounds.right, 0);

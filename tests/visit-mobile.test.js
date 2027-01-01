@@ -30,9 +30,10 @@ test('only touch devices are eligible, including iPadOS with a trackpad and coar
 
 test('zone links use Vol and all other links keep the authored lens', () => {
   const keys = Object.keys(decemberVisit.views);
-  assert.equal(keys.filter(k => linkedMode(k) === 'fly').length, 91);
-  for (const key of ['aisle', 'bakery', 'clementines', 'cart', 'door']) assert.equal(linkedMode(key), 'fly');
-  for (const key of ['boutonReserve', 'ecranBalance', 'rouesCharrette', 'exotiquesDessus', 'newCamera']) {
+  assert.equal(keys.filter(k => linkedMode(k) === 'fly').length, 94);
+  for (const key of ['aisle', 'bakery', 'clementines', 'cart', 'door', 'ilotEmporter', 'facadeEmporter', 'entreeAtelier']) assert.equal(linkedMode(key), 'fly');
+  for (const key of ['boutonReserve', 'ecranBalance', 'rouesCharrette', 'exotiquesDessus',
+    'saladesEmporter', 'fondAtelier', 'depuisAtelier', 'sortieAtelier', 'newCamera']) {
     assert.equal(linkedMode(key), 'free');
   }
 });

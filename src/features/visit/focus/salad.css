@@ -1,0 +1,115 @@
+/* The controls sit around the tour canvas. No change to its layout, the
+   walking camera or its saved zoom when entering and leaving inspection. */
+.noel-stage:has(.dish-panel) .visit-performance { display:none; }
+.dish-panel {
+  position:absolute; inset:0; z-index:5; pointer-events:none;
+  --paper:#111915; --ink:#fffdf2; --muted:#c4c9bc; --accent:#d5e786;
+  --hair:#f5f5d32b; --top:60px; --foot:72px; --pad:clamp(14px,2.5vw,52px);
+  --head:calc(var(--top) + env(safe-area-inset-top,0px));
+  --bottom:calc(var(--foot) + env(safe-area-inset-bottom,0px));
+  container:salad / size;
+  color:var(--ink); font:500 15px/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  user-select:none; -webkit-user-select:none;
+}
+.dish-panel [hidden] {display:none!important}
+.dish-heading,.dish-controls {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  position:absolute; inset-inline:0; background:var(--paper); pointer-events:auto;
+  padding-inline:max(var(--pad),env(safe-area-inset-left)) max(var(--pad),env(safe-area-inset-right));
+}
+.dish-heading {top:0; height:var(--head); padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--hair)}
+.dish-controls {bottom:0; height:var(--bottom);padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--hair)}
+.dish-title {position:absolute; left:50%; transform:translateX(-50%); font:400 clamp(22px,2.05vw,35px)/1.12 Georgia,serif;letter-spacing:-.6px; white-space:nowrap}
+.dish-title small {margin-left:9px; font:500 14px/1.2 system-ui;letter-spacing:0;color:var(--muted)}
+.dish-row,.dish-panel button {display:flex;align-items:center;justify-content:center;gap:8px}
+.dish-panel button {
+  color:inherit; background:transparent; border:1px solid var(--hair); border-radius:42px;
+  min-width:41px; min-height:41px; padding:7px 13px;white-space:nowrap;
+  font:inherit;cursor:pointer;touch-action:manipulation;
+}
+.dish-panel button:not(:has(span)):not(.dish-actions button,.dish-labels button) {padding:0}
+.dish-panel button[aria-pressed=true] {color:var(--accent);background:#25332b}
+.dish-panel button:disabled {opacity:.4;cursor:default}
+.dish-panel button:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.dish-panel .dish-primary {font-weight:650;color:#172817;background:var(--accent);padding:9px 18px}
+.dish-lens {gap:4px}
+.dish-lens output {font-size:14px;width:45px;text-align:center;font-variant-numeric:tabular-nums}
+.dish-lens button:nth-of-type(-n+2) {border-color:transparent}
+.dish-progress {height:2px;position:absolute;inset:-1px 0 auto;transform-origin:left;background:var(--accent)}
+.dish-hint {color:var(--muted);font-size:14px;text-align:center;font-weight:440}
+.dish-panel[data-group-focus] .dish-hint {font:400 clamp(19px,1.48vw,26px)/1.1 Georgia,serif;color:#e6eca8}
+.dish-labels {position:absolute;inset:var(--head) 0 var(--bottom);pointer-events:none}
+.dish-labels svg {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#f1f4d6b8;stroke-width:1.1}
+.dish-labels circle {fill:#e4efa9;stroke:none}
+.dish-labels button {position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-height:38px;font-weight:480;font-size:clamp(14px,1.02vw,19px);letter-spacing:.008em;background:#101c16cb;border-color:#ebefce5b}
+.dish-panel[data-dock] .dish-labels {display:flex;align-items:center;justify-content:center;gap:6px;inset:auto 0 calc(var(--bottom) - 1px);z-index:1;transform:translateY(-6px)}
+.dish-panel[data-dock] .dish-labels button {position:static;transform:none;background:#223128;font-size:13px;min-height:36px;padding:5px 10px}
+.dish-panel[data-dock] :is(.dish-labels svg,.dish-hint) {display:none}
+@media (hover:hover) {
+  .dish-panel button:enabled:hover {background:#314533;color:#e9f79e;border-color:#e9f79eb5}
+  .dish-panel .dish-primary:hover {background:#e3f191;color:#142910}
+}
+@container salad (min-width:1240px) {
+  .dish-panel[data-dock] .dish-labels {bottom:0;height:var(--bottom);transform:none}
+}
+@container salad (max-width:1239px) {
+  .dish-lens button:has(span) {padding:0}
+  .dish-lens button span {display:none}
+  .dish-heading,.dish-controls {font-size:14px; --pad:16px}
+  .dish-panel[data-group-focus] .dish-hint {font-size:18px}
+}
+@container salad (max-width:1009px) or (height < 500px) {
+  .dish-heading {height:calc(51px + env(safe-area-inset-top))}
+  .dish-heading .dish-row button {padding:0}
+  .dish-heading .dish-row button span,.dish-actions svg {display:none}
+  .dish-row {gap:5px}
+  .dish-controls {height:calc(92px + env(safe-area-inset-bottom));padding-top:39px}
+  .dish-hint {position:absolute;top:10px;left:0;width:100%;font-size:13px}
+  .dish-labels {inset:calc(51px + env(safe-area-inset-top)) 0 calc(92px + env(safe-area-inset-bottom))}
+  .dish-panel[data-dock] .dish-labels {bottom:calc(50px + env(safe-area-inset-bottom));transform:none}
+  .dish-panel button {min-height:37px;min-width:37px}
+}
+@container salad (max-width:760px) or (height < 440px) {
+  .dish-heading,.dish-controls {font-size:13px; --pad:10px}
+  .dish-back span,.dish-lens button span {display:none}
+  .dish-heading .dish-back,.dish-lens button {padding:0}
+  .dish-title {font-size:20px}
+  .dish-row {gap:3px}
+  .dish-actions button {padding:5px 10px}
+  .dish-panel[data-dock] .dish-labels button {padding:4px 8px;font-size:12px}
+  .dish-lens output {width:37px;font-size:12px}
+}
+@container salad (max-width:610px) {
+  .dish-title {left:40%;font-size:18px}
+  .dish-title small {display:none}
+  .dish-panel button {min-width:34px;min-height:34px}
+  .dish-lens output {display:none}
+  .dish-actions button {font-size:12px;padding:5px 8px}
+  .dish-row {gap:2px}
+}
+@container salad (max-width:515px) {
+  .dish-heading {height:calc(62px + env(safe-area-inset-top))}
+  .dish-heading .dish-row {gap:4px}
+  .dish-title {left:39%;font-size:clamp(15px,4.7cqw,21px)}
+  .dish-controls {height:calc(162px + env(safe-area-inset-bottom));padding-top:72px;flex-direction:column;gap:4px;justify-content:flex-start}
+  .dish-row {gap:6px}
+  .dish-labels {inset:calc(62px + env(safe-area-inset-top)) 0 calc(162px + env(safe-area-inset-bottom))}
+  .dish-panel[data-dock] .dish-labels {bottom:calc(92px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,max-content);gap:3px 6px}
+  .dish-panel[data-dock] .dish-labels button {min-height:30px;font-size:12px}
+  .dish-lens output {display:block}
+  .dish-actions button {min-height:38px;padding:6px 11px}
+  .dish-hint {top:0;height:68px;display:grid;place-items:center;padding-inline:14px}
+}
+@container salad (max-width:355px) {
+  .dish-actions button {padding-inline:8px;font-size:11.5px}
+  .dish-heading .dish-row {gap:2px}
+  .dish-title {left:36%}
+}
+@container salad (max-height:395px) and (min-width:516px) {
+  .dish-heading {height:calc(45px + env(safe-area-inset-top))}
+  .dish-controls {height:calc(82px + env(safe-area-inset-bottom));padding-top:38px}
+  .dish-labels {inset:calc(45px + env(safe-area-inset-top)) 0 calc(82px + env(safe-area-inset-bottom))}
+  .dish-panel[data-dock] .dish-labels {bottom:calc(44px + env(safe-area-inset-bottom))}
+  .dish-actions button {padding-inline:8px;font-size:12px}
+  .dish-panel button {min-height:34px;min-width:34px}
+}

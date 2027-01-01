@@ -1,19 +1,21 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CakeSlice, Carrot, ChevronDown, ChevronLeft, ChevronRight, Construction, Copy, Crosshair, Download, Footprints, Grid2X2,
-  Leaf, Maximize, Minimize, Minus, MoreHorizontal, Move, MoveDown, MoveUp, Orbit, Plus, Redo2, RotateCcw, RotateCw, Save, Search, Settings, ShoppingBasket, Sprout, Trash2, TreePine, Undo2, Upload, X,
+  Leaf, Rows3, Maximize, Minimize, Minus, MoreHorizontal, Move, MoveDown, MoveUp, Orbit, Plus, Redo2, RotateCcw, RotateCw, Save, Search, Settings, ShoppingBasket, Sprout, Trash2, TreePine, Undo2, Upload, X,
 } from 'lucide-react';
 import { useBlocker, useNavigate, useSearchParams } from 'react-router';
 import { AppHeader } from '../../../app/AppHeader.jsx';
 import { PlanDialog } from '../../../components/PlanDialog.jsx';
-import { christmas as copy, decemberVisit, departmentVisit, fr, mobileVisit, pageTitle, productHud, visit, visitFocus, visitPublication } from '../../../content/fr.js';
+import { christmas as copy, decemberVisit, departmentVisit, fr, mobileVisit, saladInspection, pageTitle, productHud, saladPlanText, visit, visitFocus, visitPublication } from '../../../content/fr.js';
 import { herbById } from '../../herbs/data/herbs.js';
 import { ProductHudLayer, ProductHudThresholds, ProductHudToggle, useProductHud } from '../hud/ProductHud.jsx';
 import { PerformancePanel } from '../performance/PerformancePanel.jsx';
+import { SaladLayer } from '../focus/SaladLayer.jsx';
 import { FocusLayer } from '../focus/FocusLayer.jsx';
 import { useVisitPublication } from '../useVisitPublication.js';
 import { useVisitFullscreen } from './useVisitFullscreen.js';
 import { types } from './layout.js';
+import { nearSalads, SaladPlan } from '../room/takeAway/SaladPlan.jsx';
 import './christmas.css';
 import { hasTouchNavigation } from '../mobile/views.js';
 import { readSettings } from '../mobile/settings.js';
@@ -106,10 +108,13 @@ function ObjectToolbar({ selection, viewer, onDuplicate }) {
   const crate = kind === 'crate' || kind?.endsWith('-crate');
   const label = departmentVisit.productSelection[kind]?.label ?? (crate ? departmentVisit.crateSelection : copy.selection);
   const crateName = departmentVisit.crateTypes[type] ?? departmentVisit.pearTypes[type] ?? departmentVisit.vegetableTypes[type];
-  const name = kind === 'fixture' ? (type === 'fence' ? departmentVisit.fenceName((source ?? id).slice(-2)) : departmentVisit.fixtureTypes[type]) :
-    crate ? crateName : departmentVisit.sushiProducts[type] ?? departmentVisit.pastryTypes[type] ?? departmentVisit.oliveTypes[type] ?? herbById[type]?.name ?? copy.objects[type];
+  const name = departmentVisit.productSelection[kind]?.name?.(selection) ?? (
+    kind === 'fixture' ? (type === 'fence' ? departmentVisit.fenceName((source ?? id).slice(-2)) : departmentVisit.fixtureTypes[type]) :
+    crate ? crateName : departmentVisit.sushiProducts[type] ?? departmentVisit.pastryTypes[type] ??
+      departmentVisit.oliveTypes[type] ?? herbById[type]?.name ?? copy.objects[type]
+  );
   return (
-    <div className="noel-object-toolbar" role="group" aria-label={label}>
+    <div className="noel-object-toolbar" role="group" aria-label={label} data-salad={kind === 'takeaway-salad' || undefined}>
       <div className="noel-object-name" title={name}>
         <span>{label}</span>
         <strong>{name}</strong>
@@ -121,6 +126,11 @@ function ObjectToolbar({ selection, viewer, onDuplicate }) {
           {moving ? <X size={17} aria-hidden="true" /> : <Move size={17} aria-hidden="true" />}
           {moving ? copy.cancelMove : copy.move}
         </button>
+        {selection.stackable && !moving && (
+          <button type="button" className="noel-stack" onClick={() => viewer.current?.aimForPlacement(true)}>
+            {decemberVisit.stack}
+          </button>
+        )}
         <button type="button" className="noel-duplicate" onClick={onDuplicate} disabled={moving}>
           <Copy size={16} aria-hidden="true" />{copy.duplicate}
         </button>
@@ -215,6 +225,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const requestedView = december && params.get('vue');
   const startSpot = Object.hasOwn(decemberVisit.views, requestedView) ? requestedView : 'aisle';
   const urlSpot = useRef({ key: startSpot, requestedView });
+  const [showSaladPlan, setShowSaladPlan] = useState(false);
   const [activeSpot, setActiveSpot] = useState(startSpot);
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState({ undo: false, redo: false });
@@ -315,7 +326,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
         const [{ openChristmasViewer }, initialLayout] = await Promise.all([import('./viewer.js'), openLayout(controller.signal)]);
         if (controller.signal.aborted) return;
         const active=await openChristmasViewer(canvas.current,{
-          touchNavigation, onBlocked: () => setBlocked(value => value + 1),
+          onInspectionError: setNotice, touchNavigation, onBlocked: () => setBlocked(value => value + 1),
           frameMeter: frameMeter.current, onFocusChange: (state) => {
             if (state) operations.current?.removeAttribute('open');
             setFocus(state);
@@ -362,6 +373,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
     if (active) hud.disable();
     else {
       setShowCatalog(false);
+      setShowSaladPlan(false);
       setConfirmation(null);
       setImportText(null);
     }
@@ -440,7 +452,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
   const kind = selection?.kind;
   const crate = kind === 'crate' || kind?.endsWith('-crate');
   const product = departmentVisit.productSelection[kind];
-  const placementHelp = product?.help ?? (kind === 'fixture' ? copy.fixturePlaceHelp : crate ? departmentVisit.cratePlaceHelp : copy.placeHelp);
+  const placementHelp = product?.preview?.(selection) ?? product?.help ?? (kind === 'fixture' ? copy.fixturePlaceHelp : crate ? departmentVisit.cratePlaceHelp : copy.placeHelp);
   const placementBlocked = product?.blocked ?? (crate ? departmentVisit.cratePlaceBlocked : copy.fixturePlaceBlocked);
   const placementNote = selection?.placementBlocked ? placementBlocked : selection?.moving ? placementHelp : '';
   const layoutNotice = publication.notice?.message || (publication.loadFailed ? visitPublication.loadFailed : '') ||
@@ -486,6 +498,17 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                 aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" onClick={() => viewer.current?.redo()} />
             </div>
           )}
+          {december && editing && ready && nearSalads(activeSpot,selection) && (
+            <button type="button" className="noel-add salad-open" title={saladPlanText.title} aria-label={saladPlanText.title}
+              aria-haspopup="dialog" onClick={() => {
+                closeOperations();
+                viewer.current.clearMovement();
+                viewer.current.cancelMove();
+                setShowSaladPlan({ stack: !!selection?.stacking });
+              }}>
+              <Rows3 size={17} aria-hidden="true" />{!touchNavigation && saladPlanText.title}
+            </button>
+          )}
           {showHud && <ProductHudToggle hud={hud} ready={ready} onToggle={(next) => {
             if (editing) changeEditing(false);
             hud.toggle(next);
@@ -522,7 +545,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
                   <button type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm('restore')}>
                     <RotateCcw size={16} aria-hidden="true" />{scene.restore}
                   </button>
-                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', ...(december ? ['restoreChoux', 'restoreSoleil', 'restoreTropical', 'restoreBerries', 'restoreClementines', 'restoreAgrumes', 'restoreBulbes', 'restoreJus', 'restoreCoffrets'] : []),
+                  {showDepartment && ['restorePears', 'restoreCarrots', 'restoreSalads', ...(december ? ['restoreChoux', 'restoreSoleil', 'restoreTropical', 'restoreBerries', 'restoreClementines', 'restoreAgrumes', 'restoreBulbes', 'restoreJus', 'restoreCoffrets', 'restoreTakeAway'] : []),
                     'restoreGroceries', 'restorePastry'].map((action) => (
                     <button key={action} type="button" disabled={!ready || !editing} title={editRequired} onClick={() => confirm(action)}>
                       <RotateCcw size={16} aria-hidden="true" />{scene[action]}
@@ -550,6 +573,10 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           {hud.mode === 'losses' && <ProductHudThresholds hud={hud} />}
         </div>
       </header>
+      {showSaladPlan && december && editing && ready && (
+        <SaladPlan viewer={viewer.current} selection={selection} history={history} spot={activeSpot}
+          initiallyStacking={showSaladPlan.stack} onClose={() => setShowSaladPlan(false)} />
+      )}
       <figure className="noel-figure" inert={Boolean(benchmark)}>
         <div className={selection?.moving ? 'noel-stage noel-placing' : 'noel-stage'}
           data-hud-open={Boolean(hud.selection)} data-editing={editing}
@@ -567,6 +594,8 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           />
           {showHud && <ProductHudLayer hud={hud} account={account} />}
           {december && ready && viewer.current?.focus && (
+            focus?.salad ? <SaladLayer controls={viewer.current.focus.salad} state={focus}
+              exitControl={exitControl} toggleFullscreen={toggleFullscreen} /> :
             <FocusLayer focus={viewer.current.focus} state={focus}
               fullscreen={fullscreen} exitControl={exitControl} toggleFullscreen={toggleFullscreen} />
           )}
@@ -633,6 +662,10 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
           )}
           {showSticks && <Joysticks viewer={viewer.current} canvas={canvas.current} mode={mode} settings={settings}
             onJoystickGesture={onJoystickGesture} />}
+          {kind === 'takeaway-salad' && placementNote && (
+            <div className="noel-placement-note noel-salad-note" data-blocked={selection.placementBlocked || undefined}
+              role="status">{placementNote}</div>
+          )}
           <div className="noel-stage-bottom" inert={Boolean(focus)}>
             {ready && !touchNavigation && mode === 'walk' && (
               <div className="noel-directions" data-hud-motion role="group" aria-label={visit.walkControls}>
@@ -655,7 +688,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
             {((ready && selection) || placementNote || layoutNotice) && (
               <div className="noel-stage-context">
                 {ready && selection && <ObjectToolbar selection={selection} viewer={viewer} onDuplicate={duplicate} />}
-                {placementNote && <div className="noel-placement-note" role="status">{placementNote}</div>}
+                {kind !== 'takeaway-salad' && placementNote && <div className="noel-placement-note" role="status">{placementNote}</div>}
                 {layoutNotice && <div className="noel-placement-note" role={publication.notice?.error ? 'alert' : 'status'}>{layoutNotice}</div>}
               </div>
             )}
@@ -676,7 +709,7 @@ export function ChristmasStage({ back, showDepartment = false, december = false,
         </div>
         <figcaption className="noel-caption">
           <span id="noel-help">
-            {ready && (focus ? <span className="noel-desktop-help">{focus.action?.planet ? visitFocus.planetKeyboard : visitFocus.keyboard}</span> : showSticks ? (
+            {ready && (focus ? <span className="noel-desktop-help">{focus.salad ? saladInspection.help : focus.action?.planet ? visitFocus.planetKeyboard : visitFocus.keyboard}</span> : showSticks ? (
               <>{mobileVisit.help} {mode === 'fly' && mobileVisit.height}</>
             ) : mode==='walk' ? (
               <>{copy.walkHelp} <span className="noel-desktop-help">{copy.keyboardWalkHelp}</span></>

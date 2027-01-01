@@ -1,0 +1,29 @@
+import { sachetKit } from './salads/sachets.js';
+import { menuSurfaces } from './vitrines/menu.js';
+import { heatedFinishes } from './vitrines/heatedFinishes.js';
+import { coldFinishes } from './coldFinishes.js';
+
+// Local materials share the department's lifetime and texture cache. A
+// broad reflected strip separates adjacent steel faces without extra lights.
+export function takeAwaySurfaces(stock, m) {
+  const steel = stock.material({ color: 0xb9bdc1, metalness: .66, roughness: .34 });
+  steel.customProgramCacheKey = () => 'emporter-inox';
+  steel.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 r = reflect(-normalize(vViewPosition), normal) * mat3(viewMatrix);
+      float sky = smoothstep(-.34, .46, r.y);
+      float shine = .5 + .5 * cos(r.x * 7.1 + r.y * 3.4 + r.z * 5.7);
+      float band = exp(-18. * abs(.46 * r.z + r.x - .21));
+      outgoingLight *= .66 + .27 * shine;
+      outgoingLight += mix(vec3(.09,.07,.055), vec3(.09,.11,.14), sky)
+        * (.16 + shine) + vec3(.24,.22,.185) * band;
+      #include <opaque_fragment>
+    `);
+  };
+  return {
+    ...m, ...coldFinishes(stock, m), ...heatedFinishes(stock), ...menuSurfaces(m), steel,
+    sachets: sachetKit(stock,m),
+    wood: stock.material({ map: m.wood.map, roughness: .54, emissiveMap: m.wood.map,
+      emissive: 0xffd4a0, emissiveIntensity: .36 }),
+  };
+}

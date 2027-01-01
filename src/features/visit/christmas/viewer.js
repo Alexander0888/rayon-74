@@ -1,3 +1,4 @@
+import { withSaladInspection } from '../focus/saladMode.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createHudScene } from '../hud/hudScene.js';
@@ -31,7 +32,7 @@ const editingFields = 'dialog, input, textarea, select, [contenteditable]';
 export async function openChristmasViewer(canvas, {
   signal, showDepartment, december = false, startSpot = 'aisle', initialLayout, onLayoutChange, onFailure, onView, onSpot, onSelection, onCount, onShake,
   touchNavigation = false, onBlocked,
-  hudLayer, onHudChange, onSaveFailure, onHistoryChange, frameMeter, onFocusChange, benchmarkOnly = false,
+  hudLayer, onHudChange, onSaveFailure, onHistoryChange, frameMeter, onFocusChange, onInspectionError, benchmarkOnly = false,
 }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const density = Math.min(window.devicePixelRatio || 1, window.innerWidth < 720 ? 1.60 : 1.65);
@@ -65,7 +66,7 @@ export async function openChristmasViewer(canvas, {
   let editing = false;
   let location = december ? startSpot : showDepartment ? 'cart' : 'noel';
   let items = storage.state.christmas ?? originalItems(), selected = null, moving = false, proposed = null, boards = [];
-  let placementBlocked = false;
+  let placementBlocked = false, stacking = false;
   let frame = 0, last = 0, ready = false, disposed = false, mode = 'free', adjusted = false;
   let gesture = null, bumpTime = -Infinity;
   const raycaster = new THREE.Raycaster(), point = new THREE.Vector2();
@@ -127,6 +128,7 @@ export async function openChristmasViewer(canvas, {
   }
 
   function loadPositions(layout, previous) {
+    focus?.releaseSalad?.();
     if (layout.fixtures !== previous?.fixtures || layout.copies !== previous?.copies) {
       fixtures.apply(layout.fixtures, layout.copies);
     }
@@ -136,6 +138,13 @@ export async function openChristmasViewer(canvas, {
   }
 
   function restoreDecember(layout, rollback) {
+    // Convert the old sparse addresses together, before the next copy,
+    // undo or export can combine two generations of salad positions.
+    const salads = rackEditors.get('takeaway-salad');
+    if (salads?.migrated) {
+      const rest = withoutEntries(layout.crates, new Set(salads.ids));
+      layout = { ...layout, crates: { ...rest, ...salads.record() } };
+    }
     // Repair the aisle first, even if the machine itself was moved there.
     // Nespresso must then see the new locations of all floor obstacles.
     const crates = floorCrates();
@@ -207,6 +216,7 @@ export async function openChristmasViewer(canvas, {
   }
   function renderScene() {
     applySize();
+    department?.constrainFree?.(camera, orbit, mode === 'free' && adjusted && !editing);
     department?.prepareView?.(camera, scene.fog);
     renderer.render(scene, camera);
   }
@@ -230,10 +240,11 @@ export async function openChristmasViewer(canvas, {
         return;
       }
       // Resume the normal scene (including gates and HUD) on this frame.
-      if (pendingSpot !== null) {
-        goTo(pendingSpot.key, pendingSpot.link);
-        pendingSpot = null;
-      }
+    }
+    // A load cancellation or reduced-motion exit can finish between frames.
+    if (pendingSpot !== null) {
+      goTo(pendingSpot.key, pendingSpot.link);
+      pendingSpot = null;
     }
     if (held.size && !mobile?.active) moveCamera(dt);
     const travelling = mobile?.tick(time);
@@ -376,7 +387,7 @@ export async function openChristmasViewer(canvas, {
     const active = placing() || Boolean(proposed);
     inventory.highlight(selected?.kind ? null : proposed || selected, active);
     for (const editor of rackEditors.values()) {
-      editor.highlight(selected?.kind === editor.kind ? selected.id : undefined, proposed, active);
+      editor.highlight(selected?.kind === editor.kind ? selected.id : undefined, proposed, active, stacking);
     }
     fixtures.highlight(selected?.kind === 'fixture' ? selected.id : undefined, proposed, active);
   }
@@ -388,7 +399,8 @@ export async function openChristmasViewer(canvas, {
     const step = crateEditor(selected)?.step(selected.id);
     const key = selectionKey();
     const isCopy = Boolean(key?.kind && Object.hasOwn(storage.state.copies, key.id));
-    onSelection(selected ? { ...selected, moving: placing(), placementBlocked, step, isCopy } : null);
+    onSelection(selected ? { ...selected, moving: placing(), placementBlocked, step, isCopy,
+      stacking, action: proposed?.action, targetItem: proposed?.targetItem } : null);
     requestDraw();
   }
   function clearPreview() {
@@ -404,12 +416,13 @@ export async function openChristmasViewer(canvas, {
   function select(item) {
     clearPreview();
     selected = editing ? item : null;
-    moving = placementBlocked = false;
+    moving = placementBlocked = stacking = false;
     sendSelection();
   }
-  function aimForPlacement() {
+  function aimForPlacement(stack = false) {
     if (!editing || !selected || placing()) return;
     moving = true;
+    stacking = stack;
     placementBlocked = false;
     if (!selected.kind) boards = placementSurfaces(items, selected.id, placeableBoards());
     sendSelection();
@@ -491,6 +504,13 @@ export async function openChristmasViewer(canvas, {
     if (!Object.hasOwn(layout.copies, id)) return;
     const excluded = new Set([id]);
     const field = kind === 'fixture' ? 'fixtures' : 'crates';
+    const editor = crateEditor(selected);
+    if (editor?.removeCopy) {
+      const positions = editor.removeCopy(selected.id);
+      const crates = { ...withoutEntries(layout.crates, new Set(editor.ids)), ...positions };
+      applyLayout({ ...layout, crates, copies: withoutEntries(layout.copies, excluded) }, null);
+      return;
+    }
     const christmas = kind === 'fixture' ? itemsAfterFixtureRemoval(id) : items;
     applyLayout({
       ...layout, [field]: withoutEntries(layout[field], excluded), copies: withoutEntries(layout.copies, excluded),
@@ -661,6 +681,7 @@ export async function openChristmasViewer(canvas, {
     if (!layout) return false;
     for (const editor of rackEditors.values()) {
       if (editor.canLoad && !editor.canLoad(layout.crates, layout.copies)) return false;
+      if (editor.accepts && !editor.accepts(layout.crates, layout.copies)) return false;
     }
     return applyLayout(layout, null, { importing: true });
   }
@@ -720,7 +741,7 @@ export async function openChristmasViewer(canvas, {
         cratesBlock(ray, distance, editor ?? id) ||
         Boolean(prop && prop.distance < distance - .003);
       const obstacles = placementObstacles(selected);
-      return editor ? editor.destination(ray, id, blocked, obstacles) :
+      return editor ? editor.destination(ray, id, blocked, obstacles, stacking) :
         fixtures.destination(ray, id, blocked, obstacles, grip);
     }
     const target = placementOnRay(ray, boards, selected, bounds);
@@ -730,6 +751,7 @@ export async function openChristmasViewer(canvas, {
     return target;
   }
   function hover(e) {
+    const previous = proposed;
     const target=targetFor(e, gesture?.grip);
     if (!target) clearPreview();
     proposed=target;
@@ -743,14 +765,16 @@ export async function openChristmasViewer(canvas, {
       } else inventory.preview(target);
     }
     highlight();
-    if (target && placementBlocked) {
-      placementBlocked=false;
+    const blocked = !target && selected?.kind === 'takeaway-salad';
+    if ((target && placementBlocked) || (blocked && !placementBlocked) ||
+        previous?.action !== target?.action || previous?.other !== target?.other) {
+      placementBlocked = blocked;
       sendSelection();
     }
     requestDraw();
   }
   function pointerDown(e) {
-    if (e.button !== 0 || disposed || focus?.active || mobile?.active) return;
+    if (e.button !== 0 || disposed || borrowed || focus?.active || mobile?.active) return;
     if (gesture) { gesture.moved = true; return; }
     // On touch devices the editor toolbar may have just disappeared.
     // Sync the lens before picking, even if ResizeObserver hasn't run yet.
@@ -780,6 +804,7 @@ export async function openChristmasViewer(canvas, {
       pressedAt: e.timeStamp,
       inspect: focus && !editing && mode !== 'top' && e.isPrimary && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
         focus.pick(ray, e.pointerType) };
+    if (moving && e.pointerType === 'touch' && selected?.kind === 'takeaway-salad') hover(e);
     if (grabbingFilm) film.grab(filmHit.uv);
     if (drag || grabbingFilm) orbit.enabled = false;
     if (drag || grabbingFilm || mode === 'walk') canvas.setPointerCapture(e.pointerId);
@@ -807,6 +832,9 @@ export async function openChristmasViewer(canvas, {
       else if (startedDrag) sendSelection();
       if (!current.hit.kind) boards = placementSurfaces(items, selected.id, placeableBoards());
       hover(e);
+    } else if (current.placement && proposed?.action && current.moved) {
+      clearPreview();
+      sendSelection();
     } else if (mode === 'walk' && current.moved) {
       navigation.look(dx, dy);
       requestDraw();
@@ -862,7 +890,10 @@ export async function openChristmasViewer(canvas, {
     if (pointer !== undefined && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
     orbit.enabled = mode !== 'walk' && mode !== 'fly';
     clearPreview();
-    if (dragged) sendSelection();
+    if (dragged || (moving && selected?.kind === 'takeaway-salad')) {
+      if (selected?.kind === 'takeaway-salad') placementBlocked = false;
+      sendSelection();
+    }
     else {
       highlight();
       requestDraw();
@@ -1073,6 +1104,25 @@ export async function openChristmasViewer(canvas, {
           onFocusChange?.(state);
         },
       });
+      const editor = rackEditors.get('takeaway-salad');
+      if (december && editor) {
+        let inspectingSalad = false;
+        focus = withSaladInspection(focus, {
+          editor, renderer, world:scene, camera, canvas, redraw:requestDraw, touch:touchNavigation,
+          canOpen: () => ready && !editing && !borrowed && !disposed && mode !== 'top',
+          onError: message => onInspectionError?.(message),
+          onChange(state) {
+            if (state && !inspectingSalad) {
+              held.clear();
+              gesture = null;
+              mobile?.stop();
+            }
+            inspectingSalad = !!state;
+            orbit.enabled = !state && mode !== 'walk' && mode !== 'fly';
+            onFocusChange?.(state);
+          },
+        });
+      }
       // A second finger may land outside the canvas. Cancel only the
       // inspection tap so navigation and editor gestures remain independent.
       listen(document, 'pointerdown', (event) => {
@@ -1164,12 +1214,12 @@ export async function openChristmasViewer(canvas, {
       borrowForBenchmark,
       mobile, clearMovement,
       touchTarget(event) {
-        if (!mobile?.active || editing || focus?.active) return;
+        if (!mobile?.active || borrowed || editing || focus?.active) return;
         const ray = pointerRay(event);
         return focus?.pick(ray, event.pointerType) ?? (fixtures.pick(ray)?.item?.id === 'noel-tree' ? 'tree' : null);
       },
       activateTarget(target) {
-        if (!target || !mobile?.active || editing || focus?.active) return;
+        if (!target || !mobile?.active || borrowed || editing || focus?.active) return;
         if (target === 'tree') shake();
         else focus?.open(target);
       },
@@ -1214,6 +1264,25 @@ export async function openChristmasViewer(canvas, {
       restorePears: () => resetCrates('pear-crate', 'pear-half-crate'),
       restoreCarrots: () => resetCrates('crate'),
       restoreSalads: () => resetCrates('salad-crate', 'mushroom-crate'),
+      saladPlan() {
+        if (!december || !editing) return null;
+        const editor = rackEditors.get('takeaway-salad');
+        return editor.plan(selected?.kind === editor.kind ? selected.id : undefined);
+      },
+      selectSalad(id) {
+        if (!december || !editing) return;
+        cancelGesture();
+        select(rackEditors.get('takeaway-salad').itemById(id));
+      },
+      placeSalad(id, slot, otherId, stack) {
+        if (!december || !editing || selected?.kind !== 'takeaway-salad' || selected.packageId !== id) return false;
+        const editor = crateEditor(selected);
+        const next = editor.planMove(selected.id, slot, otherId, stack);
+        if (!next) return false;
+        commitCrates(editor, next);
+        return true;
+      },
+      restoreTakeAway: () => resetCrates('takeaway-salad'),
       restoreGroceries: () => resetCrates('olive-pack', 'herb-bunch'),
       restorePastry: () => resetCrates('chilled-pastry', 'counter-pastry'),
       empty: () => { if (editing) commitItems([], null); },

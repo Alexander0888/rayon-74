@@ -9,7 +9,7 @@ const zones = new Set([
   'champignons', 'champignonsEtCourges', 'courges',
   'groceries', 'olives', 'herbes', 'coteHerbes', 'herbesBalance',
   'veg', 'legumesDuSoleil', 'depuisCourgettes', 'depuisTomates', 'paniersDeChoux',
-  'choux', 'balance', 'cardons', 'emporter', 'gifts',
+  'choux', 'balance', 'cardons', 'emporter', 'ilotEmporter', 'facadeEmporter', 'entreeAtelier', 'gifts',
   'tropical', 'fruitsDepuisCharrette', 'fruitsDepuisBalance', 'paniersExotiques', 'balanceFruits',
   'apples', 'verger', 'depuisLesPommes', 'depuisLesPoires',
   'cart', 'exotiques', 'corbeilles', 'exotiquesDos',

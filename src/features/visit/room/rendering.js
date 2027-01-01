@@ -1,3 +1,4 @@
+import { batchKitchen } from './takeAway/kitchen/batches.js';
 import { DataTexture, PerspectiveCamera, Vector4 } from 'three';
 import { createCrateBatches } from './crateBatches.js';
 import { roomVisibility } from './visibility.js';
@@ -8,6 +9,7 @@ import { skipDarkLights } from './localLights.js';
 export function prepareRoomRendering(renderer, scene, department) {
   scene.updateMatrixWorld(true);
   const batches = createCrateBatches(scene, renderer, department.editors);
+  const restoreKitchen = batchKitchen(department.fixtures);
   const visibility = roomVisibility(department, batches);
   const restoreLights = skipDarkLights(scene);
   const before = scene.onBeforeRender, after = scene.onAfterRender;
@@ -24,6 +26,7 @@ export function prepareRoomRendering(renderer, scene, department) {
     scene.onAfterRender = after;
     restoreLights();
     visibility.dispose();
+    restoreKitchen();
     batches.dispose();
   };
 }

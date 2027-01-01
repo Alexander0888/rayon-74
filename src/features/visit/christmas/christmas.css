@@ -372,6 +372,33 @@
   line-height: 1.25;
 }
 
+.noel-stage .noel-salad-note {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--noel-ui-bottom, 14px) + 72px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(90%, 32rem);
+  font-weight: 650;
+  text-align: center;
+  pointer-events: none;
+}
+
+.noel-salad-note[data-blocked] { background: #7a3427f5; }
+.noel-page .noel-object-buttons .noel-stack { font-size: .79rem; font-weight: 700; }
+@media (max-width: 700px) {
+  .noel-object-toolbar[data-salad] .noel-object-name { width: 8.9rem; max-width: 8.9rem; padding-inline: 8px; }
+  .noel-object-toolbar[data-salad] .noel-object-name strong { font-size: .78rem; }
+  .noel-object-toolbar[data-salad] .noel-object-name span { font-size: .65rem; }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .noel-page[data-touch-editor] .noel-salad-note {
+    top: calc(var(--noel-ui-top, 12px) + 60px);
+    bottom: auto;
+    max-width: min(59%, 30rem);
+  }
+}
+
 .noel-caption {
   display: flex;
   justify-content: space-between;

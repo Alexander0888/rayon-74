@@ -6,7 +6,13 @@ import { makeRack } from '../src/features/visit/carrot/fixtures.js';
 import { crateSize } from '../src/features/visit/carrot/layout.js';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
 import { defaultDecemberLayout, parseLayout } from '../src/features/visit/layoutStorage.js';
+import { createCollisionSpace } from '../src/features/visit/mobile/collision.js';
+import { eyeHeight, walkingRadius } from '../src/features/visit/mobile/motion.js';
+import { fixtureVolumes } from '../src/features/visit/mobile/obstacles.js';
+import { floorBaskets } from '../src/features/visit/room/epiphanie/layout.js';
 import { room, roomPlan, roomViews } from '../src/features/visit/room/plan.js';
+import { sectionPose } from '../src/features/visit/room/takeAway/layout.js';
+import { caseProfile } from '../src/features/visit/room/takeAway/shelves.js';
 import { vegetableBaskets } from '../src/features/visit/room/tomates/baskets.js';
 import { fillTomatoes } from '../src/features/visit/room/tomates/display.js';
 import { bays, halfSize, positions } from '../src/features/visit/room/tomates/layout.js';
@@ -271,15 +277,24 @@ test('copies of the old vegetable stand still load as a full display', () => {
 test('the new walk starts all stay in the aisle, including at alternative tile pitches', () => {
   for (const pitch of [0.58, 0.6, 0.624]) {
     const plan = roomPlan(pitch), views = roomViews(plan);
-    const keys = Object.keys(views).filter((id) => ['vegetables', 'gift-baskets'].includes(views[id].fixture) && id !== 'veg');
-    assert.equal(keys.length, 17);
+    const island = plan.takeAway;
+    const aisle = createCollisionSpace(plan.bounds, plan.ceiling, [
+      ...island.cases.flatMap(spec => fixtureVolumes(spec, sectionPose(island, spec))),
+      ...floorBaskets.map(({ id, radius, height }) => ({ ...plan.baskets[id], radius, height })),
+      ...plan.pillars.map(([, x, z, radius]) => ({ x, z, radius, height: plan.ceiling })),
+    ]);
+    const keys = Object.keys(views).filter(id => id !== 'veg' &&
+      (views[id].fixture === 'vegetables' || Object.hasOwn(plan.baskets, views[id].fixture)));
+    assert.equal(keys.length, 21);
     for (const id of keys) {
       assert.ok(decemberVisit.views[id]);
       assert.ok(views[id].followYaw);
       const { x, z } = views[id].start;
-      if (views[id].fixture === 'gift-baskets') {
+      if (Object.hasOwn(plan.baskets, views[id].fixture)) {
         assert.ok(x > plan.mushrooms.x + .94 && x < plan.citrus - .69);
-        assert.ok(z > plan.stands.greens[1] + .45 && z < plan.takeAway.z - .88);
+        // The origin is on the front seam. The rail projects into the aisle.
+        assert.ok(z > plan.stands.greens[1] + .45 && z + walkingRadius < island.origin.z - caseProfile.bumper);
+        assert.ok(aisle.clear(new THREE.Vector3(x, eyeHeight, z), true), id + ' at pitch ' + pitch);
       } else {
         assert.ok(z < plan.stands.vegetables[1] - .92);
         assert.ok(z > plan.north + 1.262 + .2);

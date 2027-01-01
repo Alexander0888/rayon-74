@@ -1,3 +1,4 @@
+import { takeAwayViews } from './takeAway/views.js';
 import { cabbageCorner, cabbageWidth, columns } from './choux/layout.js';
 import { standColumns } from './tropical/layout.js';
 import { tomatoViews } from './tomates/layout.js';
@@ -131,7 +132,7 @@ export function roomViews(plan = room) {
   function greens(x, z, height, tx, tz, ty, fov, frameWidth) {
     const pose = view(cx + x, cz + z, height, cx + tx, cz + tz, ty, fov, 'greens');
     pose.frameWidth = frameWidth;
-    pose.start.z = Math.max(cz + 0.96, Math.min(pose.start.z, plan.takeAway.z - 0.9));
+    pose.start.z = Math.max(cz + 0.96, Math.min(pose.start.z, plan.takeAway.origin.z - .37));
     return pose;
   }
   // The tropical face is turned through 180°. Keep the camera coordinates
@@ -232,6 +233,7 @@ export function roomViews(plan = room) {
     balance: greens(-1.161, 1.356, 1.914, -2.017, 0.072, 0.787, 59.3),
     cardons: greens(1.174, 1.425, 1.94, 1.93, 0.101, 0.877, 58.8),
     emporter: view(cx - 1.206, cz + 1.761, 1.90, cx + 1.788, cz + 1.57, -0.358, 58.4),
+    ...takeAwayViews(plan.takeAway, view),
     ...bakeryCartViews(plan, view),
     tropical: fruits(-0.18, 2.36, 2.83, -0.103, 0.086, 0.714, 40, 5.93),
     fruitsDepuisCharrette: fruits(-3.29, 1.768, 1.613, -1.038, 0.066, 0.73, 57.7, 3.62),

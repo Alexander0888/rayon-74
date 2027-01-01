@@ -225,12 +225,52 @@ test('December fixtures fit the room and all landmarks are connected on foot', a
       if (node.geometry?.name === 'Bandeau Veggiebags') sleeves += node.count;
     });
     if (sleeves !== 16 || !editor.rotate('berry-basket', 0, [])) problems.push('net basket');
+    // The five cold runs meet on 22.5° mitres. Only for internal pairs
+    // inside this island, refine touching/overlapping walk boxes against
+    // the actual meshes. Neighbours still have to clear the full boxes.
+    const island = new Set([...room.takeAway.cases, ...room.takeAway.units].map(part => part.id));
+    const projections = new Map();
+    function supports(id) {
+      if (projections.has(id)) return projections.get(id);
+      const root = editor.entries.get(id).node;
+      const point = root.position.clone(), matrix = root.matrix.clone();
+      const axes = Array.from({ length: 8 }, (_, i) => ({
+        x: Math.cos(i * Math.PI / 8), z: Math.sin(i * Math.PI / 8), low: Infinity, high: -Infinity,
+      }));
+      root.traverse(mesh => {
+        if (!mesh.isInstancedMesh) return;
+        const positions = mesh.geometry.attributes.position;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, matrix);
+          matrix.premultiply(mesh.matrixWorld);
+          for (let j = 0; j < positions.count; j++) {
+            point.fromBufferAttribute(positions, j).applyMatrix4(matrix);
+            for (const axis of axes) {
+              const d = point.x * axis.x + point.z * axis.z;
+              axis.low = Math.min(axis.low, d);
+              axis.high = Math.max(axis.high, d);
+            }
+          }
+        }
+      });
+      projections.set(id, axes);
+      return axes;
+    }
+    function separated(a, b) {
+      const other = supports(b);
+      return supports(a).some(({ low, high }, i) => {
+        const peer = other[i];
+        return low <= high && peer.low <= peer.high && (high <= peer.low + 1e-6 || peer.high <= low + 1e-6);
+      });
+    }
     for (const [index, a] of fixtures.entries()) {
       if (!containsFootprint(room.bounds, a) || /^(fence-|partition-|bakery-wall-\d|covered-)/.test(a.id)) problems.push(a.id);
       for (const b of fixtures.slice(index + 1)) {
         // The mitred pair has a common diagonal, tested at each end in visit-room.test.js.
         if (a.id === 'pastry' && b.id === 'pastry-case') continue;
-        if (overlapsFootprint(a, b)) problems.push(a.id + ' / ' + b.id);
+        if (!overlapsFootprint(a, b)) continue;
+        if (island.has(a.id) && island.has(b.id) && separated(a.id, b.id)) continue;
+        problems.push(a.id + ' / ' + b.id);
       }
     }
     const { left, right, back, front } = room.bounds;
@@ -591,7 +631,25 @@ test('December navigation preserves the previous layout', async ({ page }, info)
       'legumesDuSoleil', 'depuisCourgettes', 'depuisTomates', 'courgettes', 'courgettesBarquette', 'aubergines',
       'auberginesViolettes', 'poivrons', 'poivronsRouges', 'padron', 'tomates', 'tomatesGrappe', 'tomatesAnciennes',
       'tomatesDatterini', 'tomatesCerises', 'paniersDeChoux', 'cimeDiRapa',
-      'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter', 'gifts',
+      'choux', 'racines', 'feuilles', 'poireaux', 'poireauDetail', 'fenouil', 'brocoli', 'balance', 'cardons', 'emporter',
+      'ilotEmporter', 'facadeEmporter', 'saladesEmporter', 'rayonSalades', 'duoSalades', 'rampon', 'laBianca',
+      'bordSalades', 'etiquetteSalades', 'pileRampon', 'derriereBarquettes', 'hautSalades',
+      'plongeeSalades', 'petitsPotsSalades', 'carottesSalades', 'avocatsSalades',
+      'terreSalades', 'vegetarienneSalades', 'fermiereSalades', 'tabouleSalades', 'grecqueSalades',
+      'fantaisieSalades', 'lentillesSalades', 'lamellesSalades', 'bolFruitSalades', 'bolCarottesSalades',
+      'bolTomatesSalades', 'rouleauxSalades', 'saucesSalades', 'couvertsSalades',
+      'chaudEmporter', 'pouletsRotis', 'demiPoulets', 'saucissesMoutarde',
+      'cartePoulet', 'platsCote', 'bolsPesto', 'angleCouverts',
+      'misesEnBouche', 'coffretsEmporter', 'miniBurgers', 'platsFacade',
+      'escargotsEmporter', 'dessertsEmporter', 'fruitsDecoupes', 'crumbleEmporter',
+      'angleBoissons', 'jusEnEventail', 'conveniencesEmporter', 'sandwichsEmporter',
+      'casseroleEmporter', 'casseroleAtelier',
+      'entreeAtelier', 'fondAtelier', 'depuisAtelier', 'sortieAtelier',
+      'presseAtelier', 'planchaAtelier', 'fourAtelier', 'rotissoireAtelier', 'pouletsBroche', 'hotteAtelier',
+      'plongeEntree', 'pesageAtelier', 'batteurAtelier', 'petitMateriel', 'tableAtelier', 'emballageAtelier', 'coupeLegumes',
+      'faitoutAtelier', 'plongeAtelier', 'douchetteAtelier', 'laveVaisselle', 'chariotAtelier', 'planchesAtelier',
+      'tableauAtelier', 'planningPrimeurs', 'planningTakeAway',
+      'congesAtelier', 'releveAtelier', 'consignesAtelier', 'tachesAtelier', 'fichesAtelier', 'gifts',
       'champignons', 'champignonsEtCourges', 'courges',
       'tropical', 'fruitsDepuisCharrette', 'fruitsDepuisBalance', 'paniersExotiques', 'avocats', 'avocatsDuo',
       'mangues', 'manguePremium', 'physalis', 'melonsEtLitchis', 'litchis', 'kiwis', 'kiwisRouges', 'plantains',
@@ -657,6 +715,227 @@ test('December navigation preserves the previous layout', async ({ page }, info)
   await expect(page.getByRole('button', { name: 'Ancienne visite avec statistiques' })).toBeVisible();
   await operations.click();
   expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
+
+test('December Take Away exchanges visible bowls through the glass and restores only this case', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const { previous, errors } = await prepareDecemberTour(page);
+  const touch = info.project.use.hasTouch;
+  const view = 'rayonSalades';
+  const spot = roomViews()[view];
+  const button = name => page.getByRole('button', { name, exact: true });
+  const canvas = page.locator('canvas.noel-canvas');
+  const ready = () => expect(canvas).toHaveAttribute('data-ready', 'true', { timeout: 90_000 });
+  const name = page.locator('.noel-object-name strong');
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('rayon74.visit-layout.december-2026')));
+  const upload = async layout => {
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'decembre.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(layout)),
+    });
+    await confirm(page, 'Importer la disposition');
+  };
+  await page.goto('/#/visit/decembre?vue=' + view);
+  await ready();
+  // Project from the published lens rather than guessing device pixels.
+  const { PerspectiveCamera, Vector3 } = await import('three');
+  async function front(column) {
+    const box = await canvas.boundingBox();
+    const aspect = box.width / box.height;
+    const eye = new Vector3(...spot.eye), target = new Vector3(...spot.target);
+    const fit = 360 / Math.PI * Math.atan(spot.frameWidth / (2 * eye.distanceTo(target) * aspect));
+    const camera = new PerspectiveCamera(Math.min(122,Math.max(spot.fov,fit)), aspect, .023, 68);
+    camera.position.copy(eye);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const point = new Vector3(eye.x + 1.1 - (.596 + .192 * column), .659, eye.z + 1.355).project(camera);
+    return [box.x + (1+point.x)*box.width/2, box.y + (1-point.y)*box.height/2];
+  }
+  const choose = async i => {
+    const point = await front(i);
+    if (touch) await page.touchscreen.tap(...point);
+    else await page.mouse.click(...point);
+  };
+  await choose(0);
+  await expect(page.locator('.noel-page')).not.toHaveAttribute('data-focus', /.+/);
+  await expect(name).toHaveCount(0);
+  await button('Mode déplacement').click();
+  const legacy = { ...defaultDecemberLayout(), crates: {
+    [saladIds[0]]: { slot: saladSlots[1].id, yaw: 0 }, [saladIds[1]]: { slot: saladSlots[0].id, yaw: 0 },
+  } };
+  await upload(legacy);
+  for (const [i,title] of ['Salade de la terre', 'Salade végétarienne', 'Rampon & lard · 1',
+    'La Fermière · 270 g', 'La Bianca · 1', 'Avocat aux crevettes'].entries()) {
+    await choose(i);
+    await expect(name).toHaveText(title);
+  }
+  async function exchange(a,b) {
+    if (touch) {
+      await choose(a);
+      await button('Déplacer').tap();
+      await choose(b);
+    } else {
+      await page.mouse.move(...await front(a));
+      await page.mouse.down();
+      await page.mouse.move(...await front(b),{steps:5});
+      await expect(page.locator('.noel-placement-note').filter({ hasText: 'Échanger avec' })).toBeVisible();
+      await page.mouse.up();
+    }
+  }
+  await exchange(0,1);
+  const first = await saved();
+  expect(first.crates['takeaway-terre-1'].slot).toBe('ta3-1-192-1:2');
+  expect(first.crates['takeaway-estivale-1'].slot).toBe('ta3-1-0-1:2');
+  await exchange(1,2);
+  const next = await saved();
+  expect(next.crates['takeaway-terre-1'].slot).toBe('ta3-1-384-1:2');
+  expect(next.crates['takeaway-rampon-004'].slot).toBe('ta3-1-192-1:2');
+  await button('Annuler la dernière modification').click();
+  expect(await saved()).toEqual(first);
+  await button('Rétablir la modification annulée').click();
+  expect(await saved()).toEqual(next);
+  await upload({ ...next, crates: { ...next.crates, 'takeaway-rampon-004': { slot:'ta3-1-384-1:2' } } });
+  await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
+  expect(await saved()).toEqual(next);
+  await page.reload();
+  await ready();
+  await button('Mode déplacement').click();
+  await choose(2);
+  await expect(name).toHaveText('Salade de la terre');
+  await button('Plan des salades').click();
+  const plan = page.getByRole('dialog',{ name:'Plan des salades' });
+  const level = n => plan.getByRole('button',{ name:'Étagère ' + n, exact:true }).click();
+  const pack = id => plan.locator('[data-item="takeaway-' + id + '"]');
+  const empty = id => plan.locator('[data-slot="ta2-' + id + '"]:not([data-item])');
+  await button('Changer d’article').click();
+  await level(2);
+  await pack('taboule-2').click();
+  await level(1);
+  await expect(empty('1-1152-4')).toHaveCount(0);
+  await expect(empty('1-1152-3')).toHaveAttribute('aria-disabled','true');
+  await level(4);
+  await empty('4-960-2').click();
+  expect((await saved()).crates['takeaway-taboule-2'].slot).toBe('ta3-4-960-2:1');
+  await button('Changer d’article').click();
+  await level(1);
+  await pack('terre-1').click();
+  await expect(pack('gauge-avocado-2')).toHaveAttribute('aria-disabled','true');
+  await level(2);
+  await empty('2-0-3').click();
+  expect((await saved()).crates['takeaway-terre-1'].slot).toBe('ta3-2-0-3:1');
+  await button('Changer d’article').click();
+  await level(3);
+  await pack('gauge-square-1').click();
+  await level(4);
+  await pack('square-7').click();
+  expect((await saved()).crates['takeaway-gauge-square-1'].slot).toBe('ta3-4-1276-1:1');
+  expect((await saved()).crates['takeaway-square-7'].slot).toBe('ta3-3-496-1:1');
+  await button('Changer d’article').click();
+  await level(3);
+  await pack('carottes250-1').click();
+  await expect(plan.getByRole('button',{ name:'Empiler' })).toHaveCount(0);
+  for (let k=0; k<3; k++) await plan.getByRole('button',{name:'Annuler la dernière modification'}).click();
+  expect(await saved()).toEqual(next);
+  await button('Retour à la vitrine').click();
+  await page.getByLabel('Actions de la scène', { exact: true }).click();
+  const reset = 'Rétablir les salades à emporter';
+  await button(reset).click();
+  await confirm(page,reset);
+  expect(await saved()).toEqual(legacy);
+  await button('Annuler la dernière modification').click();
+  expect(await saved()).toEqual(next);
+  expect(await page.evaluate(() => localStorage.getItem('rayon74.visit-layout'))).toBe(previous);
+  expect(errors).toEqual([]);
+});
+
+test('Take Away opens a specific top salad through glass, protects edits and restores the live tour', async ({ page }, info) => {
+  test.setTimeout(165_000);
+  const { errors } = await prepareDecemberTour(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const touch = info.project.use.hasTouch;
+  const btn = name => page.getByRole('button', {name,exact:true});
+  const act = node => touch ? node.tap() : node.click();
+  page.on('console', message => {
+    if (/GL_INVALID|WebGL: INVALID_OPERATION/.test(message.text())) errors.push(message.text());
+  });
+  const panel = page.locator('.dish-panel');
+  const views = page.getByRole('combobox',{name:'Se placer dans le rayon'});
+  const canvas = page.locator('.noel-canvas');
+  const store = () => page.evaluate(()=>localStorage.getItem('rayon74.visit-layout.december-2026'));
+  const { PerspectiveCamera, Vector3 } = await import('three');
+  await page.goto('/#/visit/decembre?vue=rayonSalades');
+  await expect(canvas).toHaveAttribute('data-ready','true',{timeout:90_000});
+  async function tap(column) {
+    const spot = roomViews().rayonSalades, box = await canvas.boundingBox();
+    const eye = new Vector3(...spot.eye), aim = new Vector3(...spot.target);
+    const aspect = box.width/box.height;
+    const fit = 360/Math.PI * Math.atan(spot.frameWidth/(2*eye.distanceTo(aim)*aspect));
+    const camera = new PerspectiveCamera(Math.min(122,Math.max(spot.fov,fit)),aspect,.023,68);
+    camera.position.copy(eye);
+    camera.lookAt(aim);
+    camera.updateMatrixWorld();
+    const p = new Vector3(eye.x+1.1-(.596+.192*column),.659,eye.z+1.355).project(camera);
+    const x = box.x+(1+p.x)*box.width/2, y = box.y+(1-p.y)*box.height/2;
+    if (touch) await page.touchscreen.tap(x,y);
+    else await page.mouse.click(x,y);
+  }
+  const original = await store();
+  await tap(0);
+  await expect(panel).toHaveCount(0);
+  await tap(2);
+  await expect(panel).toHaveAttribute('data-dish','rampon');
+  await act(btn('Retour au rayon'));
+  await expect(panel).toHaveCount(0);
+  for(const [column,type,group] of [[2,'rampon','walnut'],[4,'bianca','mozzarella']]) {
+    await tap(column);
+    await expect(panel).toHaveAttribute('data-dish',type);
+    await expect(panel).toHaveAttribute('data-phase','closed',{timeout:25_000});
+    await act(btn('Ouvrir'));
+    for(let j=0;j<8;j++)await act(btn('Suite'));
+    await expect(panel).toHaveAttribute('data-phase','open');
+    await act(btn('Voir les ingrédients'));
+    for(let j=0;j<6;j++)await act(btn('Suite'));
+    await expect(panel).toHaveAttribute('data-phase','airborne');
+    await act(panel.locator('[data-group="'+group+'"]'));
+    await expect(panel).toHaveAttribute('data-group-focus',group);
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width:viewport.height, height:viewport.width });
+    await expect(panel).toHaveAttribute('data-group-focus',group);
+    await expect(btn('Vue d’ensemble')).toBeInViewport();
+    await page.setViewportSize(viewport);
+    await act(btn('Vue d’ensemble'));
+    await act(btn('Rassembler'));
+    for(let j=0;j<6;j++)await act(btn('Suite'));
+    await expect(panel).toHaveAttribute('data-phase','open');
+    await act(btn('Refermer'));
+    for(let j=0;j<8;j++)await act(btn('Suite'));
+    await expect(panel).toHaveAttribute('data-phase','closed');
+    await act(btn('Retour au rayon'));
+    await expect(panel).toHaveCount(0);
+    await expect(views).toHaveValue('rayonSalades');
+    expect(await store()).toBe(original);
+  }
+  await act(btn('Mode déplacement'));
+  await tap(2);
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('.noel-object-name strong')).toHaveText(/Rampon/);
+  await act(btn('Plan des salades'));
+  const map = page.locator('.salad-plan');
+  await act(map.locator('[data-item="takeaway-bianca-006"]'));
+  await act(btn('Retour à la vitrine'));
+  await act(btn('Mode déplacement'));
+  const saved = await store();
+  expect(JSON.parse(saved).crates['takeaway-rampon-004'].slot).toBe('ta3-1-768-1:2');
+  await tap(2);
+  await expect(panel).toHaveAttribute('data-dish','bianca');
+  await expect(panel).toHaveAttribute('data-phase','closed',{timeout:25_000});
+  await page.goto('/#/visit/decembre?vue=pileRampon');
+  await act(btn('Retour au rayon'));
+  await expect(views).toHaveValue('pileRampon');
+  expect(await store()).toBe(saved);
+  await act(btn('Mode déplacement'));
+  await act(btn('Annuler la dernière modification'));
+  expect(JSON.parse(await store()).crates).toEqual({});
   expect(errors).toEqual([]);
 });
 
