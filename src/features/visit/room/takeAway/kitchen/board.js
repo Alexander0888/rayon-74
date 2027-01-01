@@ -1,6 +1,7 @@
 import { plane, randomSource } from '../../../model.js';
 import { line } from './tools.js';
-import { page, rosters, drawRoster } from './planning.js';
+import { page, drawRoster } from './planning.js';
+import { rosters } from './shifts.js';
 import {
   calendar,
   cleaning,

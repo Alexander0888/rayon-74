@@ -9,7 +9,9 @@ import { roomFixtures } from '../src/features/visit/room/kit.js';
 import { room, roomViews } from '../src/features/visit/room/plan.js';
 import { placeTakeAway } from '../src/features/visit/room/takeAway/display.js';
 import { batchKitchen } from '../src/features/visit/room/takeAway/kitchen/batches.js';
-import { dates, days, page, rosters, tableRows } from '../src/features/visit/room/takeAway/kitchen/planning.js';
+import { leave, staff } from '../src/features/visit/room/takeAway/kitchen/forms.js';
+import { drawRoster, page, tableRows } from '../src/features/visit/room/takeAway/kitchen/planning.js';
+import { days, employees, rosters } from '../src/features/visit/room/takeAway/kitchen/shifts.js';
 import { handWash, scullery } from '../src/features/visit/room/takeAway/kitchen/sinks.js';
 import { spindle, spits } from '../src/features/visit/room/takeAway/kitchen/spits.js';
 import { inTakeAway } from '../src/features/visit/room/takeAway/layout.js';
@@ -405,51 +407,143 @@ test('the folding steps, brush and supplies fit behind the washer and keep the t
   }
 });
 
-test('weekly plans use exactly five plus two fictional names, and breaks reconcile with totals', () => {
-  assert.deepEqual(dates, [
-    '28.12.2026',
-    '29.12.2026',
-    '30.12.2026',
-    '31.12.2026',
-    '01.01.2027',
-    '02.01.2027',
-    '03.01.2027',
-  ]);
-  assert.deepEqual(days, ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']);
+test('the printed periods span several pages, each with its own Monday to Sunday', () => {
   const [left, right] = rosters;
+  assert.deepEqual(days, ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']);
+  assert.deepEqual(left.printRange, ['28/12/2026', '17/01/2027']);
+  assert.deepEqual(right.printRange, ['07/12/2026', '03/01/2027']);
+  assert.deepEqual(left.dates, [
+    '04/01/2027', '05/01/2027', '06/01/2027', '07/01/2027', '08/01/2027', '09/01/2027', '10/01/2027',
+  ]);
+  assert.deepEqual(right.dates, [
+    '28/12/2026', '29/12/2026', '30/12/2026', '31/12/2026', '01/01/2027', '02/01/2027', '03/01/2027',
+  ]);
+  assert.deepEqual(rosters.map((r) => r.page), ['2/3', '4/4']);
   assert.ok(left.d < right.d && left.z > right.z);
   assert.ok(page.w > right.d - left.d && page.w - (right.d - left.d) < 0.008);
-  const rosterNames = (r) => r.rows.map((item) => item.name);
-  assert.deepEqual(rosterNames(left), [
-    'Artiom Volkov',
-    'Beatriz Moreira',
-    'Leonor Teixeira',
-    'Tiago Ferreira',
-    'Miguel Almeida',
+  const names = (r) => r.rows.map(({ employee }) => employee.name ?? employee.label);
+  assert.deepEqual(names(left), [
+    'Tiago Ferreira', 'Artiom Volkov', 'Beatriz Moreira', 'Miguel Almeida', 'Renfort', 'Leonor Teixeira',
   ]);
-  assert.deepEqual(rosterNames(right), ['Arben Krasniqi', 'Inês Carvalho']);
-  const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  assert.deepEqual(names(right), ['Arben Krasniqi', 'Inês Carvalho']);
+  assert.equal(left.rows[4].employee.name, undefined);
+  assert.deepEqual(tableRows(left).map((row) => row.number), ['1', '2', '3', '4', '–', '5']);
+});
+
+test('each work interval and explicit break reconciles with the printed day and week, except for leave credit', () => {
+  const [left, right] = rosters;
+  const minutes = (time) => {
+    assert.match(time, /^\d{1,2}:[0-5]\d$/);
+    const [h, m] = time.split(':').map(Number);
+    return 60 * h + m;
+  };
   for (const roster of rosters) {
-    for (const { name, work, total } of roster.rows) {
-      let count = 0;
-      assert.equal(work.length, 7);
-      for (const day of work) {
-        let last = -1;
-        for (const [start, end] of day) {
-          assert.ok(minutes(start) > last && minutes(start) < minutes(end) && minutes(end) < 1440, name);
-          last = minutes(end);
-          count += last - minutes(start);
+    const fruit = roster === left;
+    const counts = { work: 0, pause: 0, off: 0, vacation: 0, blank: 0, minutes: 0 };
+    for (const { employee, days: week, printedWeek } of roster.rows) {
+      assert.equal(week.length, 7);
+      let credit = 0, worked = 0;
+      for (const { entries, status, printed, worked: stored } of week) {
+        let daily = 0;
+        if (status === 'work') {
+          assert.equal(entries.length % 2, 1);
+          for (const [i, [start, end, job]] of entries.entries()) {
+            assert.ok(minutes(start) < minutes(end) && minutes(end) < 1440);
+            if (i) assert.equal(start, entries[i - 1][1]);
+            if (i % 2) {
+              assert.equal(job, 'Pause');
+              counts.pause++;
+            } else {
+              assert.equal(job, fruit ? 'Vente' : 'Grill F');
+              counts.work++;
+              daily += minutes(end) - minutes(start);
+            }
+          }
+        } else {
+          assert.deepEqual(entries, []);
+          if (status === 'Vacances') {
+            assert.equal(employee, employees.miguel);
+            assert.equal(printed, '2:31');
+            counts.vacation++;
+          } else if (status === 'Jour congé') counts.off++;
+          else {
+            assert.equal(status, '');
+            counts.blank++;
+          }
         }
+        assert.equal(daily, stored);
+        if (status !== 'Vacances') assert.equal(daily, minutes(printed));
+        credit += minutes(printed);
+        worked += daily;
       }
-      assert.equal(count, minutes(total), name);
-      assert.deepEqual(work[4], []);
-      assert.deepEqual(work[6], []);
+      assert.equal(week[6].status, '');
+      if (!fruit) assert.equal(week[4].status, '');
+      if (employee === employees.miguel) {
+        assert.deepEqual(week.map((day) => day.status), [...Array(5).fill('Vacances'), 'Jour congé', '']);
+        assert.equal(worked, 0);
+        assert.equal(credit, minutes('12:35'));
+        assert.equal(printedWeek, '12:36');
+      } else {
+        assert.equal(credit, worked);
+        assert.equal(worked, minutes(printedWeek));
+      }
+      counts.minutes += worked;
     }
+    assert.deepEqual(counts, fruit
+      ? { work: 53, pause: 33, off: 6, vacation: 5, blank: 11, minutes: 8340 }
+      : { work: 15, pause: 7, off: 2, vacation: 0, blank: 4, minutes: 4040 });
   }
-  assert.deepEqual(left.rows[0].work[0], [['06:00', '11:00']]);
-  assert.deepEqual(right.rows[0].work[0], [
-    ['05:30', '10:00'],
-    ['10:40', '15:30'],
+  assert.deepEqual(left.rows.map((row) => row.printedWeek), ['27:00', '39:00', '42:00', '12:36', '8:45', '22:15']);
+  assert.deepEqual(right.rows.map((row) => row.printedWeek), ['36:50', '30:30']);
+  const [tiago, artiom, , , relief, leonor] = left.rows;
+  assert.deepEqual(tiago.days[0].entries, [
+    ['06:00', '09:30', 'Vente'], ['09:30', '10:00', 'Pause'], ['10:00', '13:00', 'Vente'],
+  ]);
+  assert.deepEqual(artiom.days[0].entries, [
+    ...tiago.days[0].entries, ['13:00', '15:00', 'Pause'], ['15:00', '17:00', 'Vente'],
+    ['17:00', '17:30', 'Pause'], ['17:30', '18:45', 'Vente'],
+  ]);
+  assert.deepEqual(relief.days.map((d) => d.status), ['', '', '', '', '', 'work', '']);
+  assert.equal(leonor.days[4].entries.at(-1)[1], '20:15');
+  assert.deepEqual(right.rows[0].days[0].entries, [
+    ['05:30', '10:00', 'Grill F'], ['10:00', '10:40', 'Pause'], ['10:40', '15:30', 'Grill F'],
+  ]);
+  assert.deepEqual(right.rows[0].days[3].entries, [
+    ['05:00', '09:00', 'Grill F'], ['09:00', '09:40', 'Pause'], ['09:40', '15:30', 'Grill F'],
+  ]);
+  assert.deepEqual(right.rows[1].days[5].entries, [['06:00', '11:00', 'Grill F']]);
+});
+
+// Collect the actual canvas text calls, including their baselines on the paper.
+function printed(draw, ...args) {
+  const lines = [];
+  const noop = () => {};
+  draw({
+    fillRect: noop, strokeRect: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop,
+    save: noop, restore: noop, translate: noop, rotate: noop,
+    fillText(text, x, y) { lines.push({ text, x, y }); },
+  }, ...args);
+  return lines;
+}
+
+test('the staff list and January requests retain their own people and order without Renfort', () => {
+  const roster = printed(staff, 924, 604).map(({ text }) => text);
+  const requests = printed(leave, 888, 1216).map(({ text }) => text);
+  assert.equal(Object.keys(employees).length, 7);
+  assert.deepEqual(roster.slice(roster.indexOf('Fonction') + 1, -1), [
+    'Artiom Volkov', 'Fruits / Légumes', 'Vente',
+    'Beatriz Moreira', 'Fruits / Légumes', 'Vente',
+    'Leonor Teixeira', 'Fruits / Légumes', 'Vente',
+    'Tiago Ferreira', 'Fruits / Légumes', 'Vente',
+    'Miguel Almeida', 'Fruits / Légumes', 'Vente',
+    'Arben Krasniqi', 'Take Away', 'Vente',
+    'Inês Carvalho', 'Take Away', 'Vente',
+  ]);
+  assert.ok(requests.includes('Janvier 2027'));
+  assert.deepEqual(requests.slice(requests.indexOf('Période') + 1, -1), [
+    'Arben Krasniqi', '11.01.2027', 'Matin',
+    'Leonor Teixeira', '18.01.2027', 'Journée',
+    'Inês Carvalho', '26.01.2027', 'Après-midi',
   ]);
 });
 
@@ -482,15 +576,37 @@ test('a ray through each name, weekday and shift reaches that one curved physica
       const hit = ray.intersectObjects(obstacles, true).find((r) => !r.object.material.transparent);
       assert.equal(hit?.object?.geometry.userData.sheet?.id, roster.id, [x, y, hit?.object?.name].join('/'));
     };
-    for (let j = 0; j < 7; j++) cast(488 + 211 * j, 181);
-    for (const { member, top, height, leading } of tableRows(roster)) {
-      for (const x of [74, 201, 329, 1908]) cast(x, top + 31);
-      member.work.forEach((day, j) => {
-        for (let line = 0; line < Math.max(1, day.length * 2 - 1); line++) {
-          const y = top + 11 + leading * (line + 0.5);
-          assert.ok(y + leading / 2 < top + height);
-          for (const x of [411, 488, 567]) cast(x + j * 211, y);
-        }
+    const lines = printed(drawRoster, roster);
+    const rows = tableRows(roster);
+    assert.equal(rows.at(-1).bottom, i ? 500 : 1138);
+    assert.equal(lines.filter((l) => l.text === 'Total').length, rows.length);
+    assert.equal(lines.filter((l) => l.text.endsWith(' Pause')).length, i ? 7 : 33);
+    assert.ok(lines.some((l) => l.text === 'Groupe : ' + roster.caption));
+    for (const date of roster.dates) assert.ok(lines.some((l) => l.text === date));
+    for (const { text, x, y } of lines) {
+      if (y > rows.at(-1).bottom) continue; // Footer below the close-up.
+      cast(x, y - 7);
+      if (x >= 449 && x < 1877) {
+        for (const dx of [-88, 88]) cast(x + dx, y - 7);
+      } else if (x === 215) {
+        cast(x + 95, y - 7);
+        cast(x + 210, y - 7);
+      } else if (x > 1877) {
+        cast(x + 37, y - 7);
+      }
+      if (text.startsWith('Planning de travail')) {
+        for (const dx of [400, 800, 900, 1030]) cast(x + dx, y - 23);
+      }
+    }
+    for (const { member, top, subtotal, leading } of rows) {
+      assert.ok(lines.some((l) => l.text === member.employee.label && l.y === top + 22));
+      assert.ok(lines.some((l) => l.text === member.printedWeek && l.x === 1930.5 && l.y === subtotal + 21));
+      member.days.forEach((day, j) => {
+        const cell = lines.filter((l) => l.x === 551 + 204 * j && l.y > top && l.y < subtotal);
+        assert.equal(cell.length, day.entries.length || Number(Boolean(day.status)));
+        if (day.entries.length) assert.ok(top + 22 + (day.entries.length - 1) * leading < subtotal);
+        else if (day.status) assert.equal(cell[0].text, day.status);
+        assert.ok(lines.some((l) => l.text === day.printed && l.x === 551 + 204 * j && l.y === subtotal + 21));
       });
     }
   }

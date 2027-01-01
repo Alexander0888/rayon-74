@@ -1,6 +1,5 @@
-import { days, rosters } from './planning.js';
+import { days, employees } from './shifts.js';
 
-const workers = rosters.flatMap((group) => group.rows.map((row) => row.name));
 const blue = '#2263a2',
   ink = '#24292d',
   grey = '#646b70';
@@ -53,10 +52,10 @@ export function staff(c, w, h) {
   ]) {
     txt(label, x + dx, y + 25, 23, 'bold');
   }
-  workers.forEach((name, i) => {
+  Object.values(employees).forEach(({ name, department }, i) => {
     const row = y + 71 + i * 47;
     txt(name, x + 12, row, 26);
-    txt(i < 5 ? 'Fruits / Légumes' : 'Take Away', x + 0.52 * width + 12, row, 23);
+    txt(department, x + 0.52 * width + 12, row, 23);
     txt('Vente', x + 0.808 * width + 12, row, 23);
   });
   footer('Équipe du rayon 74');
@@ -186,9 +185,9 @@ export function leave(c, w, h) {
   ])
     txt(title, dx, y + 35, 24, 'bold');
   const records = [
-    [workers[5], '11.01.2027', 'Matin'],
-    [workers[2], '18.01.2027', 'Journée'],
-    [workers[6], '26.01.2027', 'Après-midi'],
+    [employees.arben.name, '11.01.2027', 'Matin'],
+    [employees.leonor.name, '18.01.2027', 'Journée'],
+    [employees.ines.name, '26.01.2027', 'Après-midi'],
   ];
   records.forEach((record, i) =>
     record.forEach((value, j) => {
