@@ -1,3 +1,4 @@
+import { withSaladInspection } from '../focus/saladMode.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createHudScene } from '../hud/hudScene.js';
@@ -31,7 +32,7 @@ const editingFields = 'dialog, input, textarea, select, [contenteditable]';
 export async function openChristmasViewer(canvas, {
   signal, showDepartment, december = false, startSpot = 'aisle', initialLayout, onLayoutChange, onFailure, onView, onSpot, onSelection, onCount, onShake,
   touchNavigation = false, onBlocked,
-  hudLayer, onHudChange, onSaveFailure, onHistoryChange, frameMeter, onFocusChange, benchmarkOnly = false,
+  hudLayer, onHudChange, onSaveFailure, onHistoryChange, frameMeter, onFocusChange, onInspectionError, benchmarkOnly = false,
 }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const density = Math.min(window.devicePixelRatio || 1, window.innerWidth < 720 ? 1.60 : 1.65);
@@ -127,6 +128,7 @@ export async function openChristmasViewer(canvas, {
   }
 
   function loadPositions(layout, previous) {
+    focus?.releaseSalad?.();
     if (layout.fixtures !== previous?.fixtures || layout.copies !== previous?.copies) {
       fixtures.apply(layout.fixtures, layout.copies);
     }
@@ -238,10 +240,11 @@ export async function openChristmasViewer(canvas, {
         return;
       }
       // Resume the normal scene (including gates and HUD) on this frame.
-      if (pendingSpot !== null) {
-        goTo(pendingSpot.key, pendingSpot.link);
-        pendingSpot = null;
-      }
+    }
+    // A load cancellation or reduced-motion exit can finish between frames.
+    if (pendingSpot !== null) {
+      goTo(pendingSpot.key, pendingSpot.link);
+      pendingSpot = null;
     }
     if (held.size && !mobile?.active) moveCamera(dt);
     const travelling = mobile?.tick(time);
@@ -770,7 +773,7 @@ export async function openChristmasViewer(canvas, {
     requestDraw();
   }
   function pointerDown(e) {
-    if (e.button !== 0 || disposed || focus?.active || mobile?.active) return;
+    if (e.button !== 0 || disposed || borrowed || focus?.active || mobile?.active) return;
     if (gesture) { gesture.moved = true; return; }
     // On touch devices the editor toolbar may have just disappeared.
     // Sync the lens before picking, even if ResizeObserver hasn't run yet.
@@ -1100,6 +1103,25 @@ export async function openChristmasViewer(canvas, {
           onFocusChange?.(state);
         },
       });
+      const editor = rackEditors.get('takeaway-salad');
+      if (december && editor) {
+        let inspectingSalad = false;
+        focus = withSaladInspection(focus, {
+          editor, renderer, world:scene, camera, canvas, redraw:requestDraw, touch:touchNavigation,
+          canOpen: () => ready && !editing && !borrowed && !disposed && mode !== 'top',
+          onError: message => onInspectionError?.(message),
+          onChange(state) {
+            if (state && !inspectingSalad) {
+              held.clear();
+              gesture = null;
+              mobile?.stop();
+            }
+            inspectingSalad = !!state;
+            orbit.enabled = !state && mode !== 'walk' && mode !== 'fly';
+            onFocusChange?.(state);
+          },
+        });
+      }
       // A second finger may land outside the canvas. Cancel only the
       // inspection tap so navigation and editor gestures remain independent.
       listen(document, 'pointerdown', (event) => {
@@ -1191,12 +1213,12 @@ export async function openChristmasViewer(canvas, {
       borrowForBenchmark,
       mobile, clearMovement,
       touchTarget(event) {
-        if (!mobile?.active || editing || focus?.active) return;
+        if (!mobile?.active || borrowed || editing || focus?.active) return;
         const ray = pointerRay(event);
         return focus?.pick(ray, event.pointerType) ?? (fixtures.pick(ray)?.item?.id === 'noel-tree' ? 'tree' : null);
       },
       activateTarget(target) {
-        if (!target || !mobile?.active || editing || focus?.active) return;
+        if (!target || !mobile?.active || borrowed || editing || focus?.active) return;
         if (target === 'tree') shake();
         else focus?.open(target);
       },
