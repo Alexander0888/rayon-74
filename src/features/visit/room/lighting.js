@@ -48,7 +48,9 @@ export function prepareLighting(materials, m) {
     const soft = shadowMaterial(materials, false, true), body = shadowMaterial(materials, false, false);
     const foot = shadowMaterial(materials, true, false);
     function contact(node, mat, w, d, x = 0, z = 0) {
-      const shadow = panel(1, 1, mat, x, 0.009, z, -quarter);
+      // Between the raised parquet (+3 mm) and the first solid surfaces
+      // of the bakery crate and travelator landing (both at +9 mm).
+      const shadow = panel(1, 1, mat, x, 0.005, z, -quarter);
       shadow.scale.set(w + 0.92, d + 0.92, 1);
       shadow.renderOrder = -1;
       if (node.name === 'charrette') shadow.userData.floorContact = true;

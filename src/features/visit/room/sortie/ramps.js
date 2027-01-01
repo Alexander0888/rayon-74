@@ -57,7 +57,7 @@ function balustrade(model, lower, m, x, run, slope) {
     part.put(tubes([line], .027, 9), m.iron, [0, .015, 0], [1.6, 1, 1]);
     for (const s of [-1, 1]) part.put(tubes([line], .0035, 4), m.steel, [s * .031, -.018, 0]);
   }
-  side.box(m.charcoal, [0, .068, -.2], [.153, .136, 1.12]);
+  side.box(m.charcoal, [0, .068, -.2], [.153, .136, 1.116]);
   side.box(m.satin, [0, .141, -.20], [.168, .032, 1.12]);
 }
 
@@ -101,7 +101,7 @@ function belts(model, tunnel, m, { run, slope, halfLane }) {
     for (const s of [-1, 1]) {
       const x = s * .65;
       balustrade(lane, lower, { ...m, railGlass }, x, run, slope);
-      down.box(m.charcoal, [x, .068, -span / 2], [.153, .136, span]);
+      down.box(m.charcoal, [x, .068, -span / 2], [.153, .136, span - .004]);
       down.box(m.satin, [x, .141, -span / 2], [.168, .032, span]);
       lane.put(plane, icons, [x - s * .054, .158, .196], [.214, .054, 1], [-quarter, 0, quarter]);
     }

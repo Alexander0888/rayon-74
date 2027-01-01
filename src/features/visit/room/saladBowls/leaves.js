@@ -70,7 +70,9 @@ export function saladBed(g, recipe, blade = fragment) {
     // Preserve separation between consecutive leaves in a compressed pocket.
     const soft = max(0.1, min(roof - 9, 3 + slack * 0.08));
     const flex = max(0, rest - roof + soft);
-    p.y = max(8.4, rest - flex + soft * Math.tanh(flex / soft));
+    // The kraft lining ends at 8.4 mm. Compressed leaf patches must
+    // not turn into a second copy of that flat surface.
+    p.y = max(8.45, rest - flex + soft * Math.tanh(flex / soft));
     radius(p);
   }
   // The shadowed lower layer is a continuous crumpled surface. The large
@@ -86,7 +88,12 @@ export function saladBed(g, recipe, blade = fragment) {
       const y = j === 0 ? 8.4 : 16 + 2.5 * sin(a * 9 + r) + 1.35 * sin(a * 13 - r * 0.33);
       return [r * sin(a), y, r * cos(a), dark ? 0x537823 : 0x808a26, j === 0 ? 0.49 : 0.84, skin.stalk];
     },
-    { deform: drapeLeaf, caps: false },
+    { deform(p) {
+      // Seat the perimeter of the bed on the lining. Only the first
+      // ring touches it, so no triangle shares the floor's entire plane.
+      if (p.y === 8.4) radius(p);
+      else drapeLeaf(p);
+    }, caps: false },
   );
   // Each cut rests on a small fold from the middle layer. Centre it at
   // the actual lowest vertex, including for pieces lying on their cut.

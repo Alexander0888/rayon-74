@@ -78,7 +78,7 @@ function portal(group, m, stock, room, steel) {
   frame.box(m.tile, [-w - 0.201, 1.65, 0.014], [0.089, 0.089, 0.028]);
   const sign = frame.child([-w + 0.23, 2.68, 0.044], undefined, [1.22, 1.22, 1.22]);
   exitPanel(sign, m, 0, 0, 0);
-  sign.box(m.led, [0, -0.142, 0], [0.41, 0.005, 0.036]);
+  sign.box(m.led, [0, -0.1435, 0], [0.41, 0.005, 0.036]);
   frame.box(m.frame, [-w + 0.23, 2.99, 0.012], [0.025, 0.62, 0.024]);
   frame.put(plane, wallLight(m, '#d5e9ff3d', 0.45), [-w + 0.23, 2.49, 0.001], [0.88, 0.34, 1]);
   frame.put(plane, shade, [button.x + 0.006, button.y - 0.013, 0.007], [0.189, 0.205, 1]);

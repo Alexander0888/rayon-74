@@ -112,7 +112,7 @@ export function paperKit(m) {
   function magnet(sheet, x, y, kind = 'dark', r = 0.0145) {
     const pad = sheet.part('emporter-aimant-' + kind).child([x, y, 0.0011]);
     pad.put(plane, m.shade, [0.002, -0.004, -0.00025], [r * 3, r * 3, 1]);
-    pad.put(cylinder, m.etched, [0, 0, 0.0009], [r, 0.002, r], forward);
+    pad.put(cylinder, m.etched, [0, 0, 0.0009], [r - 0.0005, 0.002, r - 0.0005], forward);
     pad.put(
       cylinder,
       kind === 'worn' ? worn : m.polymer,

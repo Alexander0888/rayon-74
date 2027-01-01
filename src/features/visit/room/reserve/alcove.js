@@ -11,7 +11,7 @@ export function juiceRecess(place, m, pivot, top, steel) {
     cabinet.put(cylinder, m.frame, [dx, 0.012, dz], [0.034, 0.024, 0.034]);
     cabinet.put(cylinder, m.steel, [dx, 0.068, dz], [0.023, 0.09, 0.023]);
   }
-  cabinet.box(m.frame, [0, 1.103, 0.431], [width, 1.976, 0.006]);
+  cabinet.box(m.frame, [0, 1.103, 0.431], [width - 0.004, 1.976, 0.006]);
   cabinet.box(steel, [0, 1.1, 0.449], [width - 0.012, 1.94, 0.03]);
   cabinet.box(m.satin, [-0.14, 1.18, 0.478], [0.025, 0.52, 0.03]);
   cabinet.box(m.frame, [0, 1.988, 0.467], [0.14, 0.053, 0.009]);

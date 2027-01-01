@@ -1,4 +1,4 @@
-import { cylinder, plane } from '../../../model.js';
+import { cylinder, plane, printFace } from '../../../model.js';
 import { saladShelves, caseProfile } from '../shelves.js';
 import { labelUV } from './labels.js';
 
@@ -41,7 +41,7 @@ export function menuRails(model,m,id) {
     post.put(cylinder,m.frame,[0,.0015,0],[.031,.003,.031]);
     post.put(cylinder,m.frame,[0,.051,0],[.002,.101,.002]);
     post.box(m.frame,[0,.103,0],[.094,.077,.004]);
-    post.put(ticket('t-local'),m.inscription,[0,.103,.0022],[.093,.076,1]);
+    post.put(ticket('t-local'),m.inscription,[0,.103,printFace(.004)],[.093,.076,1]);
   }
   for(const [tier,x,name,sign] of notes[id]??[]) {
     const level=saladShelves[tier];
@@ -52,7 +52,7 @@ export function menuRails(model,m,id) {
       holder.box(m.frame,[0,0,0],[.094,.068,.003]);
       holder.box(m.brushed,[0,.026,-.0025],[.018,.009,.004]);
       if(!tier)model.box(m.brushed,[x,.621,.081],[.014,.013,.006]);
-      holder.put(ticket(name),m.inscription,[0,0,.0016],[.093,.067,1]);
+      holder.put(ticket(name),m.inscription,[0,0,printFace(.003)],[.093,.067,1]);
     } else {
       model.put(ticket(name),m.inscription,[x,tier?level.y-.016:.5556,tier?edge:.051],
         [.063,.029,1],[tier?0:-Math.PI/2,0,0]);

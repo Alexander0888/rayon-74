@@ -107,7 +107,7 @@ function plinth(m) {
     }
   }
   const tray = stand.child([0, 1.024, -.37]);
-  for (const x of [-.477, .477]) for (const z of [-.175, .175]) tray.box(m.frame, [x, -.512, z], [.018, 1.024, .018]);
+  for (const x of [-.477, .477]) for (const z of [-.175, .175]) tray.box(m.frame, [x, -.526, z], [.018, .996, .018]);
   tray.box(m.tile, [0, -.014, 0], [1.106, .028, .409]);
   for (const x of [-.235, .235]) {
     tray.put(cylinder, m.foil, [x, .009, .045], [.123, .018, .123], undefined, 0xc89a3d);
@@ -122,7 +122,8 @@ function plinth(m) {
 function frame(model, m, w, d, height) {
   for (const s of [-1, 1]) {
     const x = s * (w / 2 - .016);
-    for (const z of [-d / 2 + .016, d / 2 - .016]) model.box(m.frame, [x, height / 2, z], [.017, height, .017]);
+    const leg = height - .018;
+    for (const z of [-d / 2 + .016, d / 2 - .016]) model.box(m.frame, [x, leg / 2, z], [.017, leg, .017]);
     model.box(m.frame, [x, .009, 0], [.017, .018, d]);
   }
   model.box(m.tile, [0, height - .009, 0], [w, .018, d]);

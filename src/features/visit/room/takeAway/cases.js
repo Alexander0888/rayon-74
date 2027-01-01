@@ -64,7 +64,7 @@ function slopingEnd(model, m, x) {
   const radius=.011;
   side.rod(m.frame,[0,v[1][1],radius-rear],[0,v[2][1],radius-rear],radius);
   side.rod(m.frame, v[3], v[4], .013);
-  side.rod(m.frame, v[2], v[3], .011);
+  side.rod(m.frame, [0, height - radius, radius - rear], [0, height - radius, -fascia - .002], radius);
 }
 
 // Fill the nine existing tapered frames without duplicating their wire.
@@ -116,7 +116,8 @@ export function coldCounter(m, section) {
     slab(m.liner,y,next?next.y-shelfThickness:caseProfile.diffuser,liner,rear);
   });
   slab(m.liner,caseProfile.diffuser,underside,fascia+.012,rear);
-  slab(m.frame,caseProfile.diffuser,caseProfile.diffuser+.004,fascia,fascia+.012);
+  // The metal strip wraps under the frame, visible from below on phones.
+  slab(m.frame,caseProfile.diffuser+.0006,caseProfile.diffuser+.004,fascia,fascia+.012);
   oakRun(slab,section,m.cap,underside,height,fascia,rear);
   slab(m.pane,.555,glass.top,glass.front,glass.back);
   coldTrim(bay,m,section,slab);

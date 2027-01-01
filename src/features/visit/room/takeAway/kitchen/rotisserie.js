@@ -178,7 +178,7 @@ export function rotisserie(model, m, { w, d, height: h }) {
   cupboard(model, m);
   const { x, y } = spindle;
   const wall = model.part('emporter-chambre');
-  wall.box(m.etched, [0, 1.37, -d / 2 + 0.023], [w, 1.048, 0.046]);
+  wall.box(m.etched, [0, 1.37, -d / 2 + 0.023], [w - 0.004, 1.048, 0.046]);
   wall.box(m.hearth, [x, y, -0.343], [0.791, 0.75, 0.009]);
   wall.box(m.inox, [-0.486, 1.373, -0.031], [0.038, 1.067, 0.634]);
   wall.box(m.inox, [0.415, 1.373, -0.042], [0.18, 1.067, 0.612]);

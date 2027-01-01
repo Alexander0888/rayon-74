@@ -65,9 +65,9 @@ function tray(piece, m, print) {
   for (const side of [-1, 1]) {
     piece.box(m.plain, [side * 0.0387, 0, -0.017], [0.0013, 0.122, 0.042], undefined, 0xd6b17d);
     piece.box(m.plain, [0, side * 0.0605, -0.017], [0.078, 0.0013, 0.042], undefined, 0xd6b17d);
-    print.put(piece, plane, m.ink, 20, [side * 0.03945, 0, -0.017], [0.121, 0.041, 1],
+    print.put(piece, plane, m.ink, 20, [side * 0.0401, 0, -0.017], [0.121, 0.041, 1],
       [PI / 2, 0, side * PI / 2, 'ZXY']);
-    print.put(piece, plane, m.ink, 21, [0, side * 0.06125, -0.017], [0.077, 0.041, 1], [-side * PI / 2, 0, 0]);
+    print.put(piece, plane, m.ink, 21, [0, side * 0.0619, -0.017], [0.077, 0.041, 1], [-side * PI / 2, 0, 0]);
   }
 }
 
@@ -93,9 +93,10 @@ export function edgePacks(model, m, print) {
   for (let i = 0; i < 4; i++) {
     const box = model.part('edge/tamarind/' + (i + 1)).child([-0.879 + 0.004 * cos(i), deck + 0.086, -0.449 + i * 0.094],
       [0, 0.046 * sin(i * 3.6), 0]);
-    box.put(rounded, m.plain, [0, 0, 0], [0.231, 0.17, 0.08], undefined, 0xa31619);
+    // Leave space on both sides of the label, inside the existing clear wrap.
+    box.put(rounded, m.plain, [0, 0, 0], [0.231, 0.1688, 0.078], undefined, 0xa31619);
     print.put(box, plane, m.ink, 22, [0, 0.0852, 0], [0.229, 0.078, 1], [-PI / 2, 0, PI]);
-    print.put(box, plane, m.ink, 22, [0, 0, -0.0402], [0.228, 0.161, 1], [0, PI, 0]);
+    print.put(box, plane, m.ink, 22, [0, 0, -0.0398], [0.228, 0.161, 1], [0, PI, 0]);
     box.put(rounded, m.film, [0, 0, 0], [0.233, 0.172, 0.081]);
   }
 

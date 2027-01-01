@@ -5,7 +5,7 @@ import { specialIndex } from '../src/features/visit/room/verger/galaxy/orbits.js
 // control needs to be exposed in the production tour.
 function observePlanet(id) {
   const devtools = window.__THREE_DEVTOOLS__ = new EventTarget();
-  const probe = window.planetProbe = { frames: 0, roomFrames: 0 };
+  const probe = window.planetProbe = { frames: 0 };
   devtools.addEventListener('observe', ({ detail: scene }) => {
     if (!scene.isScene) return;
     scene.onAfterRender = (renderer, world, camera) => {
@@ -24,7 +24,6 @@ function observePlanet(id) {
       if (scene.children.some((node) => node.name === 'Rayon 74 • Décembre')) {
         const sign = crate.children.find((mesh) => mesh.geometry?.name === 'Prix • goldenLocal');
         probe.apple = probe.leaf = null;
-        probe.roomFrames++;
         probe.eye = camera.matrixWorld.toArray();
         probe.sign = () => project(position(sign, 0));
         return;
@@ -159,10 +158,10 @@ test('December links and history wait for Golden to close and apply only the las
   await page.waitForFunction(() => Boolean(window.planetProbe.sign));
   const initial = await room();
   const returnToGolden = async () => {
-    const frame = await page.evaluate(() => window.planetProbe.roomFrames);
     await views.selectOption(golden);
-    await page.waitForFunction((frame) => window.planetProbe.roomFrames > frame, frame);
-    expect(await room()).toEqual(initial);
+    // A pending frame from switching to Vue libre may still show the door.
+    // Wait for the exact camera transform of the selected view.
+    await expect.poll(room).toEqual(initial);
   };
   const inspect = async () => {
     await tap(await page.evaluate(() => window.planetProbe.sign()));

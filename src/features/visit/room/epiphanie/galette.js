@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { plane, tau } from '../../model.js';
+import { plane, printFace, tau } from '../../model.js';
 import { shape } from '../champignons/surface.js';
 import { slip } from './print.js';
 
@@ -72,7 +72,7 @@ function galette(p, m, idx, crowned) {
   slip(band, m, 6, [0, 0, 0], .066, .014, horizontal);
   slip(band, m, 7, [0, .00016, 0], .027, .027, horizontal);
   const x = crowned ? -.009 : .049;
-  slip(p, m, 5, [x, .0217, .10718], .054, .039);
+  slip(p, m, 5, [x, .0217, printFace(depth)], .054, .039);
   if (!crowned) slip(p, m, 5, [x, .04512, .087], .054, .039, horizontal);
 }
 

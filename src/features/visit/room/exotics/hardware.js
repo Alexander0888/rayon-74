@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { chassis, wheelId } from '../../cart.js';
-import { cylinder, plane, ring, tau, tubes } from '../../model.js';
+import { cylinder, plane, printFace, ring, tau, tubes } from '../../model.js';
 import { withDetailLevels } from '../champignons/surface.js';
 import { bowls, boxes, deck, floorY, foot, lift, profile, radius, rim, stem } from './layout.js';
 
@@ -98,7 +98,7 @@ function card(root, m, print, index, angle, y, distance, tilt, roll) {
   const plate = hinge.child([0, y, distance], [tilt, 0, roll, 'YXZ']);
   plate.box(m.wire, [0, 0, 0], [0.045, 0.023, 0.012]);
   plate.box(m.dark, [0, 0, 0.007], [width, height, 0.004]);
-  print.put(plate, plane, m.ink, index, [0, 0, 0.0092], [width - 0.001, height - 0.001, 1]);
+  print.put(plate, plane, m.ink, index, [0, 0, 0.007 + printFace(0.004)], [width - 0.001, height - 0.001, 1]);
 }
 
 export function wireBaskets(root, m, print) {

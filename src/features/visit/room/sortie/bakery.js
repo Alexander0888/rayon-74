@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Model, cylinder, lathe, plane, randomSource } from '../../model.js';
+import { Model, cylinder, lathe, plane, printFace, randomSource } from '../../model.js';
 import { pastryFinish, fillTray } from './pastries.js';
 
 const quarter = Math.PI / 2;
@@ -71,7 +71,7 @@ function label(level, m, x, text, z = .295) {
   level.box(m.satin, [x, .042, z - .009], [.031, .018, .033]);
   const panel = level.child([x, .014, z], [-.27, 0, 0]);
   panel.box(m.frame, [0, 0, 0], [.135, .094, .009]);
-  panel.put(plane, ticket(m, text), [0, 0, .005], [.131, .089, 1]);
+  panel.put(plane, ticket(m, text), [0, 0, printFace(.009)], [.131, .089, 1]);
 }
 
 const trays = [

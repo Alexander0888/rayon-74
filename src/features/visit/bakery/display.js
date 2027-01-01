@@ -4,7 +4,7 @@ import { worldOffset } from '../floorGeometry.js';
 import { createProductEditor } from '../groceries/editor.js';
 import { loadDisplayTextures } from '../texture.js';
 import { makeBreadLayout, stockBakeryCounter } from './bread.js';
-import { bakeryCounter, bakeryPartitions, breadStand, cakeCounter, counterStock, fitsPastrySeat,
+import { bakeryCounter, bakeryPartitions, breadStand, cakeCounter, counterMatThickness, counterStock, fitsPastrySeat,
   refrigeratedStand, refrigeratedStock, displayShelves } from './layout.js';
 import { makePastryTemplates, pastryMaterials, pastrySizes } from './products.js';
 import { assembleCase, caseMaterials, makeBakeryPartition, makePastryCase } from './stands.js';
@@ -29,7 +29,7 @@ export async function createBakeryDisplay(m, renderer, signal, {
     const { model, proxy } = makePastryCase(m, materials, stand, refrigerated);
     if (!refrigerated) {
       for (const { x, y, z } of slots) {
-        model.box(materials.seal, [x, y - 0.0015, z], [0.137, 0.003, 0.155]);
+        model.box(materials.seal, [x, y - counterMatThickness / 2, z], [0.137, counterMatThickness, 0.155]);
       }
       for (const x of [-0.82, -0.49, -0.14, 0.22, 0.58, 0.86]) {
         const card = model.child([x, 0.644, 0.443], [-0.31, 0, 0]);

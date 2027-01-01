@@ -145,15 +145,16 @@ export function coldTrim(model, m, section, panel) {
       rail(m.rail,y-.016,.034,lip,.017);
       rail(m.brushed,y-.0009,.0018,lip-.0086,.001);
       rail(m.brushed,y-.030,.0015,lip-.0086,.001);
-      rail(m.brushed,y-.0327,.0006,lip-.0082,.0016);
+      rail(m.brushed,y-.033,.0006,lip-.0082,.0016);
       rail(m.pane,y+.022,.044,lip+.001,.006);
-      rail(m.edge,y+.044,.003,lip+.001,.006);
+      // The cap wraps the full-height pane, including its mitred ends.
+      rail(m.edge,y+.044,.003,lip+.001,.007);
       rail(m.cool,y-.030,.008,lip+.037,.029);
       const left=start??a*(lip+.009);
       const right=end??span-b*(lip+.009);
       for(const [dir,x] of [[1,left],[-1,right]]){
         bar(m.edge,x+dir*.0009,y+.022,lip+.001,.0015,.043,.0064);
-        bar(m.frame,x+dir*.00112,y-.016,lip,.0022,.034,.017);
+        bar(m.frame,x+dir*.00112,y-.016,lip,.0022,.035,.018);
       }
       for(let bolt=left+.073; bolt<right-.035; bolt+=.41) {
         detail.put(cylinder,m.brushed,[bolt,y-.010,-lip+.0086],[.002,.001,.002],[halfTurn,0,0]);

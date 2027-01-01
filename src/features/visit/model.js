@@ -9,6 +9,14 @@ export const cylinder = new THREE.CylinderGeometry(1, 1, 1, 24);
 export const plane = new THREE.PlaneGeometry();
 const up = new THREE.Vector3(0, 1, 0);
 
+// Local Z of the printed skin on a centred backing. A 0.8 mm laminate
+// keeps the artwork distinct from the holder across the long aisles.
+export const printFace = thickness => thickness / 2 + 0.0008;
+
+// Flat artwork seen across the entire hall. A constant depth bias avoids
+// pulling it through foreground geometry at grazing angles.
+export const decalOffset = { polygonOffset: true, polygonOffsetUnits: -3 };
+
 export function randomSource(seed) {
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;

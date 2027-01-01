@@ -17,7 +17,7 @@ const slimPane = new THREE.ShapeGeometry(new THREE.Shape()
 
 function base(model, m, width, modules) {
   model.box(m.frame, [0, 0.041, -0.025], [width - 0.026, 0.082, 0.973]);
-  model.box(m.dark, [0, 0.304, -0.012], [width - 0.006, 0.457, 1.027]);
+  model.box(m.dark, [0, 0.303, -0.012], [width - 0.006, 0.455, 1.027]);
   const step = width / modules;
   for (let i = 0; i < modules; i++) {
     const x = (i + 0.5) * step - width / 2;
@@ -44,7 +44,7 @@ function base(model, m, width, modules) {
   model.box(m.deepOak, [0, 0.544, 0.49], [width - 0.004, 0.024, 0.076]);
   model.box(m.steelTrim, [0, 0.551, 0.525], [width - 0.006, 0.007, 0.009]);
   model.box(m.frame, [0, 0.531, 0.527], [width - 0.004, 0.005, 0.009]);
-  model.box(m.led, [0, 0.538, 0.528], [width - 0.007, 0.002, 0.002]);
+  model.box(m.led, [0, 0.538, 0.529], [width - 0.007, 0.002, 0.002]);
   const control = model.child([-width / 2 + 0.151, 0.414, 0.528]);
   control.box(m.satin, [0, 0, 0], [0.104, 0.057, 0.007]);
   control.box(m.frame, [0, 0.002, 0.004], [0.092, 0.039, 0.005]);
@@ -57,7 +57,8 @@ function shell(model, m, sections, title, width) {
   const modules = sections[0], span = width / modules;
   base(model, m, width, modules);
   const capDepth = capFront + 0.53;
-  model.box(m.frame, [0, 1.025, -0.506], [width - 0.003, 0.968, 0.048]);
+  // Keep the inside at caseBack but recess the rear face under the oak cap.
+  model.box(m.frame, [0, 1.025, caseBack - 0.023], [width - 0.003, 0.968, 0.046]);
   model.put(plane, m.back, [0, 1.024, caseBack + 0.0005], [width - 0.02, 0.914, 1]);
   for (let i = 0; i < modules; i++) {
     const x = (i + 0.5) * span - width / 2;
@@ -87,11 +88,12 @@ function shell(model, m, sections, title, width) {
 function ledge(model, m, tier, x, width) {
   const { y, z } = shelves[tier];
   const depth = z - caseBack;
-  model.box(m.shelfMetal, [x, y - 0.012, z - depth / 2], [width, 0.024, depth]);
-  model.box(m.satin, [x, y - 0.019, z - 0.007], [width, 0.041, 0.033]);
-  model.box(m.shelfMetal, [x, y - 0.019, z + 0.01], [width, 0.036, 0.006]);
+  // The rail wraps around the shelf and ends just inside the side glass.
+  model.box(m.shelfMetal, [x, y - 0.012, z - depth / 2], [width - 0.004, 0.024, depth]);
+  model.box(m.satin, [x, y - 0.019, z - 0.007], [width - 0.002, 0.041, 0.033]);
+  model.box(m.shelfMetal, [x, y - 0.019, z + 0.01], [width - 0.004, 0.036, 0.006]);
   model.box(m.cool, [x, y - 0.035, z - 0.036], [width - 0.034, 0.006, 0.018]);
-  model.box(m.steelTrim, [x, y - 0.039, z + 0.011], [width, 0.003, 0.005]);
+  model.box(m.steelTrim, [x, y - 0.039, z + 0.011], [width - 0.003, 0.003, 0.005]);
   model.box(m.clear, [x, y + 0.024, z - 0.006], [width - 0.006, 0.048, 0.004]);
   model.box(m.edge, [x, y + 0.048, z - 0.006], [width - 0.007, 0.0026, 0.0041]);
 }

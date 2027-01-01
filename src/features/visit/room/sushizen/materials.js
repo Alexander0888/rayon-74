@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { decalOffset } from '../../model.js';
 import { loadDisplayTextures, paintedTexture } from '../../texture.js';
 import { mapped } from '../fourM/surface.js';
 
@@ -88,7 +89,9 @@ export async function sushiMaterials(stock, m, renderer, signal) {
       side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }), .46, true),
     pine: mapped(stock, pine, 1, 6, { inset: .059, bumpMap: pine, bumpScale: .00047,
       light: .045, response: .95, roughness: .75, toneMapped: true }),
-    edge: stock.paint(0xc09562, .68), nail: stock.paint(0x777169, .45, .45),
+    edge: stock.paint(0xc09562, .68),
+    // Thin carton seams, fasteners and pull tabs sit on their host surfaces.
+    nail: stock.material({ color: 0x777169, roughness: .45, metalness: .45, ...decalOffset }),
     black: stock.paint(0x242326, .34, .52), ivory: stock.paint(0xfff5df, .44),
     perforated: stock.material({ color: 0x404147, roughness: .46, side: THREE.DoubleSide }),
     plastic: stock.paint(0x34353c, .35, .09),

@@ -1,5 +1,5 @@
 import { Box3, Vector3 } from 'three';
-import { Model, cylinder, randomSource } from '../../model.js';
+import { Model, cylinder, randomSource, printFace } from '../../model.js';
 import { crateShell } from '../../carrot/crates.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { finishDisplay } from '../champignons/surface.js';
@@ -63,7 +63,7 @@ function slate(model, m, type, x, front = false) {
     [front ? -0.738 : -0.826, type === 'espagne' ? -0.075 : 0.016, type === 'calabria' ? -0.035 : 0.019]);
   const size = [w, h, 0.005];
   tag.box(m.base, [0, 0, 0], size);
-  tag.put(panel(type), m.paper, [0, 0, 0.0027], [w - 0.003, h - 0.003, 1]);
+  tag.put(panel(type), m.paper, [0, 0, printFace(size[2])], [w - 0.003, h - 0.003, 1]);
   tag.box(m.lip, [0, -0.007, -0.008], [0.022, 0.042, 0.012]);
   // Each rear frame has its own tilt. Extend only that end of the floor footprint.
   if (!front) return -new Box3().setFromCenterAndSize(new Vector3(), new Vector3(...size)).applyMatrix4(tag.matrix).min.z;
@@ -91,7 +91,8 @@ function shell(model, m) {
   crateShell(model, m);
   for (const s of [-1, 1]) {
     const z = s * 0.287;
-    for (const h of [0.071, 0.111]) model.box(m.lip, [0, h, z], [0.189, 0.006, 0.012]);
+    // The low web ends at 74 mm. Seat the lip on it instead of sharing its top face.
+    for (const h of [0.077, 0.111]) model.box(m.lip, [0, h, z], [0.189, 0.006, 0.012]);
     for (const end of [-1, 1]) {
       model.box(m.lip, [end * 0.078, 0.089, z], [0.007, 0.05, 0.013], [0, 0, -end * 0.545]);
       model.box(m.lip, [end * 0.182, 0.131, z * 0.952], [0.02, 0.007, 0.034]);

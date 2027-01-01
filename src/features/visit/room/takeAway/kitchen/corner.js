@@ -35,7 +35,7 @@ export function pedalBin(model, m, { w, d }) {
 
 export function cupboardDoors(model, m, { w, d, height }) {
   const f = d / 2;
-  model.box(m.etched, [0, (height - 0.015) / 2, -0.023], [w, height - 0.015, d - 0.046]);
+  model.box(m.etched, [0, (height - 0.018) / 2, -0.023], [w, height - 0.018, d - 0.046]);
   model.box(m.trim, [0, height - 0.009, 0], [w, 0.018, d]);
   model.box(m.dark, [0, 0.952, f - 0.0415], [w - 0.009, 1.86, 0.006]);
   model.box(m.inox, [0, 0.026, f - 0.021], [w - 0.012, 0.052, 0.042]);

@@ -1,4 +1,4 @@
-import { plane } from '../../../model.js';
+import { plane, printFace } from '../../../model.js';
 import { caseProfile } from '../shelves.js';
 import { ornaments } from './attachments.js';
 
@@ -110,7 +110,7 @@ export function pouletBoard(model,m) {
   frame.box(m.brushed,[0,.009,.04],[.219,.006,.014]);
   const sign=frame.child([0,.006,.037],[-.061,0,0]);
   sign.box(m.frame,[0,.167,0],[.222,.334,.014]);
-  sign.put(plane,m.menu,[0,.168,.0071],[.207,.309,1]);
+  sign.put(plane,m.menu,[0,.168,printFace(.014)],[.207,.309,1]);
   for(const side of [-1,1]){
     frame.rod(m.frame,[side*.086,.008,-.053],[side*.086,.188,.018],.004);
   }

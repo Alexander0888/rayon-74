@@ -1,5 +1,5 @@
 import { Box3, Group, Vector3 } from 'three';
-import { Model, randomSource } from '../../model.js';
+import { Model, randomSource, printFace } from '../../model.js';
 import { crateShell } from '../../carrot/crates.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { finishDisplay } from '../champignons/surface.js';
@@ -28,7 +28,7 @@ function slate(model, m, { type, half }) {
   const size = [0.145, h, 0.005];
   plate.box(m.base, [0, 0, 0], size);
   plate.box(m.lip, [0, -0.012, -0.005], [0.023, 0.039, 0.008]);
-  plate.put(label(index), m.print, [0, 0, 0.0027], [0.143, h - 0.002, 1]);
+  plate.put(label(index), m.print, [0, 0, printFace(size[2])], [0.143, h - 0.002, 1]);
 
   // The back of the tilted plate determines the rear limit on the floor.
   const bounds = new Box3().setFromCenterAndSize(new Vector3(), new Vector3(...size));
@@ -41,7 +41,7 @@ export function berryCrate(spec, m) {
   const bin = half ? model.child([0, 0, 0], undefined, [1, 1, 0.5]) : model;
   crateShell(bin, m);
   for (const side of [-1, 1]) {
-    for (const y of [0.071, 0.111]) bin.box(m.lip, [0, y, side * 0.286], [0.188, 0.006, 0.014]);
+    for (const y of [0.077, 0.111]) bin.box(m.lip, [0, y, side * 0.286], [0.188, 0.006, 0.014]);
     for (const x of [-0.169, -0.139, -0.109, 0.109, 0.139, 0.169]) {
       bin.box(m.lip, [x, 0.093, side * 0.286], [0.006, 0.052, 0.014]);
     }

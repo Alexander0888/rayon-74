@@ -5,6 +5,8 @@ import { Model, box, rounded } from '../src/features/visit/model.js';
 import { makeCabinet } from '../src/features/visit/carrot/fixtures.js';
 import { prepareRoomRendering, warmRoom } from '../src/features/visit/room/rendering.js';
 import { Panel } from '../src/features/visit/room/visibility.js';
+import { clearance } from '../src/features/visit/mobile/motion.js';
+import { room } from '../src/features/visit/room/plan.js';
 
 function cameraAt(x, y, z) {
   const camera = new THREE.PerspectiveCamera(60, 1.5, .023, 68);
@@ -99,6 +101,43 @@ function setup(n = 4) {
   }
   return { camera, rackModels, scene, corner, material, renderer, draw, dispose, original, frames: () => frames };
 }
+
+test('the hall resolves thin artwork from the aisle without clipping the corners or changing inspection depth', () => {
+  const { camera, scene, renderer, dispose } = setup();
+  const mask = new THREE.MeshBasicMaterial();
+  for (const [width, height, fov] of [[1918, 886, 59], [390, 844, 96], [1280, 800, 67]]) {
+    camera.position.y = 1.57;
+    camera.aspect = width / height;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const projection = camera.projectionMatrix.clone(), inverse = camera.projectionMatrixInverse.clone();
+    scene.onBeforeRender(renderer, scene, camera);
+    const depth = metres => new THREE.Vector3(0, 0, -metres).applyMatrix4(camera.projectionMatrix).z;
+    // Four 24-bit steps or more at the banana display across the citrus aisle.
+    assert.ok((depth(10) - depth(10 - .0008)) * 2 ** 23 >= 4);
+    const corner = new THREE.Vector3(1, 1, -1).applyMatrix4(camera.projectionMatrixInverse);
+    assert.ok(corner.length() <= clearance + 1e-10);
+    scene.onAfterRender(renderer, scene, camera);
+    assert.equal(camera.near, .023);
+    assert.ok(camera.projectionMatrix.equals(projection));
+    assert.ok(camera.projectionMatrixInverse.equals(inverse));
+
+    scene.overrideMaterial = mask;
+    scene.onBeforeRender(renderer, scene, camera);
+    assert.ok(camera.projectionMatrix.equals(projection));
+    scene.onAfterRender(renderer, scene, camera);
+    scene.overrideMaterial = null;
+  }
+  camera.position.y = 36;
+  camera.updateMatrixWorld();
+  scene.onBeforeRender(renderer, scene, camera);
+  assert.ok(camera.near > 1 && camera.near < camera.position.y - room.ceiling);
+  scene.onAfterRender(renderer, scene, camera);
+  assert.equal(camera.near, .023);
+  mask.dispose();
+  dispose();
+});
 
 test('opaque shells share draws, preserve original coordinates and still cast individual shadows', () => {
   const { scene, camera, rackModels, renderer, material, draw, dispose, original, frames } = setup(32);

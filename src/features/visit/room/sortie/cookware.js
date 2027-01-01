@@ -22,8 +22,9 @@ function pans(unit, m) {
     pan.box(m.pack, [0, 1.873, .348], [.043, .052, .006], undefined, 0xc11d22);
     pan.put(skillet, metal, [0, 1.719, .309], undefined, [quarter, 0, 0]);
     pan.put(cylinder, m.satin, [0, 1.72, .32], [.083, .003, .083], [quarter, 0, 0]);
-    pan.box(m.pack, [0, 1.722, .36], [.063, .238, .004], undefined, i % 3 ? 0x262627 : 0xb11c16);
-    pan.box(m.cream, [0, 1.683, .363], [.055, .047, .002]);
+    // The distant cylinder closes the opening at the lip (.309 + .055).
+    pan.box(m.pack, [0, 1.722, .366], [.063, .238, .004], undefined, i % 3 ? 0x262627 : 0xb11c16);
+    pan.box(m.cream, [0, 1.683, .369], [.055, .047, .002]);
     pan.box(m.steel, [0, 1.578, .119], [.017, .041, .206]);
     pan.box(m.iron, [0, 1.478, .215], [.036, .204, .025]);
     pan.put(skillet, metal, [0, 1.274, .187], [.847, .8, .847], [quarter, 0, 0]);
@@ -132,7 +133,7 @@ export function cookware(m) {
 export function accessories(m) {
   const shelf = new Model();
   shelf.box(m.dark, [0, .612, -.306], [2.134, 1.224, .033]);
-  for (const x of [-1.074, 0, 1.074]) shelf.box(m.charcoal, [x, .62, .302], [.025, 1.24, .031]);
+  for (const x of [-1.074, 0, 1.074]) shelf.box(m.charcoal, [x, .62, .302], [.025, 1.24, .035]);
   for (let level = 0; level < 4; level++) {
     const y = .132 + .326 * level;
     shelf.box(m.tile, [0, y - .014, 0], [2.146, .028, .635]);
@@ -183,7 +184,7 @@ export function table(m, boxedPans) {
       const tray = t.child([i * .214, .86, .086]);
       boxed(tray, m, 45, 0, 0, 0, .208, .106, .32, 0x463569);
       for (let j = 0; j < 8; j++) {
-        const stick = tray.child([j % 4 * .048 - .072, .103, j < 4 ? .083 : -.083], [0, 0, (rand() - .5) * .123]);
+        const stick = tray.child([j % 4 * .048 - .072, .103, j < 4 ? .083 : -.083], [0, 0, (rand() - .5) * .036]);
         stick.box(m.wood, [0, .091, 0], [.013, .194, .016]);
         stick.box(m.pack, [0, .191, 0], [.039, .079, .027], undefined, [0x265a9f, 0x25bbb4, 0xd73558][j % 3]);
         stick.box(m.pack, [0, .125, 0], [.039, .019, .026], undefined, 0xb72539);

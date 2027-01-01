@@ -139,7 +139,7 @@ function cards(root, m) {
   tray.box(m.polymer, [0, 0.003, 0], [0.179, 0.006, 0.115], undefined, 0xc49363);
   for (const i of [-1, 1]) {
     tray.box(m.polymer, [0, 0.024, i * 0.055], [0.178, 0.049, 0.005], undefined, 0xae7c4c);
-    tray.box(m.polymer, [i * 0.086, 0.024, 0], [0.006, 0.049, 0.113], undefined, 0xe2b582);
+    tray.box(m.polymer, [i * 0.086, 0.024, 0], [0.006, 0.049, 0.105], undefined, 0xe2b582);
   }
   for (let i = 0; i < 5; i++) {
     const card = tray.child([0.005 * Math.cos(i), 0.008, -0.033 + i * 0.013], [-0.24 + i * 0.07, 0.035 * i, 0]);

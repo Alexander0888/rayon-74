@@ -71,7 +71,7 @@ function containers(m, items, fine) {
     const sides = fine ? 16 : 8;
     shapes[kind] = {
       shell: vessel(fine ? profile : simple, sides),
-      wrap: sleeve(radius + (fine ? .0003 : .0005), ...label, undefined, undefined, 0, sides / 2),
+      wrap: sleeve(radius + (fine ? .0003 : .0009), ...label, undefined, undefined, 0, sides / 2),
     };
   }
   const closure = new THREE.CylinderGeometry(1, 1, 1, fine ? 14 : 7);
@@ -121,8 +121,8 @@ export function drinksCabinet(m, { w }) {
     shell.box(m.lightWood, [x, .242, -.014], [.019, .36, 1.009]);
     shell.put(panes, m.pane, [x, 0, 0], undefined, [0, -halfTurn, 0]);
     shell.rod(m.black, [x, .603, .504], [x, 1.553, .099], .0098);
-    shell.box(m.black, [x, .523, .504], [.02, .171, .02]);
-    shell.box(m.black, [x, 1.004, -.509], [.02, 1.1, .024]);
+    shell.box(m.black, [x, .523, .504], [.018, .171, .02]);
+    shell.box(m.black, [x, 1.004, -.509], [.018, 1.1, .024]);
     shell.box(m.black, [x, 1.549, -.204], [.019, .023, .606]);
   }
   for (const [i, { y, front }] of shelves.entries()) {

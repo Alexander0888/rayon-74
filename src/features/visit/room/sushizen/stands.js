@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Model, box, cylinder, randomSource } from '../../model.js';
+import { Model, box, cylinder, randomSource, printFace } from '../../model.js';
 import { atlasBatch } from '../fourM/surface.js';
 import { bridge, giftLevels, tables, wings, woodLevels } from './layout.js';
 import { riser, riserDepth, riserWidth } from './stock.js';
@@ -69,14 +69,14 @@ export function juiceRack(m) {
   function localTag(x, y, z, id) {
     const tag = model.child([x, y, z]);
     tag.box(m.black, [0, .063, 0], [.158, .126, .004]);
-    tag.put(tile(id), m.print, [0, .063, .0022], [.155, .123, 1]);
+    tag.put(tile(id), m.print, [0, .063, printFace(.004)], [.155, .123, 1]);
     tag.box(m.black, [0, .003, -.0045], [.154, .006, .005]);
   }
   localTag(-.139, top, .119, 4);
   localTag(-.169, deck + board, .122, 5);
   const price = model.child([wings[0].x, 0, wings[0].z], [0, wings[0].yaw, 0]);
   price.box(m.black, [.063, base + .074, .177], [.146, .124, .004]);
-  price.put(tile(6), m.print, [.063, base + .074, .1792], [.144, .122, 1]);
+  price.put(tile(6), m.print, [.063, base + .074, .177 + printFace(.004)], [.144, .122, 1]);
   return model;
 }
 

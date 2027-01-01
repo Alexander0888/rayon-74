@@ -135,6 +135,8 @@ function ink(stock, map, shiny) {
 function net(stock) {
   const mat = stock.material({
     transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, roughness: 0.41,
+    // The bottom threads lie directly on the crate floor.
+    polygonOffset: true, polygonOffsetUnits: -2,
   });
   mat.forceSinglePass = true;
   mat.customProgramCacheKey = () => 'agrumes-net';

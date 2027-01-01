@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cylinder, Model, plane, tau, tubes } from '../../model.js';
+import { cylinder, Model, plane, printFace, tau, tubes } from '../../model.js';
 import { shape } from '../champignons/surface.js';
 import { atlasBatch } from '../fourM/surface.js';
 import { baskets } from '../tropical/layout.js';
@@ -99,7 +99,7 @@ export function floorDetails(fixtures, hardware, fruit) {
       const size = pack ? 0.102 : 0.094;
       slate.box(hardware.dark, [0, 0, 0.005], [0.141, size, 0.005]);
       const print = atlasBatch();
-      print.put(slate, plane, fruit.ink, pack ? 16 : 19, [0, 0, 0.0077], [0.14, size - 0.001, 1]);
+      print.put(slate, plane, fruit.ink, pack ? 16 : 19, [0, 0, 0.005 + printFace(0.005)], [0.14, size - 0.001, 1]);
       print.finish();
     }
     node.add(root.finish('Pied et pince de la corbeille', false));

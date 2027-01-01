@@ -1,4 +1,4 @@
-import { Model, cylinder, plane } from '../../../model.js';
+import { Model, cylinder, plane, printFace } from '../../../model.js';
 import { heatedShelves } from '../shelves.js';
 
 const halfTurn=Math.PI/2;
@@ -62,7 +62,7 @@ function walls(model,m,{w,d,height}) {
       const post=frame.child([x,mid,z*(d/2-.019)]);
       post.box(steel,[0,0,0],[.035,h,.036]);
       post.box(steel,[side*.016,0,z*.018],[.002,h,.002]);
-      post.box(m.charcoal,[-side*.016,0,z*.016],[.002,h,.004]);
+      post.box(m.charcoal,[-side*.016,0,z*.017],[.002,h,.004]);
     }
     glass.box(m.heatedGlass,[side*(w/2-.019),mid,0],[.008,h-.004,d-.071]);
     frame.box(steel,[x,top-.021,0],[.036,.042,d-.076]);
@@ -97,7 +97,7 @@ function deck(model,m,unit,i) {
   hardware.box(steel,[0,-.010,.0209],[w-.081,.033,.0015],undefined,0xbbb6ac);
   for(const h of [-.034,.014]){
     hardware.box(steel,[0,h,.021],[w-.066,.003,.004]);
-    hardware.box(m.satin,[0,h+.001,.022],[w-.071,.001,.003]);
+    hardware.box(m.satin,[0,h+.0015,.022],[w-.071,.001,.003]);
   }
   for(const x of [-.663,-.224,.224,.663]){
     hardware.box(steel,[x,-.008,.024],[.013,.019,.008]);
@@ -114,7 +114,7 @@ function deck(model,m,unit,i) {
   if(i===3) {
     const note=shelf.part('emporter-saucisse').child([.565,.017,.016],[-.22,0,0]);
     note.box(m.frame,[0,.053,0],[.152,.106,.004]);
-    note.put(plane,m.sausage,[0,.053,.0021],[.151,.104,1]);
+    note.put(plane,m.sausage,[0,.053,printFace(.004)],[.151,.104,1]);
     for(const x of [-.051,.051])note.box(steel,[x,.005,.0025],[.01,.011,.003]);
   }
 }

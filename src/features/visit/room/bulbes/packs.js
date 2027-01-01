@@ -125,7 +125,10 @@ function paperBag(tile) {
     return [x, y, z, u, v, 1 - 0.13 * e + 0.048 * sin(v * 14 + tile + s * 2)];
   }
   function base(u, v) {
-    return [(u - 0.5) * 0.91, max(0, 1 - 4.3 * v) ** 2 * 0.536, (v - 0.5) * 0.956, u, v, 0.71];
+    // Only the single-layer family bags expose the crate through the
+    // window. Curve the paper inside, keeping the folded edges seated.
+    const fold = large ? 0.005 * sin(PI * u) : 0;
+    return [(u - 0.5) * 0.91, max(0, 1 - 4.3 * v) ** 2 * 0.536 + fold, (v - 0.5) * 0.956, u, v, 0.71];
   }
   const gusset = (u, v) => sin(PI * u) * (0.024 + 0.064 * v ** 9 + 0.05 * (1 - v) ** 4);
   const sleeve = print('Sac en papier • ' + sacks[tile], (add, far) => {

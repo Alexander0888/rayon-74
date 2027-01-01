@@ -87,9 +87,9 @@ function booth(m, place, overhead) {
 function fishIsland(m) {
   const counter = new Model();
   counter.box(m.frame, [0, 0.062, 0], [7.36, 0.124, 1.34]);
-  counter.box(m.wood, [0, 0.352, 0], [7.45, 0.49, 1.38]);
+  counter.box(m.wood, [0, 0.352, 0], [7.446, 0.49, 1.376]);
   counter.box(m.satin, [0, 0.62, 0], [7.45, 0.058, 1.38]);
-  counter.box(m.frame, [0, 0.81, 0], [7.45, 0.366, 0.099]);
+  counter.box(m.frame, [0, 0.81, 0], [7.446, 0.366, 0.099]);
   counter.box(m.frame, [0, 1.032, 0], [7.46, 0.087, 0.27]);
   for (const s of [-1, 1]) {
     const half = counter.child([0, 0, 0], [0, s < 0 ? Math.PI : 0, 0]);
@@ -125,7 +125,7 @@ function fishAndDeli(m, place) {
   }
   for (const x of [-2.77, 0, 2.77]) {
     fish.box(m.led, [x, 1.511, 0.25], [2.752, 0.02, 0.034]);
-    fish.box(m.satin, [x + 1.356, 1.278, 0.25], [0.022, 0.464, 0.034]);
+    fish.box(m.satin, [x + 1.356, 1.278, 0.25], [0.022, 0.464, 0.036]);
   }
   m.letters(fish, 'POISSONNERIE', [0, 2.691, -0.469], 3.25, 0.49);
   place('poissonnerie', fish, { x: room.fishWall + 0.74, z: room.north + 0.22, yaw: quarter }, 8.5, 1.27, 1.55, { fixed: true });

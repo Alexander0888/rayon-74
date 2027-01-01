@@ -1,4 +1,4 @@
-import { cylinder, plane, tau } from '../../model.js';
+import { cylinder, plane, tau, printFace } from '../../model.js';
 import { shape } from '../champignons/surface.js';
 import { slip } from './print.js';
 
@@ -35,7 +35,7 @@ function slate(p, m, index, tilt = -.18) {
   p.box(m.iron, [0, -.017, .004], [.019, .036, .006]);
   const facing = p.child([0, -.043, .016], [tilt, 0, 0]);
   facing.box(m.frame, [0, 0, 0], [.126, .083, .005]);
-  slip(facing, m, index, [0, 0, .0026], .124, .081);
+  slip(facing, m, index, [0, 0, printFace(.005)], .124, .081);
 }
 
 export function pineDisplay(deck, m) {
@@ -51,7 +51,7 @@ export function pineDisplay(deck, m) {
   const left = clip.child([-.738, .091, .405], [-.954, 0, 0]);
   left.box(m.iron, [0, 0, -.0065], [.03, .024, .008]);
   left.box(m.frame, [0, 0, 0], [.126, .083, .005]);
-  slip(left, m, 3, [0, 0, .0026], .124, .081);
+  slip(left, m, 3, [0, 0, printFace(.005)], .124, .081);
 }
 
 export function spareCrate(base, m) {

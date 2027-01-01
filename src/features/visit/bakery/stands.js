@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeBlankPartition } from '../carrot/fixtures.js';
 import { atlasUV, box, Model, plane } from '../model.js';
 import { paintedTexture } from '../texture.js';
-import { caseEnds, coldShelves, counterShelfY, shelfBack } from './layout.js';
+import { caseEnds, coldShelves, counterMatThickness, counterShelfY, shelfBack } from './layout.js';
 
 export function caseMaterials(m, textures) {
   const perforation = (name, slots) => {
@@ -182,7 +182,10 @@ export function makePastryCase(m, materials, stand, refrigerated, bakery = false
     model.put(atlasUV(plane.clone(), 7, 4, 2, 0.027, 0.035), m.material({ map: m.textures['bakery-labels'], roughness: 0.78 }),
       [0.42, line ? line.shelves[3].y - 0.016 : 1.333, 0.145], [0.074, 0.048, 1], [-0.21, 0, 0]);
   } else {
-    band(bakery ? materials.finish : materials.tray, 0.576, counterShelfY - 0.576, shelfBack, rim - 0.020, 0.008, true);
+    // Keep the product seats at counterShelfY. Only the pastry counter
+    // has individual mats between the deck and the goods.
+    const deckTop = counterShelfY - (bakery ? 0 : counterMatThickness);
+    band(bakery ? materials.finish : materials.tray, 0.576, deckTop - 0.576, shelfBack, rim - 0.020, 0.008, true);
     band(materials.metal, 0.585, 0.024, rim - 0.061, rim - 0.011);
     band(materials.glass, 0.610, 0.557, rim - 0.012, rim - 0.005, 0.004);
     band(materials.edge, 1.160, 0.008, rim - 0.016, rim - 0.003, 0.004);

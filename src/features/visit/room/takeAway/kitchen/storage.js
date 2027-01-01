@@ -66,9 +66,9 @@ export function carton(model, m, x, y, z, w, h, d, open = false) {
   if (open) {
     for (const s of [-1, 1]) {
       box.box(m.polymer, [0, h / 2, s * (d / 2 - 0.003)], [w, h, 0.006], undefined, kraft);
-      box.box(m.polymer, [s * (w / 2 - 0.003), h / 2, 0], [0.006, h, d - 0.01], undefined, 0xc99364);
+      box.box(m.polymer, [s * (w / 2 - 0.003), h / 2, 0], [0.006, h, d - 0.012], undefined, 0xc99364);
     }
-    box.box(m.polymer, [0, 0.004, 0], [w, 0.008, d], undefined, 0x765136);
+    box.box(m.polymer, [0, 0.004, 0], [w - 0.012, 0.008, d - 0.012], undefined, 0x765136);
   } else {
     box.put(bevel, m.polymer, [0, h / 2, 0], [w, h, d], undefined, kraft);
     box.put(soft, m.polymer, [0, h, d * 0.125], [w * 0.95, 0.002, 0.042], undefined, 0xc19668);

@@ -23,7 +23,14 @@ export function biancaBase(g,layout) {
   const ceiling=drape(g), point=new Vector3();
   for(let i=0;i<position.count;i++){
     point.fromBufferAttribute(position,i).multiplyScalar(1000);
-    if(i>=floor)point.y=Math.max(8.45,Math.min(point.y,ceiling(point)-.42));
+    if(i>=floor){
+      // Compress the last half millimetre smoothly. Clamping every leaf
+      // to the same plane left overlapping patches under the toppings.
+      const limit=ceiling(point)-.42;
+      const excess=point.y-(limit-.5);
+      if(excess>0)point.y=limit-.5/(1+excess/.5);
+      point.y=Math.max(8.45,point.y);
+    }
     g.positions.push(point.x,point.y,point.z);
     g.colors.push(color.getX(i),color.getY(i),color.getZ(i));
     g.detail.push(salad.getX(i),salad.getY(i),salad.getZ(i),1);

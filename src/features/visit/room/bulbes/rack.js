@@ -1,5 +1,5 @@
 import { Box3, Vector3 } from 'three';
-import { Model, cylinder } from '../../model.js';
+import { Model, cylinder, printFace } from '../../model.js';
 import { addRackPart } from '../openRack.js';
 import { assembly } from '../../equipment/geometry.js';
 import { crateSize } from '../../carrot/layout.js';
@@ -27,7 +27,7 @@ function card(model, m, type, position, rotation) {
   const size = [0.143, h, 0.0045];
   clip.box(m.lip, [0, 0, 0], size);
   clip.box(m.lip, [0, -0.008, -0.006], [0.028, 0.035, 0.01]);
-  clip.put(sign(type), m.chalk, [0, 0, 0.0024], [0.141, h - 0.002, 1]);
+  clip.put(sign(type), m.chalk, [0, 0, printFace(size[2])], [0.141, h - 0.002, 1]);
   // The back corner depends on both the printed format and the clip's actual tilt.
   return new Box3().setFromCenterAndSize(new Vector3(), new Vector3(...size)).applyMatrix4(clip.matrix);
 }
@@ -41,7 +41,7 @@ function plasticFrame(m, half) {
   crateShell(shell.child([0, 0, 0], undefined, [0.986, 1, 0.993]), m);
   for (const side of [-1, 1]) {
     const z = side * 0.287;
-    shell.box(m.base, [side * 0.118, 0.061, side * 0.294], [0.071, 0.02, 0.006]);
+    shell.box(m.base, [side * 0.118, 0.061, side * 0.293], [0.071, 0.02, 0.006]);
     shell.box(m.lip, [0, 0.112, z], [0.19, 0.008, 0.01]);
     for (const s of [-1, 1]) {
       shell.box(m.lip, [s * 0.077, 0.089, z], [0.006, 0.052, 0.008], [0, 0, -s * 0.464]);

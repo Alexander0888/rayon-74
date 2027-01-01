@@ -175,7 +175,8 @@ function detailMaps(stock, textures) {
     tape: stock.material({ map: textures.strip, roughness: 0.49, color: 0xe9e8e5 }),
     vents: stock.material({ map: vents, metalness: 0.33, roughness: 0.48, bumpMap: vents, bumpScale: 0.0018 }),
     back: stock.material({ map: punched, roughness: 0.78 }),
-    contact(model, x, y, z, w, d) { model.put(plane, shadow, [x, y + 0.001, z], [w, d, 1], [-Math.PI / 2, 0, 0]); },
+    // The front vent is already 1 mm above the lowest deck.
+    contact(model, x, y, z, w, d) { model.put(plane, shadow, [x, y + 0.0018, z], [w, d, 1], [-Math.PI / 2, 0, 0]); },
   };
 }
 

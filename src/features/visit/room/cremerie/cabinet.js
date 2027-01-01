@@ -75,8 +75,8 @@ function doors(bay, m) {
     for (const edge of sides) {
       const x = edge * (bayWidth / 4 - 0.005);
       leaf.box(m.chrome, [x, 0, 0], [0.008, 1.772, 0.014]);
-      leaf.box(m.aluminium, [x - edge * 0.004, 0, 0.006], [0.0013, 1.769, 0.002]);
-      leaf.box(m.black, [0, edge * 0.882, 0], [0.62, 0.008, 0.014]);
+      leaf.box(m.aluminium, [x - edge * 0.004, 0, 0.007], [0.0013, 1.769, 0.002]);
+      leaf.box(m.black, [0, edge * 0.882, 0], [bayWidth / 2 - 0.018, 0.008, 0.014]);
       leaf.box(m.steel, [s * 0.281, edge * 0.874, 0.001], [0.036, 0.01, 0.02]);
     }
     // The long handles are clear, with two small blocks bonded to the door.
@@ -119,8 +119,8 @@ function shelves(bay, m, index) {
     deck.box(m.black, [0, -0.011, -depth / 2], [width, 0.022, depth]);
     deck.box(m.shelfMetal, [0, -0.018, 0.004], [width, 0.034, 0.009]);
     deck.box(m.chrome, [0, -0.018, 0.014], [width, 0.032, 0.002]);
-    deck.box(m.aluminium, [0, -0.003, 0.008], [width, 0.003, 0.003]);
-    deck.box(m.aluminium, [0, -0.034, 0.008], [width, 0.002, 0.003]);
+    deck.box(m.aluminium, [0, -0.003, 0.008], [width - 0.002, 0.003, 0.003]);
+    deck.box(m.aluminium, [0, -0.035, 0.008], [width - 0.002, 0.002, 0.003]);
     if (tier < 6) {
       for (const s of sides) {
         const x = s * 0.609;

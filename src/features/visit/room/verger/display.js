@@ -1,4 +1,4 @@
-import { Model, randomSource } from '../../model.js';
+import { Model, randomSource, printFace } from '../../model.js';
 import { crateShell } from '../../carrot/crates.js';
 import { shape } from '../champignons/surface.js';
 import { positions } from './layout.js';
@@ -23,7 +23,7 @@ function priceClip(model, m, spec, rand) {
   const tag = post.child([0, 0.272, 0.051], [-0.89 + rand() * 0.119, rand() * 0.112 - 0.056, rand() * 0.09 - 0.045]);
   tag.box(m.base, [0, 0, 0], [0.147, h, 0.005]);
   tag.box(m.plastic, [0, -0.012, -0.007], [0.03, 0.037, 0.011]);
-  tag.put(slates[index], m.paper, [0, 0, 0.0028], [0.143, h - 0.003, 1]);
+  tag.put(slates[index], m.paper, [0, 0, printFace(0.005)], [0.143, h - 0.003, 1]);
 }
 
 function shell(model, m, half) {

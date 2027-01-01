@@ -111,7 +111,10 @@ export function mould(seed, coarse = false) {
       const i = top ? profile.length-1 : 0;
       const row = profile[i], [h,,, ,dx=0,dz=0] = row;
       const start = ring(row,i);
-      const c = part.vertex(transform,x+dx,y+h,z+dz,color,row[2]??1,kind);
+      // A moulded PET base rests on its perimeter, with a shallow recess
+      // above the shelf. Keep the original rim vertices for stacking.
+      const recess = !top && (kind===pet.wall || kind===pet.film) && y+h===0 ? .35 : 0;
+      const c = part.vertex(transform,x+dx,y+h+recess,z+dz,color,row[2]??1,kind);
       for (let j=0; j<n; j++) {
         const a=start+j, b=start+(j+1)%n;
         if (top) part.index.push(c,b,a);

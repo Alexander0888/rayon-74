@@ -1,4 +1,4 @@
-import { atlasUV, lathe, Model, randomSource, ring, tau, tubes } from '../../model.js';
+import { atlasUV, lathe, Model, randomSource, ring, tau, tubes, printFace } from '../../model.js';
 import { bud, patch, twig, variation } from '../choux/surfaces.js';
 import { panel } from './materials.js';
 
@@ -112,7 +112,7 @@ function slate(p, m, h, tile, back) {
   p.box(m.lip, [0, h + 0.074, z], [0.021, 0.024, 0.039]);
   const clip = p.child([0, h + 0.086, z + (back ? 0.015 : -0.013)], [-0.532, 0, 0]);
   clip.box(m.lip, [0, 0, 0], [0.147, 0.099, 0.008]);
-  clip.put(panel(tile), m.paper, [0, 0, 0.0042], [0.143, 0.096, 1]);
+  clip.put(panel(tile), m.paper, [0, 0, printFace(0.008)], [0.143, 0.096, 1]);
 }
 
 export function vegetableBaskets(m, materials, tomatoes) {

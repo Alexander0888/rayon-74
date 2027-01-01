@@ -6,7 +6,7 @@ function carton(g,type) {
   const cap=tomato?0x0f5b39:0x181616;
   g.slab(0,0,0,70,173,70,3,top,skin.paper,.015);
   for(let i=0;i<4;i++)g.at([0,0,0],[0,i*Math.PI/2,0],()=>{
-    g.face(i===0||i===2?type:'ticket',0,4,35.15,66,167);
+    g.face(i===0||i===2?type:'ticket',0,4,35.8,66,167);
   });
   for(const sign of [-1,1]) {
     const z=sign*35;
@@ -63,7 +63,9 @@ function triangle(g,type) {
   const color=boxed?0xf49622:0xffffff;
   function wedge(a,b,f,r,y,h,dye,kind) {
     g.patch([[a,y,f],[b,y,f],[b,y+h,r],[a,y+h,r]],dye,kind===skin.paper?pet.film:kind);
-    g.patch([[a,y,r],[b,y,r],[b,y,f],[a,y,f]],dye,kind);
+    // The folded edge touches the deck. Its inner liner sits above it.
+    const base=kind===skin.food?y:y+.25;
+    g.patch([[a,base,r],[b,base,r],[b,base,f],[a,base,f]],dye,kind);
     g.patch([[a,y,r],[b,y,r],[b,y+h,r],[a,y+h,r]],dye,kind);
     for(const q of [a,b])g.patch([[q,y,f],[q,y,r],[q,y+h,r],[q,y+.05,f-.05]],dye,kind);
   }

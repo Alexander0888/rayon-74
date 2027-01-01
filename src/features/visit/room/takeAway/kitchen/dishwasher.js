@@ -86,7 +86,7 @@ export function serviceFridge(model, m, { w, d }, top) {
   base.box(m.inox, [0, 0.483, -0.041], [w, 0.77, d - 0.082]);
   base.put(bevel, m.inox, [0, top - 0.023, 0], [w, 0.046, d]);
   const door = base.child([0, 0, d / 2 - 0.021]);
-  door.box(m.dark, [0, 0.473, -0.038], [w - 0.021, 0.752, 0.05]);
+  door.box(m.dark, [0, 0.473, -0.038], [w - 0.025, 0.752, 0.05]);
   door.put(bevel, m.inox, [0, 0.572, 0], [w - 0.021, 0.518, 0.032]);
   door.box(m.etched, [0, 0.842, -0.008], [w - 0.022, 0.029, 0.018]);
   door.put(bevel, m.trim, [0, 0.829, 0.014], [w - 0.067, 0.014, 0.01]);

@@ -106,7 +106,7 @@ export function bookTable(m) {
           const count = 2 + i % 4;
           for (let n = 0; n < count; n++) {
             const base = y + .031 * n;
-            face.box(m.cream, [x + .063, base + .015, .351], [.186, .03, .248]);
+            face.box(m.cream, [x + .063, base + .015, .351], [.184, .03, .248]);
             face.box(m.pack, [x + .063, base + .03, .351], [.186, .002, .25], undefined, spines[book % 8]);
           }
           m.decal(face, book, [x + .063, y + .031 * count + .001, .351], .186, .249, [-quarter, 0, 0]);

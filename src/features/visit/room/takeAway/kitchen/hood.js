@@ -112,13 +112,13 @@ export function canopy(m, { origin, hood, units }, ceiling) {
     const edge = s * (depth / 2 - 0.015);
     body.put(bevel, m.trim, [0, -0.012, edge], [width, 0.029, 0.03]);
     body.put(bevel, m.trim, [s * (half - 0.012), -0.013, 0], [0.024, 0.027, depth]);
-    body.box(m.etched, [s * (half - 0.001), 0.25, 0], [0.002, 0.013, depth]);
+    body.box(m.etched, [s * half, 0.25, 0], [0.002, 0.013, depth - 0.002]);
     const arc = shape
       .getPoints(24)
       .slice(2, -1)
       .map((p) => [p.x, p.y - 0.007, edge + s * 0.0085]);
     line(body, m.trim, 0.006, arc);
-    body.box(m.polished, [0, 0.059, edge + s * 0.014], [width, 0.009, 0.002]);
+    body.box(m.polished, [0, 0.059, edge + s * 0.015], [width - 0.002, 0.009, 0.002]);
     for (const end of [-1, 1]) {
       const x = center + s * (half - 0.117),
         z = -(front + rear) / 2 + end * (depth / 2 - 0.073);

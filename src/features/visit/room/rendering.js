@@ -3,6 +3,18 @@ import { DataTexture, PerspectiveCamera, Vector4 } from 'three';
 import { createCrateBatches } from './crateBatches.js';
 import { roomVisibility } from './visibility.js';
 import { skipDarkLights } from './localLights.js';
+import { clearance } from '../mobile/motion.js';
+import { room } from './plan.js';
+
+// Depth resolution degrades with distance squared. Fit the *corners* of
+// the near plane inside the visitor's clearance, even in landscape. The
+// map and high flyovers can use the empty space above the ceiling too.
+function roomNear(camera) {
+  const m = camera.projectionMatrix.elements;
+  const corner = Math.hypot(1, 1 / m[0], 1 / m[5]);
+  const radius = Math.max(clearance, (camera.position.y - room.ceiling) * .5);
+  return radius / corner;
+}
 
 // Install after restoring the layout. Both the interactive camera and the
 // benchmark (including its auxiliary views) use this same scene.
@@ -13,13 +25,29 @@ export function prepareRoomRendering(renderer, scene, department) {
   const visibility = roomVisibility(department, batches);
   const restoreLights = skipDarkLights(scene);
   const before = scene.onBeforeRender, after = scene.onAfterRender;
+  let previousNear;
   scene.onBeforeRender = function (renderer, world, camera, target) {
     before.call(this, renderer, world, camera, target);
+    // Only the hall colour pass. Picking, macro cameras and the depth
+    // mask used for inspection transitions share the original projection.
+    if (!world.overrideMaterial && camera.isPerspectiveCamera && !camera.isArrayCamera) {
+      const near = roomNear(camera);
+      if (near > camera.near && near < camera.far) {
+        previousNear = camera.near;
+        camera.near = near;
+        camera.updateProjectionMatrix();
+      }
+    }
     visibility.begin(camera, world.overrideMaterial);
   };
-  scene.onAfterRender = function (...args) {
+  scene.onAfterRender = function (renderer, world, camera) {
     visibility.end();
-    after.apply(this, args);
+    if (previousNear !== undefined) {
+      camera.near = previousNear;
+      camera.updateProjectionMatrix();
+      previousNear = undefined;
+    }
+    after.apply(this, arguments);
   };
   return () => {
     scene.onBeforeRender = before;

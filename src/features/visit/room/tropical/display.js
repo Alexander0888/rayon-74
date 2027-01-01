@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Model, randomSource, rounded } from '../../model.js';
+import { Model, randomSource, rounded, printFace } from '../../model.js';
 import { loadDisplayTextures } from '../../texture.js';
 import { crateShell } from '../../carrot/crates.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
@@ -32,7 +32,7 @@ function slate(model, m, type, x, z, y = 0.262) {
   const sign = base.child([0, y - 0.13, 0.008], [-0.827, -0.025, 0.017]);
   sign.box(m.charcoal, [0, 0, 0], [0.149, height, 0.005]);
   sign.box(m.frame, [0, -0.013, -0.006], [0.023, 0.044, 0.011]);
-  sign.put(panel(type), m.print, [0, 0, 0.0026], [0.146, height - 0.003, 1]);
+  sign.put(panel(type), m.print, [0, 0, printFace(0.005)], [0.146, height - 0.003, 1]);
 }
 
 export function tropicalCrate(index, m, orchard) {
@@ -119,14 +119,16 @@ export function bananaDisplay(m, single) {
   for (const spec of mats) {
     if (single && single !== spec.type) continue;
     const model = new Model();
-    model.box(m.charcoal, [0, 0.067, 0], [0.596, 0.098, 1.185]);
-    model.put(rounded, m.blue, [0, 0.121, 0], [0.596, 0.021, 1.189]);
+    // Recess the support at the sides and below the contact map. The
+    // fruit and the top surface stay at their original seating height.
+    model.box(m.charcoal, [0, 0.067, 0], [0.593, 0.098, 1.185]);
+    model.put(rounded, m.blue, [0, foamTop - printFace(0.021), 0], [0.596, 0.021, 1.189]);
     const hands = bananaMat(spec, m);
     model.put(foam, m.bananaFoam(spec.type, foamContact(hands, m.produce)), [0, 0, 0]);
     const upright = model.child([0, 0.243, -0.617], [-0.447, 0, 0]);
     upright.put(rounded, m.blue, [0, 0, 0], [0.594, 0.263, 0.024]);
-    upright.put(panel('blue'), m.print, [0, 0, 0.0121], [0.575, 0.254, 1]);
-    upright.put(logo, m.print, [0.188, 0.008, 0.0123], undefined, [Math.PI / 2, 0, 0]);
+    upright.put(panel('blue'), m.print, [0, 0, printFace(0.024)], [0.575, 0.254, 1]);
+    upright.put(logo, m.print, [0.188, 0.008, printFace(0.024)], undefined, [Math.PI / 2, 0, 0]);
     slate(model, m, spec.type, spec.type === 'bananaBio' ? -0.184 : 0.198, -0.549, 0.377);
     const pad = model.finish(spec.type + '-support');
     hands.position.y = foamTop;

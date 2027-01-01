@@ -1,4 +1,4 @@
-import { Model, plane, randomSource } from '../../model.js';
+import { Model, plane, randomSource, printFace } from '../../model.js';
 import { crateShell } from '../../carrot/crates.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { positions, halfCrate } from './layout.js';
@@ -26,7 +26,7 @@ function priceClip(crate, paint, m, { type, half }, rand) {
   const clip = crate.child([x, y, z + 0.013], [-0.89 + 0.074 * rand(), 0.07 * rand() - 0.035, 0]);
   clip.box(m.frame, [0, 0, 0], [0.148, h, 0.006]);
   clip.box(m.frame, [0, -0.018, -0.005], [0.026, 0.043, 0.009]);
-  paint.slate(clip, plane, cards.indexOf(type), [0, 0, 0.0032], [0.143, h - 0.005, 1]);
+  paint.slate(clip, plane, cards.indexOf(type), [0, 0, printFace(0.006)], [0.143, h - 0.005, 1]);
 }
 
 function crateFrame(crate, orchard, paint, half) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Model, plane } from '../model.js';
+import { decalOffset, Model, plane } from '../model.js';
 import { paintedTexture } from '../texture.js';
 
 // Draw the lettering on transparent acrylic. Reuse the same map on repeated signs.
@@ -65,6 +65,7 @@ export function roomMaterials(m, cart) {
     ctx.moveTo(269, 104); ctx.lineTo(246, 134); ctx.lineTo(229, 136);
     ctx.stroke();
   }, 1.55);
+  Object.assign(exit, decalOffset);
   const wood = m.material({ map: m.textures['carrot-stand-oak'], roughness: 0.55, color: 0xf4e3c9 });
   const led = m.material({ color: 0xfff9ee, emissive: 0xfff7e4, emissiveIntensity: 5.2 });
   const cool = m.material({ color: 0xe5f6ff, emissive: 0xc7e7ff, emissiveIntensity: 2.2 });

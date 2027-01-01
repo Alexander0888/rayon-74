@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Model, box, cylinder, tubes } from '../../model.js';
+import { Model, box, cylinder, tubes, printFace } from '../../model.js';
 import { tile } from './shapes.js';
 
 // The small hand baskets sit on a steel dolly. The tall tapered stack has
@@ -135,7 +135,7 @@ export function baskets(m, tall) {
     const item = model.child([0, cfg.y + i * step, 0]);
     item.put(shell, m.perforated, [0, 0, 0]);
     // Only the two ends of the nested stack expose the perforated bottom.
-    if (!i || i === count - 1) item.put(floor, m.perforated, [0, 0, 0]);
+    if (!i || i === count - 1) item.put(floor, m.perforated, [0, .001, 0]);
     item.put(rim, m.plastic, [0, h, 0], undefined, undefined, i === count - 1 ? 0xffffff : 0xd4d4d4);
     if (i > 0) for (const s of [-1, 1]) {
       const x = s * (cfg.w / 2 - .007);
@@ -144,7 +144,7 @@ export function baskets(m, tall) {
     }
     if (!tall) {
       item.box(m.plastic, [0, h - .019, d / 2 - .002], [.264, .032, .005]);
-      if (i === 0 || i >= count - 3) item.put(tile(i === count - 3 ? 38 : 37), m.print, [0, h - .019, d / 2 + .0007], [.221, .029, 1]);
+      if (i === 0 || i >= count - 3) item.put(tile(i === count - 3 ? 38 : 37), m.print, [0, h - .019, d / 2 - .002 + printFace(.005)], [.221, .029, 1]);
     }
   }
   return model;

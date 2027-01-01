@@ -51,7 +51,7 @@ function bottles(ledge, m) {
   orange.put(silhouette, m.polymer, [0, 0, 0], undefined, undefined, 0xe5ae34);
   orange.put(silhouette, m.pane, [0, 0.001, 0], [1.035, 1, 1.035]);
   orange.put(cylinder, m.trim, [0, 0.218, 0], [0.024, 0.018, 0.024], undefined, 0xd8c077);
-  orange.put(cylinder, m.polymer, [0, 0.053, 0], [0.044, 0.012, 0.044], undefined, 0x80a733);
+  orange.put(cylinder, m.polymer, [0, 0.052, 0], [0.044, 0.011, 0.044], undefined, 0x80a733);
   const juice = m.make('jus-atelier', 320, 114, (c, w, h) => {
     c.fillStyle = '#fcf4dd';
     c.fillRect(0, 0, w, h);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { plane } from '../../model.js';
+import { decalOffset, plane } from '../../model.js';
 import { loadDisplayTextures } from '../../texture.js';
 import { atlasBatch, mapped } from '../fourM/surface.js';
 
@@ -43,10 +43,10 @@ export async function exitMaterials(stock, m, renderer, signal) {
   const maps = await loadDisplayTextures(stock, urls, renderer.capabilities.getMaxAnisotropy(), signal, 'sortie-');
   if (!maps) return null;
   const map = maps.impressions;
-  const paper = mapped(stock, map, 8, 8, { inset: .018, light: .515, response: .386 });
+  const paper = mapped(stock, map, 8, 8, { inset: .018, light: .515, response: .386, ...decalOffset });
   const sheets = new Map();
   const backlit = stock.material({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 1.09,
-    color: 0x292929, roughness: .31, toneMapped: false });
+    color: 0x292929, roughness: .31, toneMapped: false, ...decalOffset });
   const foil = brushed(stock, 0xffffff);
   const steel = brushed(stock, 0xb3b3af);
   const film = stock.material({ color: 0xfffdf3, transparent: true, depthWrite: false, roughness: .22,

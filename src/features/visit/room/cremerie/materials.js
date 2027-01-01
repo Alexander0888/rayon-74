@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { decalOffset } from '../../model.js';
 import { loadDisplayTextures, paintedTexture } from '../../texture.js';
 import { mapped } from '../fourM/surface.js';
 import { room } from '../plan.js';
@@ -94,7 +95,8 @@ export async function dairyMaterials(stock, cold, renderer, signal) {
     const map = paintedTexture(w, h, draw);
     map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     stock.textures['cremerie-' + name] = map;
-    return stock.material({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.61 });
+    return stock.material({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.61,
+      ...decalOffset });
   }
   const sign = print('sign', 1536, 384, (ctx, w, h) => {
     const gradient = ctx.createRadialGradient(w * 0.67, h, 0, w * 0.62, h, w * 0.7);

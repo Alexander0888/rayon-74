@@ -1,4 +1,4 @@
-import { Model, randomSource } from '../../model.js';
+import { Model, randomSource, printFace } from '../../model.js';
 import { crateShell } from '../../carrot/crates.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { finishDisplay } from '../champignons/surface.js';
@@ -33,7 +33,7 @@ function clip(crate, m, tile, x, z, random) {
   const holder = frame(card, m.frame);
   holder.box(m.lip, [0, 0, 0], [w, h, 0.006]);
   holder.box(m.base, [0, -0.004, -0.009], [0.025, 0.031, 0.017]);
-  card.put(panel(tile), m.paper, [0, 0, 0.0033], [w - 0.003, h - 0.003, 1]);
+  card.put(panel(tile), m.paper, [0, 0, printFace(0.006)], [w - 0.003, h - 0.003, 1]);
 }
 
 function vegetableCrate(spec, m, index) {

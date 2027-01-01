@@ -49,6 +49,7 @@ export const coldShelves = [
   { y: 1.323, front: 0.138 },
 ];
 export const counterShelfY = 0.614;
+export const counterMatThickness = 0.003;
 export const shelfBack = -0.482;
 
 export function caseEnds(stand, z) {

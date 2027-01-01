@@ -91,7 +91,8 @@ function ceiling(m) {
   for (let i = Math.ceil((bounds.left + 0.28) / 2.4); i <= 8; i++) {
     const angle = i < -3 ? extension : random;
     const x = i * 2.4 - 0.28;
-    rig.box(m.frame, [x, h - 0.021, center.z], [0.052, 0.044, run]);
+    // The track meets the underside of the ceiling tiles at h - 0.5 mm.
+    rig.box(m.frame, [x, h - 0.02175, center.z], [0.052, 0.0425, run]);
     for (let j = -2; j < 12; j++) {
       const z = j * 1.8 - 0.48;
       const bracket = rig.child([x, h - 0.03, z]);
@@ -107,7 +108,7 @@ function ceiling(m) {
   }
   for (const z of [1.17, 5.97, 10.77, 15.57, 20.37]) {
     rig.box(m.satin, [center.x, h - 0.015, z], [span, 0.048, 0.046]);
-    rig.box(m.led, [center.x, h - 0.041, z], [span, 0.009, 0.014]);
+    rig.box(m.led, [center.x, h - 0.04225, z], [span, 0.0065, 0.014]);
   }
   const x = room.lane;
   for (const z of [room.face + 1.8, room.appleFace + 1.74]) {

@@ -192,6 +192,25 @@ test('each mat has varied hands and stays on its own side at both detail levels'
   }
 });
 
+test('both banana boards, their prices and the foam clear their backing from the far aisle', () => {
+  group.updateMatrixWorld(true);
+  for (const [side, pad] of pads.entries()) {
+    for (const [name, material] of [['blue', m.blue], [mats[side].type, m.charcoal], ['Mousse bleue', m.blue]]) {
+      const [print] = named(pad, name);
+      const backing = pad.children.find(mesh => mesh.material === material);
+      const matrix = new THREE.Matrix4();
+      print.getMatrixAt(0, matrix);
+      matrix.premultiply(print.matrixWorld);
+      print.geometry.computeBoundingBox();
+      const point = print.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(matrix);
+      const normal = new THREE.Vector3().fromBufferAttribute(print.geometry.attributes.normal, 0)
+        .transformDirection(matrix);
+      const [hit] = new THREE.Raycaster(point, normal.negate()).intersectObject(backing, false);
+      assert.ok(hit && hit.distance >= .00075 && hit.distance < .001, name);
+    }
+  }
+});
+
 test('all loose banana hands rest on the foam across multiple fingers at both viewing distances', () => {
   group.updateMatrixWorld(true);
   const p = new THREE.Vector3(),

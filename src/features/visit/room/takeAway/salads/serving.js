@@ -69,7 +69,9 @@ export class Serving extends FoodGeometry {
     const c=cos(angle),s=sin(angle),phase=this.rand()*tau;
     this.patch(cols,rows,(u,v,i,j)=>{
       const a=tau*u, r=j<2?1:(rows-j+.004)/(rows-1);
-      const ripple=1+wave*(.045*sin(5*a+phase)+.022*cos(11*a+phase));
+      // The flat base is triangulated as a fan. Keep it convex so the
+      // triangles do not overlap in the valleys of the rippled side.
+      const ripple=j===0?1:1+wave*(.045*sin(5*a+phase)+.022*cos(11*a+phase));
       const dx=rx*curve(sin(a),shape)*r*ripple,dz=rz*curve(cos(a),shape)*r*ripple;
       const h=typeof top==='function'?top(dx, dz, r):top;
       const y=j? h+wave*(.72*sin(.31*dx+phase)+.84*cos(.27*dz)+.35*sin(dx+dz)):bottom;
@@ -124,7 +126,10 @@ export class Serving extends FoodGeometry {
     const height=bowl?lidClearance()*1000-.52:size.height*1000-(cup?5:2.8);
     const p=this.positions;
     for(let j=0;j<p.length;j+=3) {
-      const y=p[j+1]=clamp(p[j+1],floor,height);
+      // Ease the lowest grains down to the bottom without flattening
+      // multiple layers of the same mesh onto an identical plane.
+      const gap=p[j+1]-floor;
+      const y=p[j+1]=gap<.25 ? floor+.25/(2-gap/.25) : min(p[j+1],height);
       if(bowl||cup){
         const r=hypot(p[j],p[j+2]);
         const limit=bowl?insideRadius(y*.001)*1000-.65:48.7+6.7*clamp((y-2)/(size.height*1000-14),0,1);

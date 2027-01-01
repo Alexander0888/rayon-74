@@ -1,4 +1,4 @@
-import { Model } from '../../model.js';
+import { Model, printFace } from '../../model.js';
 import { createRackCrateEditor } from '../../carrot/rackCrateEditor.js';
 import { dispenserDistance } from '../../equipment/dispenser.js';
 import { assembly } from '../../equipment/geometry.js';
@@ -57,7 +57,7 @@ function price(model, m, { index, type }) {
   const tag = bracket.child([0, 0.251, 0.043], [-0.79, 0.046 * Math.cos(index), 0.036 * Math.sin(index)]);
   tag.box(m.clip, [0, 0, 0], [0.144, h, 0.005]);
   tag.box(m.clip, [0, 0, -0.009], [0.028, 0.03, 0.014]);
-  tag.put(slates.get(type), m.card, [0, 0, 0.0027], [0.14, h - 0.004, 1]);
+  tag.put(slates.get(type), m.card, [0, 0, printFace(0.005)], [0.14, h - 0.004, 1]);
   // The lower clip extends 1 mm beyond the back rim, even after a floor rotation.
   return rear + clipDepth / 2;
 }
