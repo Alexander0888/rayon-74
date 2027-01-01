@@ -99,8 +99,9 @@ export function takeAwayViews(plan, view) {
     chariotAtelier: counter(1.996,2.379,1.346,.568,2.796,.738,59,1.545,[1.543,2.481]),
     planchesAtelier: counter(1.423,2.394,1.508,.575,2.782,1.062,35,.772,[1.362,2.416]),
     tableauAtelier: counter(1.645,2.366,1.47,.273,1.991,1.127,38,1.344,[1.374,2.345]),
-    planningPrimeurs: counter(1.175,1.951,1.391,.274,1.947,1.373,14.5,.382,[1.245,2.365]),
-    planningTakeAway: counter(1.171,2.292,1.39,.269,2.296,1.391,13.1,.381,[1.301,2.388]),
+    // Leave room for the touch controls above the heading and beside the last weekly total.
+    planningPrimeurs: counter(1.175,1.951,1.391,.274,1.947,1.373,16.8,.382,[1.245,2.365]),
+    planningTakeAway: counter(1.171,2.292,1.39,.269,2.296,1.391,15.4,.381,[1.301,2.388]),
     congesAtelier: counter(1.084,1.928,1.641,.273,1.56,1.292,25,.413,[1.255,2.309]),
     releveAtelier: counter(1.049,2.063,1.166,.274,2.045,1.064,24,.444,[1.212,2.308]),
     consignesAtelier: counter(3.739,1.721,1.697,3.716,.992,1.383,27,.829,[3.641,2.428]),
