@@ -4,95 +4,128 @@ import { randomSource } from '../../../model.js';
 
 // Textures belong to this one visit and are disposed with its other prints.
 // Keep the headless geometry tests independent of a browser canvas.
-export function paint(stock,key,w,h,draw) {
+export function paint(stock, key, w, h, draw) {
   if (!stock.textures || typeof document === 'undefined') return null;
-  const name='emporter-cuisine-'+key;
+  const name = 'emporter-cuisine-' + key;
   if (stock.textures[name]) return stock.textures[name];
-  const map=paintedTexture(w,h,draw);
-  map.anisotropy=4;
-  stock.textures[name]=map;
+  const map = paintedTexture(w, h, draw);
+  map.anisotropy = 4;
+  stock.textures[name] = map;
   return map;
 }
 
 function brushed(stock) {
-  const map=paint(stock,'brossage',1024,1024,(ctx,w,h)=>{
-    const rand=randomSource(742);
-    ctx.fillStyle='#bcbcbc';
-    ctx.fillRect(0,0,w,h);
-    for (let i=0;i<5300;i++) {
-      const x=rand()*w,y=rand()*h;
-      ctx.fillStyle=rand()>.48?'rgba(255,255,246,.125)':'rgba(33,28,25,.083)';
-      ctx.fillRect(x,y,7+rand()*359,.25+rand()*.85);
+  const map = paint(stock, 'brossage', 1024, 1024, (ctx, w, h) => {
+    const rand = randomSource(742);
+    ctx.fillStyle = '#bcbcbc';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5300; i++) {
+      const x = rand() * w,
+        y = rand() * h;
+      ctx.fillStyle = rand() > 0.48 ? 'rgba(255,255,246,.125)' : 'rgba(33,28,25,.083)';
+      ctx.fillRect(x, y, 7 + rand() * 359, 0.25 + rand() * 0.85);
     }
-    for(let i=0;i<550;i++) {
-      const x=rand()*w,y=rand()*h,a=rand()*6.28,d=rand()*77+10;
+    for (let i = 0; i < 550; i++) {
+      const x = rand() * w,
+        y = rand() * h,
+        a = rand() * 6.28,
+        d = rand() * 77 + 10;
       ctx.beginPath();
-      ctx.moveTo(x,y);
-      ctx.quadraticCurveTo(x+.54*d*Math.cos(a+.13),y+.54*d*Math.sin(a+.13),x+d*Math.cos(a),y+d*Math.sin(a));
-      ctx.strokeStyle=rand()>.5?'rgba(255,255,255,.54)':'rgba(37,29,23,.27)';
-      ctx.lineWidth=.48+rand()*.86;
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(
+        x + 0.54 * d * Math.cos(a + 0.13),
+        y + 0.54 * d * Math.sin(a + 0.13),
+        x + d * Math.cos(a),
+        y + d * Math.sin(a),
+      );
+      ctx.strokeStyle = rand() > 0.5 ? 'rgba(255,255,255,.54)' : 'rgba(37,29,23,.27)';
+      ctx.lineWidth = 0.48 + rand() * 0.86;
       ctx.stroke();
     }
     // Wipe arcs and a few dried droplets, distinct from the straight grain.
-    for(let i=0;i<65;i++) {
-      const x=rand()*w,y=rand()*h,r=rand()*3+.6;
-      ctx.fillStyle='rgba(247,246,247,.13)';
-      ctx.beginPath();ctx.arc(x,y,r,0,6.3);ctx.fill();
-      ctx.lineWidth=.85;ctx.strokeStyle='rgba(22,27,25,.19)';
-      ctx.beginPath();ctx.arc(x,y,r,1,4);ctx.stroke();
+    for (let i = 0; i < 65; i++) {
+      const x = rand() * w,
+        y = rand() * h,
+        r = rand() * 3 + 0.6;
+      ctx.fillStyle = 'rgba(247,246,247,.13)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, 6.3);
+      ctx.fill();
+      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = 'rgba(22,27,25,.19)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 1, 4);
+      ctx.stroke();
     }
-    for(let i=0;i<13;i++) {
-      const x=rand()*w,y=rand()*h,r=rand()*250+40,t=rand()*6.28;
-      for(let j=0;j<14;j++) {
-        ctx.beginPath();ctx.arc(x,y,r+rand()*27,t,t+rand()*.9+.45);
-        ctx.strokeStyle='rgba(255,250,241,.052)';ctx.lineWidth=rand()*3;ctx.stroke();
+    for (let i = 0; i < 13; i++) {
+      const x = rand() * w,
+        y = rand() * h,
+        r = rand() * 250 + 40,
+        t = rand() * 6.28;
+      for (let j = 0; j < 14; j++) {
+        ctx.beginPath();
+        ctx.arc(x, y, r + rand() * 27, t, t + rand() * 0.9 + 0.45);
+        ctx.strokeStyle = 'rgba(255,250,241,.052)';
+        ctx.lineWidth = rand() * 3;
+        ctx.stroke();
       }
     }
   });
-  if (map) map.wrapS=map.wrapT=RepeatWrapping;
+  if (map) map.wrapS = map.wrapT = RepeatWrapping;
   return map;
 }
 
 // Reflected gallery opposite the oven doors. The table, two LCDs, black
 // rails, pools of light and shelving are painted entirely from primitives.
 function environment(stock) {
-  const map=paint(stock,'reflets',1536,768,(ctx,w,h)=>{
-    const rand=randomSource(305);
-    const band=(x,y,r,s,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,r,s);};
-    band(0,0,w,h,'#928e84');
-    for(let i=0;i<18;i++) {
-      const x=i*92;
-      band(x,0,91,252,i%2?'#676361':'#726d65');
-      band(x,118,91,5,'#3c382e');
-      for(const cy of [122,193]){
-        band(x+33,cy,14,13,'#242528');
-        band(x+35,cy+10,10,3,'#ffe9ac');
+  const map = paint(stock, 'reflets', 1536, 768, (ctx, w, h) => {
+    const rand = randomSource(305);
+    const band = (x, y, r, s, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(x, y, r, s);
+    };
+    band(0, 0, w, h, '#928e84');
+    for (let i = 0; i < 18; i++) {
+      const x = i * 92;
+      band(x, 0, 91, 252, i % 2 ? '#676361' : '#726d65');
+      band(x, 118, 91, 5, '#3c382e');
+      for (const cy of [122, 193]) {
+        band(x + 33, cy, 14, 13, '#242528');
+        band(x + 35, cy + 10, 10, 3, '#ffe9ac');
       }
-      band(x,229,91,174,'#333237');
-      for(let row=0;row<4;row++) {
-        for(let j=0;j<11;j++) {
-          const y=245+row*33;
-          band(x+j*8,y+rand()*8,7,19,['#ad5122','#879247','#c17436','#cab164','#572923','#d9c7a9'][Math.floor(rand()*6)]);
+      band(x, 229, 91, 174, '#333237');
+      for (let row = 0; row < 4; row++) {
+        for (let j = 0; j < 11; j++) {
+          const y = 245 + row * 33;
+          band(
+            x + j * 8,
+            y + rand() * 8,
+            7,
+            19,
+            ['#ad5122', '#879247', '#c17436', '#cab164', '#572923', '#d9c7a9'][Math.floor(rand() * 6)],
+          );
         }
-        band(x,269+row*33,90,3,'#ffe7c3');
+        band(x, 269 + row * 33, 90, 3, '#ffe7c3');
       }
     }
-    band(0,363,w,14,'#bc9567');band(0,377,w,86,'#48484a');
-    for(const x of [440,893]){
-      band(x+29,421,15,46,'#24232a');
-      band(x,380,78,52,'#1d1c23');
-      band(x+5,385,68,41,'#a4dacf');
-      band(x+10,399,22,18,'#83b8b4');
-      band(x+40,397,25,4,'#d9e5d5');
+    band(0, 363, w, 14, '#bc9567');
+    band(0, 377, w, 86, '#48484a');
+    for (const x of [440, 893]) {
+      band(x + 29, 421, 15, 46, '#24232a');
+      band(x, 380, 78, 52, '#1d1c23');
+      band(x + 5, 385, 68, 41, '#a4dacf');
+      band(x + 10, 399, 22, 18, '#83b8b4');
+      band(x + 40, 397, 25, 4, '#d9e5d5');
     }
-    band(0,463,w,12,'#ccbfa8');
-    for(let i=0;i<19;i++) {
-      band(i*83,475,82,126,'#8f8b83');band(i*83+2,477,79,6,'#48474a');
-      band(i*83,601,84,30,'#363538');
-      band(i*83,631,82,137,'#c6bba9');
+    band(0, 463, w, 12, '#ccbfa8');
+    for (let i = 0; i < 19; i++) {
+      band(i * 83, 475, 82, 126, '#8f8b83');
+      band(i * 83 + 2, 477, 79, 6, '#48474a');
+      band(i * 83, 601, 84, 30, '#363538');
+      band(i * 83, 631, 82, 137, '#c6bba9');
     }
   });
-  if(map)map.wrapS=RepeatWrapping;
+  if (map) map.wrapS = RepeatWrapping;
   return map;
 }
 
@@ -168,20 +201,38 @@ const glass = `
   diffuseColor.a=min(.72,diffuseColor.a+.13*rim+.092*glint+.073*track+.17*abs(brush));
 `;
 
-function reflected(stock,uniforms,polish,opacity=1,color=0xffffff) {
-  const clear=opacity<1;
-  const m=stock.material({roughness:.31,metalness:.42,toneMapped:false,transparent:clear,
-    side:DoubleSide,depthWrite:!clear,forceSinglePass:true,opacity,color});
-  m.customProgramCacheKey=()=>clear?'atelier-vitre':'atelier-metal';
-  m.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,uniforms,{polish:{value:polish}});
-    shader.vertexShader='varying vec3 vBench; uniform vec2 originBench;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+function reflected(stock, uniforms, polish, opacity = 1, color = 0xffffff) {
+  const clear = opacity < 1;
+  const m = stock.material({
+    roughness: 0.31,
+    metalness: 0.42,
+    toneMapped: false,
+    transparent: clear,
+    side: DoubleSide,
+    depthWrite: !clear,
+    forceSinglePass: true,
+    opacity,
+    color,
+  });
+  m.customProgramCacheKey = () => (clear ? 'atelier-vitre' : 'atelier-metal');
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms, { polish: { value: polish } });
+    shader.vertexShader =
+      'varying vec3 vBench; uniform vec2 originBench;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
       #include <project_vertex>
       vec3 worldBench=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
       vBench=vec3(originBench.x-worldBench.x,worldBench.y,worldBench.z-originBench.y);
-    `);
-    shader.fragmentShader='varying vec3 vBench; uniform sampler2D hallMap,satinMap;uniform float polish;\n'+
-      shader.fragmentShader.replace('#include <opaque_fragment>',surface+(clear?glass:steel)+'\n#include <opaque_fragment>');
+    `,
+      );
+    shader.fragmentShader =
+      'varying vec3 vBench; uniform sampler2D hallMap,satinMap;uniform float polish;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        surface + (clear ? glass : steel) + '\n#include <opaque_fragment>',
+      );
   };
   return m;
 }
@@ -189,19 +240,29 @@ function reflected(stock,uniforms,polish,opacity=1,color=0xffffff) {
 // Browning follows the bird as a whole. Use the existing seasoning noise,
 // with a soft key above each spit and falloff towards the back of the drum.
 function skin(stock) {
-  const material=stock.material({vertexColors:true,roughness:.45,toneMapped:false,side:DoubleSide});
-  material.customProgramCacheKey=()=>'atelier-peau-doree';
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.grain={value:stock.textures['emporter-peau']};
-    const vary='varying vec3 vFood,vGrill,vSkinNormal;\n';
-    shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`
+  const material = stock.material({ vertexColors: true, roughness: 0.45, toneMapped: false, side: DoubleSide });
+  material.customProgramCacheKey = () => 'atelier-peau-doree';
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.grain = { value: stock.textures['emporter-peau'] };
+    const vary = 'varying vec3 vFood,vGrill,vSkinNormal;\n';
+    shader.vertexShader =
+      vary +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
       #include <project_vertex>
       vFood=position;
       vSkinNormal=normal;
       vGrill=(instanceMatrix*vec4(transformed,1.)).xyz;
-    `);
-    shader.fragmentShader=vary+'uniform sampler2D grain;\n'+
-      'vec3 pores(vec3 p,vec3 axes){return axes.x*texture2D(grain,p.yz).xyz+axes.y*texture2D(grain,p.zx).xyz+axes.z*texture2D(grain,p.xy).xyz;}\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    `,
+      );
+    shader.fragmentShader =
+      vary +
+      'uniform sampler2D grain;\n' +
+      'vec3 pores(vec3 p,vec3 axes){return axes.x*texture2D(grain,p.yz).xyz+axes.y*texture2D(grain,p.zx).xyz+axes.z*texture2D(grain,p.xy).xyz;}\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
       vec3 p=vFood;
       vec3 axes=pow(abs(vSkinNormal),vec3(3.));
       axes/=max(.0001,dot(axes,vec3(1.)));
@@ -227,36 +288,61 @@ function skin(stock) {
       vec3 golden=vec3(1.28,.926,.583)*dye*(.31+direct*.648+side*.398+.18*rim);
       outgoingLight=(golden+gloss)*facing+.031*min(outgoingLight,vec3(.56));
       #include <opaque_fragment>
-    `);
+    `,
+      );
   };
   return material;
 }
 
 export function kitchenFinishes(stock, shared, finishes, plan) {
-  const uniforms={originBench:{value:new Vector2(plan.origin.x,plan.origin.z)},
-    hallMap:{value:environment(stock)},satinMap:{value:brushed(stock)}};
-  const make=(key,w,h,draw,options={})=>{
-    const map=paint(stock,key,w,h,draw);
-    return stock.material({map,roughness:.56,toneMapped:false,emissiveMap:map,emissive:0xffffff,
-      emissiveIntensity:.29,...options});
+  const uniforms = {
+    originBench: { value: new Vector2(plan.origin.x, plan.origin.z) },
+    hallMap: { value: environment(stock) },
+    satinMap: { value: brushed(stock) },
   };
-  const shade=make('ombre',160,160,(c,w,h)=>{
-    const gradient=c.createRadialGradient(w/2,h/2,4,w/2,h/2,w/2);
-    gradient.addColorStop(0,'rgba(52,42,31,.37)');
-    gradient.addColorStop(.62,'rgba(41,35,27,.22)');
-    gradient.addColorStop(1,'rgba(46,38,29,0)');
-    c.fillStyle=gradient;c.fillRect(0,0,w,h);
-  },{emissiveIntensity:0,transparent:true,depthWrite:false});
+  const make = (key, w, h, draw, options = {}) => {
+    const map = paint(stock, key, w, h, draw);
+    return stock.material({
+      map,
+      roughness: 0.56,
+      toneMapped: false,
+      emissiveMap: map,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.29,
+      ...options,
+    });
+  };
+  const shade = make(
+    'ombre',
+    160,
+    160,
+    (c, w, h) => {
+      const gradient = c.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+      gradient.addColorStop(0, 'rgba(52,42,31,.37)');
+      gradient.addColorStop(0.62, 'rgba(41,35,27,.22)');
+      gradient.addColorStop(1, 'rgba(46,38,29,0)');
+      c.fillStyle = gradient;
+      c.fillRect(0, 0, w, h);
+    },
+    { emissiveIntensity: 0, transparent: true, depthWrite: false },
+  );
   return {
-    ...shared,make,shade, contact:finishes.contact, roast:skin(stock),
-    inox:reflected(stock,uniforms,4.0), trim:reflected(stock,uniforms,2.56),
-    polished:reflected(stock,uniforms,1.62), etched:reflected(stock,uniforms,4.6,1,0xb9b8b5),
-    pane:reflected(stock,uniforms,.55,.106), smoked:reflected(stock,uniforms,2.19,.41,0x776f6a),
-    polymer:stock.material({color:0xffffff,roughness:.39,metalness:.07,side:DoubleSide}),
-    dark:stock.material({color:0x28262a,roughness:.35,metalness:.22,emissive:0x100e10}),
-    enamel:stock.material({color:0x201e21,roughness:.17,metalness:.34,emissive:0x131319}),
-    amber:stock.material({color:0xffd181,emissive:0xffbc61,emissiveIntensity:2.27,toneMapped:false}),
-    ovenSteel:stock.material({color:0x62554c,metalness:.42,roughness:.56,emissive:0x211e1c}),
-    hearth:reflected(stock,uniforms,2.56,1,0xd5995d),
+    ...shared,
+    make,
+    shade,
+    contact: finishes.contact,
+    roast: skin(stock),
+    inox: reflected(stock, uniforms, 4.0),
+    trim: reflected(stock, uniforms, 2.56),
+    polished: reflected(stock, uniforms, 1.62),
+    etched: reflected(stock, uniforms, 4.6, 1, 0xb9b8b5),
+    pane: reflected(stock, uniforms, 0.55, 0.106),
+    smoked: reflected(stock, uniforms, 2.19, 0.41, 0x776f6a),
+    polymer: stock.material({ color: 0xffffff, roughness: 0.39, metalness: 0.07, side: DoubleSide }),
+    dark: stock.material({ color: 0x28262a, roughness: 0.35, metalness: 0.22, emissive: 0x100e10 }),
+    enamel: stock.material({ color: 0x201e21, roughness: 0.17, metalness: 0.34, emissive: 0x131319 }),
+    amber: stock.material({ color: 0xffd181, emissive: 0xffbc61, emissiveIntensity: 2.27, toneMapped: false }),
+    ovenSteel: stock.material({ color: 0x62554c, metalness: 0.42, roughness: 0.56, emissive: 0x211e1c }),
+    hearth: reflected(stock, uniforms, 2.56, 1, 0xd5995d),
   };
 }

@@ -1,23 +1,24 @@
-import { tileWall } from './kitchen/wall.js';
-import { planningBoard } from './kitchen/board.js';
-import { paperKit } from './kitchen/paper.js';
-import { trolley } from './kitchen/trolley.js';
-import { cupboardDoors, extinguisher, pedalBin, utilityCorner } from './kitchen/corner.js';
-import { wasteBin } from './kitchen/bench.js';
-import { kitchenFinishes } from './kitchen/finishes.js';
-import { spitDetail } from './kitchen/spits.js';
 import { Group, Vector3 } from 'three';
 import { createCollisionSpace } from '../../mobile/collision.js';
 import { fixtureVolumes, overheadObstacles } from '../../mobile/obstacles.js';
 import { Model } from '../../model.js';
-import { takeAwaySurfaces } from './surfaces.js';
-import { sectionPose } from './layout.js';
 import { coldCounter } from './cases.js';
+import { canopy, cooking } from './cooking.js';
+import { wasteBin } from './kitchen/bench.js';
+import { planningBoard } from './kitchen/board.js';
+import { cupboardDoors, extinguisher, pedalBin, utilityCorner } from './kitchen/corner.js';
+import { kitchenFinishes } from './kitchen/finishes.js';
+import { kitchenPanels } from './kitchen/panels.js';
+import { paperKit } from './kitchen/paper.js';
+import { spitDetail } from './kitchen/spits.js';
+import { trolley } from './kitchen/trolley.js';
+import { tileWall } from './kitchen/wall.js';
+import { sectionPose } from './layout.js';
+import { takeAwaySurfaces } from './surfaces.js';
+import { counterMaterials } from './vitrines/finishes.js';
+import { hotCounter } from './vitrines/heated.js';
 import { solidPanels } from './vitrines/occlusion.js';
 import { hotStock } from './vitrines/roasts.js';
-import { hotCounter } from './vitrines/heated.js';
-import { canopy, cooking } from './cooking.js';
-import { counterMaterials } from './vitrines/finishes.js';
 import { coldStock, fixedStock } from './vitrines/stock.js';
 import { preparation, washingUp } from './worktops.js';
 
@@ -28,32 +29,32 @@ function cabinet(m, spec, plan) {
   const model = new Model().part(id);
   switch (id) {
     case 'emporter-mur':
-      tileWall(model,m.kitchen,spec,plan);
+      tileWall(model, m.kitchen, spec, plan);
       break;
     case 'emporter-planning':
-      planningBoard(model,m,spec);
+      planningBoard(model, m, spec);
       break;
     case 'emporter-armoire':
-      cupboardDoors(model,m.kitchen,spec);
+      cupboardDoors(model, m.kitchen, spec);
       break;
     case 'emporter-bac':
-      wasteBin(model,m.kitchen,spec);
+      wasteBin(model, m.kitchen, spec);
       break;
     case 'emporter-seau':
-      pedalBin(model,m.kitchen,spec);
+      pedalBin(model, m.kitchen, spec);
       break;
     case 'emporter-chariot':
-      trolley(model,m.kitchen,spec);
+      trolley(model, m.kitchen, spec);
       break;
     case 'emporter-extincteur':
-      extinguisher(model,m.kitchen,spec);
+      extinguisher(model, m.kitchen, spec);
       break;
     case 'emporter-plonge':
       washingUp(model, m, spec, plan.top);
       break;
     default:
       cooking(model, m, spec, plan);
-      if (id==='emporter-hobart') utilityCorner(model,m.kitchen);
+      if (id === 'emporter-hobart') utilityCorner(model, m.kitchen);
   }
   return model;
 }
@@ -89,13 +90,15 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
       for(const mesh of node.children)if(mesh.material.transparent)mesh.renderOrder=10;
       stock(node,null,spec,hotStock());
       model=node;
-    } else if (id==='emporter-rotissoire' || id==='emporter-four') {
-      const node=model.finish(id,false);
-      for(const mesh of node.children) {
-        if(mesh.geometry.userData.detailOffsets) spitDetail(mesh);
-        if(mesh.material.transparent) mesh.renderOrder=mesh.material===m.kitchen.pane?9:5;
+    } else {
+      const node = model.finish(id, false);
+      node.userData.kitchen = true;
+      node.userData.opaquePanels = kitchenPanels(spec);
+      for (const mesh of node.children) {
+        if (mesh.geometry.userData.detailOffsets) spitDetail(mesh);
+        if (mesh.material.transparent) mesh.renderOrder = mesh.material === m.kitchen.pane ? 9 : 5;
       }
-      model=node;
+      model = node;
     }
     if (spec.span || id==='emporter-vitrine-chaude')model.userData.opaquePanels=solidPanels(spec);
     place(id, model, pose, w, d, height, options);

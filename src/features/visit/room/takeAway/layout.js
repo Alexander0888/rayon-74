@@ -163,6 +163,15 @@ const units = [
   unit('extincteur', board, .564, 3.063, 3.314, 1.03, Math.PI / 2),
 ];
 
+// The hanging utensils end well above the press. Keep the free space
+// beneath the utensils accessible to the inspection camera.
+const tiles = units.find(s => s.id === 'emporter-mur');
+const panini = units.find(s => s.id === 'emporter-plancha');
+tiles.hitBoxes = [
+  { w: tiles.w, d: tiles.d, height: tiles.height },
+  { x: panini.u - tiles.u - .13, z: tiles.d / 2 + .068, w: .46, d: .136, base: 1.395, height: 1.856 },
+];
+
 export function takeAwayPlan(column, tile) {
   const origin = { x: column.x + .94 * tile, z: column.z + 2.52 * tile, yaw: Math.PI };
   return {
