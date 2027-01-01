@@ -966,16 +966,25 @@ test('December imports stay local and restores are independent across produce st
   await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
   expect(await saved()).toEqual(draft);
 
-  // A reserve case is taller than the lower shelf. Reject the entire import before changing history.
+  // A reserve case is taller than the lower shelf. The salad swap also
+  // becomes invalid if both bowls occupy the same layer of the stack.
   const moet = 'sushi-moet-reserve-1-1', leon = 'sushi-leon-reserve-0-1-1';
-  await upload(JSON.stringify({ ...defaultDecemberLayout(), crates: {
-    [moet]: { slot: leon + '-slot' }, [leon]: { slot: moet + '-slot' },
-  } }));
-  await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
-  expect(await saved()).toEqual(draft);
+  const badGift = { [moet]: { slot: leon + '-slot' }, [leon]: { slot: moet + '-slot' } };
+  const gifts = { 'sushi-or-1-2': { slot: 'sushi-lait-1-2-slot' }, 'sushi-lait-1-2': { slot: 'sushi-or-1-2-slot' } };
+  const bowls = { 'takeaway-rampon-004': { slot: 'ta3-1-768-1:2' }, 'takeaway-bianca-006': { slot: 'ta3-1-384-1:2' } };
+  const badBowl = { ...bowls, 'takeaway-rampon-004': bowls['takeaway-bianca-006'] };
+  for (const crates of [{ ...badGift, ...bowls }, { ...gifts, ...badBowl }, { ...badGift, ...badBowl }]) {
+    await upload(JSON.stringify({ ...defaultDecemberLayout(), crates }));
+    await expect(page.getByText('Ce fichier de disposition est illisible ou incompatible.')).toBeVisible();
+    expect(await saved()).toEqual(draft);
+    await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
+    expect(await saved()).toEqual(defaultDecemberLayout());
+    await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
+    expect(await saved()).toEqual(draft);
+  }
+  await upload(JSON.stringify({ ...draft, crates: { ...gifts, ...bowls } }));
+  expect((await saved()).crates).toMatchObject({ ...gifts, ...bowls });
   await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
-  expect(await saved()).toEqual(defaultDecemberLayout());
-  await page.getByRole('button', { name: 'Rétablir la modification annulée' }).click();
   expect(await saved()).toEqual(draft);
 
   // Older December exports have the same revision but a smaller coffee machine.

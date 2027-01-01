@@ -281,7 +281,7 @@ test('the new walk starts all stay in the aisle, including at alternative tile p
     const aisle = createCollisionSpace(plan.bounds, plan.ceiling, [
       ...island.cases.flatMap(spec => fixtureVolumes(spec, sectionPose(island, spec))),
       ...floorBaskets.map(({ id, radius, height }) => ({ ...plan.baskets[id], radius, height })),
-      ...plan.pillars.map(([, x, z, radius]) => ({ x, z, radius, height: plan.ceiling })),
+      ...plan.pillars.map(([, x, z, radius = plan.pillarRadius]) => ({ x, z, radius, height: plan.ceiling })),
     ]);
     const keys = Object.keys(views).filter(id => id !== 'veg' &&
       (views[id].fixture === 'vegetables' || Object.hasOwn(plan.baskets, views[id].fixture)));
