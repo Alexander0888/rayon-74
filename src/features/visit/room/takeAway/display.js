@@ -1,4 +1,6 @@
 import { tileWall } from './kitchen/wall.js';
+import { planningBoard } from './kitchen/board.js';
+import { paperKit } from './kitchen/paper.js';
 import { trolley } from './kitchen/trolley.js';
 import { cupboardDoors, extinguisher, pedalBin, utilityCorner } from './kitchen/corner.js';
 import { wasteBin } from './kitchen/bench.js';
@@ -20,7 +22,7 @@ import { coldStock, fixedStock } from './vitrines/stock.js';
 import { preparation, washingUp } from './worktops.js';
 
 function cabinet(m, spec, plan) {
-  const { id, w, d, height: h } = spec;
+  const { id } = spec;
   if (id === 'emporter-vitrine-chaude') return hotCounter(m, spec);
   if (id === 'emporter-preparation') return preparation(m, spec, plan);
   const model = new Model().part(id);
@@ -29,12 +31,7 @@ function cabinet(m, spec, plan) {
       tileWall(model,m.kitchen,spec,plan);
       break;
     case 'emporter-planning':
-      model.box(m.charcoal, [0,h / 2,-.006], [w,h,d - .012]);
-      model.box(m.wood, [0,h - .032,0], [w,.064,d]);
-      for (const [x,y,sw,sh] of [[.099,1.325,.36,.255],[.467,1.307,.36,.255],
-        [.26,.986,.197,.266],[-.212,1.127,.195,.277]]) {
-        model.box(m.cream, [x,y,d / 2 - .003], [sw,sh,.005]);
-      }
+      planningBoard(model,m,spec);
       break;
     case 'emporter-armoire':
       cupboardDoors(model,m.kitchen,spec);
@@ -68,6 +65,7 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
   const finishes = counterMaterials(materials, shared);
   m.inscription = finishes.inscription;
   m.kitchen = kitchenFinishes(materials, m, finishes, plan);
+  m.kitchen.paper = paperKit(m.kitchen);
   const stock = fixedStock(finishes);
   function put(spec, model) {
     const { id, w, d, height, hitBoxes } = spec;

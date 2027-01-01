@@ -436,7 +436,7 @@ test('the current pose, stock buffers, side print and contact shadow follow the 
   close(contact.elements[13],1.0214);
   editor.load({});
   assert.deepEqual(editor.record(),{});
-  assert.equal(Object.keys(roomViews()).length,358);
+  assert.equal(Object.keys(roomViews()).length,366);
   display.dispose();
   fixture.dispose();
 });

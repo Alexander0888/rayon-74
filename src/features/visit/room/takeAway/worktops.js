@@ -1,3 +1,4 @@
+import { benchNotices, washNotice } from './kitchen/board.js';
 import { cutter } from './kitchen/cutter.js';
 import { supplies } from './kitchen/ledge.js';
 import { wrapping } from './kitchen/wrapping.js';
@@ -30,6 +31,7 @@ export function preparation(m, spec, plan) {
     else throw new Error('Unknown appliance '+item.id);
   }
   supplies(deck,steel,spec);
+  benchNotices(model.child([0,0,caseProfile.rear+.008-depth]),steel,u);
   return model;
 }
 
@@ -37,4 +39,5 @@ export function washingUp(model,m,spec,h) {
   const {w,d}=spec;
   cupboards(model,m.kitchen,w,d,h,[-w/2,.004,w/2]);
   wallSink(model.child([0,h,0]),m.kitchen,spec);
+  washNotice(model.child([0,0,-d/2]),m.kitchen);
 }

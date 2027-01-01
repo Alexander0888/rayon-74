@@ -1,7 +1,8 @@
+import { dates, days, page, rosters, tableRows } from '../src/features/visit/room/takeAway/kitchen/planning.js';
 import { handWash, scullery } from '../src/features/visit/room/takeAway/kitchen/sinks.js';
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { Box3, Group, Matrix4, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
+import { Box3, Group, Matrix4, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { decemberVisit } from '../src/content/fr.js';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
 import { roomSpaceFactory } from '../src/features/visit/mobile/obstacles.js';
@@ -126,7 +127,9 @@ test('three mesh intakes and two lamps share a hood, leaving the grill to its ow
 
 const kitchenViews=['presseAtelier','planchaAtelier','fourAtelier','rotissoireAtelier','pouletsBroche','hotteAtelier',
   'plongeEntree','pesageAtelier','batteurAtelier','petitMateriel','tableAtelier','emballageAtelier','coupeLegumes',
-  'faitoutAtelier','plongeAtelier','douchetteAtelier','laveVaisselle','chariotAtelier','planchesAtelier'];
+  'faitoutAtelier','plongeAtelier','douchetteAtelier','laveVaisselle','chariotAtelier','planchesAtelier',
+  'tableauAtelier','planningPrimeurs','planningTakeAway',
+  'congesAtelier','releveAtelier','consignesAtelier','tachesAtelier','fichesAtelier'];
 test('every authored kitchen close-up has a clear lens, a walkable return and a French name',()=>{
   const views=roomViews();
   for(const key of kitchenViews){
@@ -305,4 +308,87 @@ test('the folding steps, brush and supplies fit behind the washer and keep the t
     const p=inTakeAway(plan,u,2.443);
     assert.ok(editor.pathOpen(p.x,p.z)&&space.clear(new Vector3(p.x,1.57,p.z),true));
   }
+});
+
+test('weekly plans use exactly five plus two fictional names, and breaks reconcile with totals',()=>{
+  assert.deepEqual(dates,['28.12.2026','29.12.2026','30.12.2026','31.12.2026','01.01.2027','02.01.2027','03.01.2027']);
+  assert.deepEqual(days,['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche']);
+  const [left,right]=rosters;
+  assert.ok(left.d<right.d&&left.z>right.z);
+  assert.ok(page.w>right.d-left.d&&page.w-(right.d-left.d)<.008);
+  const rosterNames=r=>r.rows.map(item=>item.name);
+  assert.deepEqual(rosterNames(left),['Artiom Volkov','Beatriz Moreira','Leonor Teixeira','Tiago Ferreira','Miguel Almeida']);
+  assert.deepEqual(rosterNames(right),['Arben Krasniqi','Inês Carvalho']);
+  const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+  for(const roster of rosters){
+    for(const {name,work,total} of roster.rows) {
+      let count=0;
+      assert.equal(work.length,7);
+      for(const day of work) {
+        let last=-1;
+        for(const [start,end] of day) {
+          assert.ok(minutes(start)>last&&minutes(start)<minutes(end)&&minutes(end)<1440,name);
+          last=minutes(end);
+          count+=last-minutes(start);
+        }
+      }
+      assert.equal(count,minutes(total),name);
+      assert.deepEqual(work[4],[]);
+      assert.deepEqual(work[6],[]);
+    }
+  }
+  assert.deepEqual(left.rows[0].work[0],[['06:00','11:00']]);
+  assert.deepEqual(right.rows[0].work[0],[['05:30','10:00'],['10:40','15:30']]);
+});
+
+test('a ray through each name, weekday and shift reaches that one curved physical sheet before the trim, magnet or equipment',()=>{
+  const board=unit('planning').node;
+  board.updateWorldMatrix(true,true);
+  const obstacles=['planning','preparation','chariot','seau'].map(id=>unit(id).node);
+  const camera=new PerspectiveCamera(14,2.123,.023,68);
+  for(const [i,roster] of rosters.entries()){
+    const {eye,target,fov}=roomViews()[i===0?'planningPrimeurs':'planningTakeAway'];
+    camera.position.fromArray(eye);
+    camera.lookAt(new Vector3(...target));camera.fov=fov;
+    camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    const hits=parts('planning','feuille-'+roster.id);
+    assert.equal(hits.length,1);
+    const {mesh}=hits[0],matrix=new Matrix4();
+    mesh.getMatrixAt(0,matrix);matrix.premultiply(mesh.matrixWorld);
+    assert.equal(mesh.geometry.userData.sheet.id,roster.id);
+    const cast=(x,y)=>{
+      const point=new Vector3((x/page.pixels-.5)*page.w,(.5-y/page.lines)*page.h,0).applyMatrix4(matrix);
+      const view=point.clone().project(camera);
+      assert.ok(Math.abs(view.x)<.995&&Math.abs(view.y)<.995,roster.id+' lens');
+      const ray=new Raycaster(camera.position,point.sub(camera.position).normalize());
+      const hit=ray.intersectObjects(obstacles,true).find(r=>!r.object.material.transparent);
+      assert.equal(hit?.object?.geometry.userData.sheet?.id,roster.id,[x,y,hit?.object?.name].join('/'));
+    };
+    for(let j=0;j<7;j++)cast(488+211*j,181);
+    for(const {member,top,height,leading} of tableRows(roster)){
+      for(const x of [74,201,329,1908])cast(x,top+31);
+      member.work.forEach((day,j)=>{
+        for(let line=0;line<Math.max(1,day.length*2-1);line++){
+          const y=top+11+leading*(line+.5);
+          assert.ok(y+leading/2<top+height);
+          for(const x of [411,488,567])cast(x+j*211,y);
+        }
+      });
+    }
+  }
+});
+
+test('the notice board, mixer group and two strips of tape are on the intended individual walls',()=>{
+  const names=id=>parts(id,'feuille-').map(p=>p.mesh.geometry.userData.sheet.id).sort();
+  assert.deepEqual(names('planning'),['calendrier','conges','fruits','note-decoupe','releve','suivi','takeout']);
+  assert.deepEqual(names('preparation'),['decoupe','equipe','fond-repertoire','nettoyage','note-balance','repertoire','taches']);
+  assert.deepEqual(names('plonge'),['rappel-plonge']);
+  assert.equal(parts('preparation','ruban').length,2);
+  assert.equal(parts('planning','ruban').length,2);
+  assert.ok(bounds('planning','feuille-fruits').min.z>bounds('planning','feuille-takeout').max.z);
+  assert.ok(bounds('planning','feuille-conges').min.z>bounds('planning','feuille-calendrier').max.z);
+  assert.ok(bounds('preparation','feuille-equipe').min.z>bounds('preparation','feuille-nettoyage').max.z);
+  const a=bounds('preparation','feuille-equipe'),b=bounds('preparation','feuille-taches');
+  assert.ok(a.max.x<b.min.x);
+  assert.ok(worldBounds('planning').min.x>=plan.origin.x-.282001);
 });
