@@ -1,4 +1,10 @@
-import { ExtrudeGeometry, Shape } from 'three';
+import { cutter } from './kitchen/cutter.js';
+import { supplies } from './kitchen/ledge.js';
+import { wrapping } from './kitchen/wrapping.js';
+import { scaleDisplays, weighingStation } from './kitchen/scales.js';
+import { blender, mixer } from './kitchen/mixers.js';
+import { cupboards, upstand } from './kitchen/bench.js';
+import { frontSink } from './kitchen/sinks.js';
 import { caseProfile } from './shelves.js';
 import { Model, cylinder } from '../../model.js';
 
@@ -64,74 +70,28 @@ export function cupboard(model, m, w, d, h, panels, vent = -1) {
   }
 }
 
-function scale(model, m) {
-  model.box(m.frame, [0,.044,.043], [.385,.088,.395]);
-  model.box(m.steel, [0,.103,.051], [.362,.03,.305]);
-  model.box(m.frame, [0,.265,-.194], [.055,.53,.052]);
-  const monitor = model.child([0,.418,-.158], [-.14,0,0]);
-  monitor.box(m.frame, [0,0,0], [.41,.244,.058]);
-  monitor.box(m.interior, [0,0,.031], [.375,.206,.006], undefined, 0x98c8bc);
-}
-
-function equipment(model, m, id) {
-  switch (id) {
-    case 'balance-entree':
-    case 'balance-fond':
-      scale(model, m);
-      break;
-    case 'blender':
-      model.put(cylinder, m.cream, [0,.064,0], [.106,.128,.106]);
-      model.put(cylinder, m.glass, [0,.268,0], [.09,.276,.09]);
-      model.put(cylinder, m.cream, [0,.414,0], [.10,.02,.10]);
-      model.put(cylinder, m.frame, [0,.065,.106], [.026,.012,.026], [Math.PI/2,0,0]);
-      break;
-    case 'robot':
-      model.box(m.frame, [0,.025,0], [.26,.05,.356]);
-      model.put(cylinder, m.frame, [0,.217,-.104], [.067,.36,.067]);
-      model.put(cylinder, m.steel, [0,.148,.051], [.131,.197,.131]);
-      model.put(cylinder, m.charcoal, [0,.244,.051], [.117,.009,.117]);
-      model.put(cylinder, m.frame, [0,.365,0], [.082,.343,.082], [Math.PI/2,0,0]);
-      break;
-    case 'emballage':
-      model.box(m.frame, [0,.022,.022], [.38,.044,.408]);
-      model.rod(m.cream, [-.18,.063,-.16], [.18,.063,-.16], .062);
-      break;
-    case 'coupe-legumes': {
-      model.box(m.satin, [0,.058,0], [.36,.116,.462]);
-      const body = model.child([0,.11,0], [.28,0,0]);
-      body.put(cylinder, m.pack, [0,.126,0], [.164,.281,.164], undefined, 0x2d806b);
-      body.put(cylinder, m.steel, [0,.29,0], [.172,.069,.172]);
-      body.put(cylinder, m.satin, [0,.34,0], [.125,.09,.125]);
-      break;
-    }
-  }
-}
-
 export function preparation(m, spec, plan) {
   const model = new Model().part(spec.id);
   const { w, d, u, depth } = spec;
   const h = plan.top;
-  cupboard(model, m, w, d, h, 10, 3);
-  const wash = 1.11;
-  // Close the two triangular notches between the backsplash and the mitres.
-  const ledge = depth - d / 2 - caseProfile.rear;
-  const shape = new Shape();
-  shape.moveTo(-w / 2, 0);
-  shape.lineTo(w / 2, 0);
-  shape.lineTo(w / 2 - ledge, ledge);
-  shape.lineTo(-w / 2 + ledge, ledge);
-  shape.closePath();
-  const filler = new ExtrudeGeometry(shape, { depth: .046, bevelEnabled: false });
-  model.put(filler, m.steel, [0,h - .046,-d / 2], undefined, [-Math.PI / 2,0,0]);
-  model.box(m.steel, [wash / 2,h - .023,0], [w - wash,.046,d]);
-  sink(model.part('emporter-evier').child([(wash - w) / 2,h,0]), m, wash, d, false);
+  const steel=m.kitchen;
+  const wash=1.11;
+  const deck=model.child([0,h,0]);
+  cupboards(model,steel,w,d,h,[-w/2,-2.26,wash-w/2,-1.205,-.772,-.197,.363,.91,1.297,1.708,2.198,w/2],[3,8]);
+  upstand(deck,steel,spec,caseProfile.rear);
+  deck.box(steel.inox,[wash/2,-.023,0],[w-wash,.046,d]);
+  frontSink(deck.child([(wash-w)/2,0,0]),steel,wash,d,caseProfile.rear+.008-depth);
+  const displays=scaleDisplays(steel);
   for (const item of plan.prep) {
     const part = model.part('emporter-' + item.id).child([u - item.u,h,item.depth - depth]);
-    equipment(part, m, item.id);
+    if (item.id.startsWith('balance-')) weighingStation(part,steel,displays);
+    else if (item.id==='blender') blender(part,steel);
+    else if (item.id==='robot') mixer(part,steel);
+    else if (item.id==='emballage') wrapping(part,steel);
+    else if (item.id==='coupe-legumes') cutter(part,steel);
+    else throw new Error('Unknown appliance '+item.id);
   }
-  for (const x of [-.12, .092, .306]) {
-    model.box(m.cream, [x,1.30,caseProfile.rear + .002 - depth], [.196,.266,.003]);
-  }
+  supplies(deck,steel,spec);
   return model;
 }
 

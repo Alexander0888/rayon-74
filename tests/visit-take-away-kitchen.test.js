@@ -1,6 +1,7 @@
+import { handWash } from '../src/features/visit/room/takeAway/kitchen/sinks.js';
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { Box3, Group, Matrix4, MeshStandardMaterial, Vector3 } from 'three';
+import { Box3, Group, Matrix4, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
 import { decemberVisit } from '../src/content/fr.js';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
 import { roomSpaceFactory } from '../src/features/visit/mobile/obstacles.js';
@@ -123,7 +124,8 @@ test('three mesh intakes and two lamps share a hood, leaving the grill to its ow
   assert.equal(parts('hotte','conduits').filter(p=>p.box.max.y-p.box.min.y>.1&&p.mesh.geometry.type==='CylinderGeometry').length,2);
 });
 
-const kitchenViews=['presseAtelier','planchaAtelier','fourAtelier','rotissoireAtelier','pouletsBroche','hotteAtelier'];
+const kitchenViews=['presseAtelier','planchaAtelier','fourAtelier','rotissoireAtelier','pouletsBroche','hotteAtelier',
+  'plongeEntree','pesageAtelier','batteurAtelier','petitMateriel','tableAtelier','emballageAtelier','coupeLegumes'];
 test('every authored kitchen close-up has a clear lens, a walkable return and a French name',()=>{
   const views=roomViews();
   for(const key of kitchenViews){
@@ -135,4 +137,88 @@ test('every authored kitchen close-up has a clear lens, a walkable return and a 
   }
   assert.deepEqual(Object.keys(views).slice(Object.keys(views).indexOf('sortieAtelier')+1,
     Object.keys(views).indexOf('gifts')),kitchenViews);
+});
+
+function verifyBowl(id,prefix,idx,expected) {
+  const {node}=unit(id);
+  node.updateWorldMatrix(true,true);
+  const box=bounds(id,prefix+'-cuve-'+idx),drain=bounds(id,prefix+'-bonde-'+idx);
+  const center=box.getCenter(new Vector3());
+  near(box.max.x-box.min.x,expected.w);
+  near(box.max.z-box.min.z,expected.d);
+  near(box.min.y,plan.top-expected.h);
+  near(drain.min.y,box.min.y);
+  near(box.max.y,plan.top+.003);
+  // Fire through the finished deck, not just the imported profile. The
+  // first hit inside the rim must be on the bottom, including under taps.
+  for(const side of [-1,0,1]) {
+    const point=center.clone();
+    point.x+=side*expected.w*.19;
+    point.z+=.041;
+    point.y=plan.top+.013;
+    const ray=new Raycaster(point.applyMatrix4(node.matrixWorld),new Vector3(0,-1,0));
+    const hits=ray.intersectObject(node,true);
+    assert.ok(hits.length);
+    near(hits[0].point.y,box.min.y);
+  }
+  return box;
+}
+
+test('the small left hand basin and large right basin are open down to independent strainers',()=>{
+  assert.ok(handWash[0].w<handWash[1].w);
+  const left=verifyBowl('preparation','evier',0,handWash[0]);
+  const right=verifyBowl('preparation','evier',1,handWash[1]);
+  assert.ok(left.max.x<right.min.x);
+  for(const [name,box] of [['robinet-court',left],['mitigeur',right]]){
+    const tap=bounds('preparation',name);
+    near(tap.min.y,plan.top);
+    assert.ok(tap.min.x>box.min.x&&tap.max.x<box.max.x&&tap.max.z>box.min.z);
+  }
+  near(bounds('preparation','lingettes').min.y,plan.top);
+  assert.ok(bounds('preparation','papier').max.y<1.49);
+  assert.ok(!bounds('preparation','papier').intersectsBox(bounds('preparation','savon')));
+  near(bounds('bac','roues-bac').min.y,0);
+  assert.ok(bounds('bac','volet-bac').max.y>.968);
+});
+
+test('two and only two scale stations have a platform, column, paired screens, printer and power',()=>{
+  const scales=plan.prep.filter(p=>p.id.startsWith('balance-'));
+  assert.deepEqual(scales.map(p=>p.id),['balance-entree','balance-fond']);
+  for(const {id,u,h,w} of scales){
+    const get=suffix=>bounds('preparation',id+'-'+suffix);
+    const plate=get('plateforme'),face=get('ecran'),back=get('dos');
+    near(plate.min.y,plan.top);
+    near(get('colonne').min.y,plan.top);
+    assert.ok(back.max.z<face.min.z&&face.max.y<=plan.top+h);
+    const cx=spec('preparation').u-u;
+    assert.ok(face.min.x>=cx-w/2&&face.max.x<=cx+w/2);
+    assert.ok(get('imprimante').min.x>cx&&get('imprimante').max.y<face.min.y);
+    assert.ok(get('cable').min.y>=plan.top-.0001);
+  }
+  assert.equal(parts('preparation','aeration').filter(p=>p.mesh.geometry.type==='PlaneGeometry'&&
+    p.box.max.y-p.box.min.y>.3).length,2);
+});
+
+test('benchtop appliances, both loose plugs and stationery rest on the correct surfaces',()=>{
+  const get=name=>bounds('preparation',name);
+  for(const p of ['socle-blender','socle-robot','base-coupe','derouleur','portable','fiche-blanche','fiche-noire']){
+    near(get(p).min.y,plan.top);
+  }
+  for(const p of ['gourde','jus-atelier','gants','pesee-appoint','stylos','pinces-prix','rouleau-etiquettes']){
+    near(get(p).min.y,plan.top+.11,.0006);
+  }
+  assert.equal(parts('preparation','gants').filter(p=>p.mesh.geometry.type!=='PlaneGeometry'&&p.box.max.y-p.box.min.y>.05).length,2);
+  assert.ok(get('couvercle-blender').min.y<get('bol-blender').max.y);
+  assert.ok(get('couvercle-blender').max.y>get('bol-blender').max.y);
+  assert.ok(get('protection-robot').max.x-get('protection-robot').min.x<.31);
+  assert.ok(get('derouleur').max.z<get('portable').min.z);
+  assert.ok(get('goulotte-large').max.x<get('goulotte-ronde').min.x);
+  assert.ok(get('sortie-coupe').max.z>get('moteur-coupe').max.z);
+  assert.ok(get('levier-coupe').max.y<plan.top+.52);
+  // A 1.35 m strip between the appliances remains available along the edge.
+  const bench=spec('preparation');
+  near(bench.depth+bench.d/2,1.89);
+  const free=new Box3(new Vector3(bench.u-3.29,.917,1.215-bench.depth),
+    new Vector3(bench.u-1.94,1.33,1.88-bench.depth));
+  for(const p of parts('preparation'))assert.ok(!p.box.intersectsBox(free),p.name);
 });

@@ -103,15 +103,17 @@ const prep = [
   { id: 'blender', u: 3.94, depth: 1.33, w: .23, d: .26, h: .44 },
   { id: 'robot', u: 3.55, depth: 1.42, w: .34, d: .43, h: .46 },
   { id: 'balance-fond', u: 1.61, depth: 1.44, w: .43, d: .52, h: .55 },
-  { id: 'emballage', u: 1.14, depth: 1.45, w: .394, d: .50, h: .13 },
-  { id: 'coupe-legumes', u: .62, depth: 1.418, w: .47, d: .56, h: .52 },
+  { id: 'emballage', u: 1.14, depth: 1.45, w: .49, d: .614, h: .13 },
+  { id: 'coupe-legumes', u: .62, depth: 1.418, w: .47, d: .57, h: .52 },
 ];
-const bench = unit('preparation', board + .022, binSide, workBack, 1.89, top + Math.max(...prep.map(p => p.h)), Math.PI);
+const bench = unit('preparation', board + .022, binSide, workBack, 1.89, 1.55, Math.PI);
 bench.hitBoxes = [
   { w: bench.w, d: bench.d, height: top },
   { w: bench.w - .30, d: workBack - rear, z: (workBack + rear) / 2 - bench.depth, height: top },
   ...prep.map(p => ({ x: bench.u - p.u, z: p.depth - bench.depth, w: p.w, d: p.d, base: top, height: top + p.h })),
-  { x: bench.u - 5.24, z: -.16, w: .77, d: .72, base: top, height: 1.408 },
+  { x: bench.u - .86, z: 1.22 - bench.depth, w: .158, d: .18, base: top, height: 1.15 },
+  { x: bench.u - 5.24, z: -.16, w: .91, d: .72, base: top, height: 1.49 },
+  { w: bench.w - .28, d: workBack - rear, z: (workBack + rear) / 2 - bench.depth, base: top, height: 1.55 },
 ];
 
 const units = [

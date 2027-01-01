@@ -1,3 +1,4 @@
+import { wasteBin } from './kitchen/bench.js';
 import { kitchenFinishes } from './kitchen/finishes.js';
 import { spitDetail } from './kitchen/spits.js';
 import { Group, Vector3 } from 'three';
@@ -70,14 +71,7 @@ function cabinet(m, spec, plan) {
       }
       break;
     case 'emporter-bac':
-      model.put(rounded, m.charcoal, [0,.470,-.009], [w - .155,.94,d - .152]);
-      model.box(m.frame, [0,.913,0], [w,.079,d]);
-      model.put(rounded, m.charcoal, [0,.964,0], [w - .047,.042,d - .053]);
-      model.rod(m.satin, [.06,.095,-d / 2 + .027], [.06,.095,d / 2 - .027], .015);
-      for (const sign of [-1,1]) {
-        model.put(cylinder, m.frame, [.06,.095,sign * (d / 2 - .023)],
-          [.095,.046,.095], [Math.PI / 2,0,0]);
-      }
+      wasteBin(model,m.kitchen,spec);
       break;
     case 'emporter-seau':
       model.put(rounded, m.pack, [0,.289,0], [w - .03,.578,d - .028], undefined, 0xcac2b1);

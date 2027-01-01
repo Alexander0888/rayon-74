@@ -24,12 +24,12 @@ function brushed(stock) {
       ctx.fillStyle=rand()>.48?'rgba(255,255,246,.125)':'rgba(33,28,25,.083)';
       ctx.fillRect(x,y,7+rand()*359,.25+rand()*.85);
     }
-    for(let i=0;i<156;i++) {
+    for(let i=0;i<550;i++) {
       const x=rand()*w,y=rand()*h,a=rand()*6.28,d=rand()*77+10;
       ctx.beginPath();
       ctx.moveTo(x,y);
       ctx.quadraticCurveTo(x+.54*d*Math.cos(a+.13),y+.54*d*Math.sin(a+.13),x+d*Math.cos(a),y+d*Math.sin(a));
-      ctx.strokeStyle=rand()>.5?'rgba(255,255,255,.42)':'rgba(37,29,23,.19)';
+      ctx.strokeStyle=rand()>.5?'rgba(255,255,255,.54)':'rgba(37,29,23,.27)';
       ctx.lineWidth=.48+rand()*.86;
       ctx.stroke();
     }
@@ -41,7 +41,7 @@ function brushed(stock) {
       ctx.lineWidth=.85;ctx.strokeStyle='rgba(22,27,25,.19)';
       ctx.beginPath();ctx.arc(x,y,r,1,4);ctx.stroke();
     }
-    for(let i=0;i<7;i++) {
+    for(let i=0;i<13;i++) {
       const x=rand()*w,y=rand()*h,r=rand()*250+40,t=rand()*6.28;
       for(let j=0;j<14;j++) {
         ctx.beginPath();ctx.arc(x,y,r+rand()*27,t,t+rand()*.9+.45);
@@ -135,6 +135,20 @@ const steel = `
   inox*=clamp(1.+.68*wear+.39*brush,.54,1.43);
   float feet=.62+.38*smoothstep(.06,.58,p.y);
   inox*=feet*(.87+.13*smoothstep(-.32,.22,N.y));
+  // The warm ribbons above the workstation run parallel to its edge.
+  float counter=smoothstep(.79,.98,N.y)*(1.-smoothstep(.04,.37,abs(p.y-.915)));
+  float pool=pow(max(0.,cos((p.x+R.x*.92)*3.83+.86)),21.);
+  inox+=counter*sun*(.083+.32*pool+.24*strip)*vec3(1.,.769,.437);
+  inox*=1.+counter*(1.085*wear+.68*brush);
+  float pendant=pow(max(0.,cos(4.02*(p.x+R.x*1.38)-1.15)),32.);
+  inox+=vec3(.91,.411,.087)*pendant*counter*(.25+.53*upper);
+  if(p.z<1.91 && p.y<.929 && p.y>.68) {
+    float keel=1.-smoothstep(.90,.923,p.y);
+    float seam=smoothstep(1.12,1.32,p.z);
+    inox*=1.-.39*keel-.14*(1.-seam);
+  }
+  float hollow=(1.-smoothstep(.745,.92,p.y))*smoothstep(.51,.71,p.y)*smoothstep(.2,.66,abs(N.y)+.32);
+  inox*=1.-.41*hollow;
   // The steel behind each door receives much less light from the aisle.
   float chamber=smoothstep(3.37,3.82,p.z)*smoothstep(.83,1.05,p.y)*(1.-smoothstep(1.77,1.85,p.y));
   chamber*=smoothstep(3.51,3.58,p.x)*(1.-smoothstep(5.32,5.42,p.x));
