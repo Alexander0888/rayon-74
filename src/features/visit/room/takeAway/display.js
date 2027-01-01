@@ -1,10 +1,13 @@
+import { tileWall } from './kitchen/wall.js';
+import { trolley } from './kitchen/trolley.js';
+import { cupboardDoors, extinguisher, pedalBin, utilityCorner } from './kitchen/corner.js';
 import { wasteBin } from './kitchen/bench.js';
 import { kitchenFinishes } from './kitchen/finishes.js';
 import { spitDetail } from './kitchen/spits.js';
 import { Group, Vector3 } from 'three';
 import { createCollisionSpace } from '../../mobile/collision.js';
 import { fixtureVolumes, overheadObstacles } from '../../mobile/obstacles.js';
-import { Model, cylinder, rounded } from '../../model.js';
+import { Model } from '../../model.js';
 import { takeAwaySurfaces } from './surfaces.js';
 import { sectionPose } from './layout.js';
 import { coldCounter } from './cases.js';
@@ -16,41 +19,15 @@ import { counterMaterials } from './vitrines/finishes.js';
 import { coldStock, fixedStock } from './vitrines/stock.js';
 import { preparation, washingUp } from './worktops.js';
 
-function trolley(model, m, { w, d }) {
-  for (const x of [-1,1]) for (const z of [-1,1]) {
-    const pos = [x * (w / 2 - .036), .043, z * (d / 2 - .045)];
-    model.put(cylinder, m.frame, pos, [.043,.026,.043], [0,0,Math.PI / 2]);
-    model.box(m.steel, [pos[0],.492,pos[2]], [.026,.83,.026]);
-  }
-  for (let i = 0; i < 6; i++) {
-    model.box(m.satin, [0,.14 + i * .146,0], [w,.025,d - .01]);
-  }
-  for (let i = 0; i < 5; i++) {
-    model.box(m.pack, [.02 + i * .032,1.102,-.04], [.026,.438,d - .128], undefined,
-      [0x1aab89,0xe5eee0,0x158976,0xe8f4e8,0x22454e][i]);
-  }
-  for (let i = 0; i < 3; i++) {
-    model.put(cylinder, m.steel, [-.115,.935 + .043 * i,.114], [.105,.08,.105]);
-  }
-}
-
 function cabinet(m, spec, plan) {
   const { id, w, d, height: h } = spec;
   if (id === 'emporter-vitrine-chaude') return hotCounter(m, spec);
   if (id === 'emporter-preparation') return preparation(m, spec, plan);
   const model = new Model().part(id);
   switch (id) {
-    case 'emporter-mur': {
-      const kick = .06, nx = Math.round(w / .10), ny = 8;
-      const dx = w / nx, dy = (h - kick) / ny;
-      model.box(m.satin, [0,h / 2,-.008], [w,h,d - .016]);
-      model.box(m.steel, [0,kick / 2,d / 2 - .008], [w,kick,.016]);
-      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
-        model.box(m.tile, [(i + .5) * dx - w / 2,kick + (j + .5) * dy,d / 2 - .008],
-          [dx - .002,dy - .002,.016]);
-      }
+    case 'emporter-mur':
+      tileWall(model,m.kitchen,spec,plan);
       break;
-    }
     case 'emporter-planning':
       model.box(m.charcoal, [0,h / 2,-.006], [w,h,d - .012]);
       model.box(m.wood, [0,h - .032,0], [w,.064,d]);
@@ -60,38 +37,26 @@ function cabinet(m, spec, plan) {
       }
       break;
     case 'emporter-armoire':
-      model.box(m.satin, [0,(h - .012) / 2,-.018], [w,h - .012,d - .036]);
-      model.box(m.frame, [0,h - .006,0], [w,.012,d]);
-      for (const sign of [-1,1]) {
-        model.box(m.steel, [sign * w / 4,h / 2,d / 2 - .024], [w / 2 - .008,h - .032,.024]);
-        model.box(m.frame, [sign * .064,h * .52,d / 2 - .006], [.036,.106,.012]);
-        for (const y of [.20, h / 2, h - .20]) {
-          model.box(m.frame, [sign * (w / 2 - .013),y,d / 2 - .006], [.026,.062,.012]);
-        }
-      }
+      cupboardDoors(model,m.kitchen,spec);
       break;
     case 'emporter-bac':
       wasteBin(model,m.kitchen,spec);
       break;
     case 'emporter-seau':
-      model.put(rounded, m.pack, [0,.289,0], [w - .03,.578,d - .028], undefined, 0xcac2b1);
-      model.box(m.frame, [0,.563,0], [w,.04,d]);
-      model.put(rounded, m.cream, [0,.604,0], [w,.046,d]);
-      model.box(m.frame, [0,.023,d / 2 - .021], [.139,.046,.042]);
+      pedalBin(model,m.kitchen,spec);
       break;
     case 'emporter-chariot':
-      trolley(model, m, spec);
+      trolley(model,m.kitchen,spec);
       break;
     case 'emporter-extincteur':
-      model.put(cylinder, m.pack, [0,.663,0], [.10,.553,.10], undefined, 0xce2431);
-      model.box(m.frame, [0,.974,0], [.042,.096,.173]);
-      model.box(m.frame, [0,.55,-d / 4], [.15,.074,d / 2]);
+      extinguisher(model,m.kitchen,spec);
       break;
     case 'emporter-plonge':
       washingUp(model, m, spec, plan.top);
       break;
     default:
-      cooking(model, m, spec);
+      cooking(model, m, spec, plan);
+      if (id==='emporter-hobart') utilityCorner(model,m.kitchen);
   }
   return model;
 }

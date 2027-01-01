@@ -1,4 +1,4 @@
-import { handWash } from '../src/features/visit/room/takeAway/kitchen/sinks.js';
+import { handWash, scullery } from '../src/features/visit/room/takeAway/kitchen/sinks.js';
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import { Box3, Group, Matrix4, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
@@ -125,7 +125,8 @@ test('three mesh intakes and two lamps share a hood, leaving the grill to its ow
 });
 
 const kitchenViews=['presseAtelier','planchaAtelier','fourAtelier','rotissoireAtelier','pouletsBroche','hotteAtelier',
-  'plongeEntree','pesageAtelier','batteurAtelier','petitMateriel','tableAtelier','emballageAtelier','coupeLegumes'];
+  'plongeEntree','pesageAtelier','batteurAtelier','petitMateriel','tableAtelier','emballageAtelier','coupeLegumes',
+  'faitoutAtelier','plongeAtelier','douchetteAtelier','laveVaisselle','chariotAtelier','planchesAtelier'];
 test('every authored kitchen close-up has a clear lens, a walkable return and a French name',()=>{
   const views=roomViews();
   for(const key of kitchenViews){
@@ -154,7 +155,7 @@ function verifyBowl(id,prefix,idx,expected) {
   for(const side of [-1,0,1]) {
     const point=center.clone();
     point.x+=side*expected.w*.19;
-    point.z+=.041;
+    point.z+=.091;
     point.y=plan.top+.013;
     const ray=new Raycaster(point.applyMatrix4(node.matrixWorld),new Vector3(0,-1,0));
     const hits=ray.intersectObject(node,true);
@@ -221,4 +222,87 @@ test('benchtop appliances, both loose plugs and stationery rest on the correct s
   const free=new Box3(new Vector3(bench.u-3.29,.917,1.215-bench.depth),
     new Vector3(bench.u-1.94,1.33,1.88-bench.depth));
   for(const p of parts('preparation'))assert.ok(!p.box.intersectsBox(free),p.name);
+});
+
+function worldBounds(id,prefix='') {
+  const node=unit(id).node;
+  node.updateWorldMatrix(true,false);
+  return bounds(id,prefix).applyMatrix4(node.matrixWorld);
+}
+
+test('the wall sink reverses basin sizes, separates the spray and the little tap and keeps the liner on the bottom',()=>{
+  const big=verifyBowl('plonge','plonge',0,scullery[0]);
+  const little=verifyBowl('plonge','plonge',1,scullery[1]);
+  assert.ok(big.max.x<little.min.x&&scullery[0].w>scullery[1].w);
+  const hose=bounds('plonge','ressort'),nozzle=bounds('plonge','pommeau');
+  assert.ok(hose.max.y>1.77&&hose.max.y<1.81&&hose.max.x<little.min.x);
+  near(bounds('plonge','douche').min.y,plan.top);
+  const spout=bounds('plonge','robinet-plonge');
+  near(spout.min.y,plan.top);
+  assert.ok(spout.min.x>little.min.x&&spout.max.x<little.max.x);
+  const grid=bounds('plonge','grille-evier');
+  near(grid.min.y,little.min.y);
+  assert.ok(grid.min.x>little.min.x+.04&&grid.max.x<little.max.x-.04);
+  assert.ok(grid.min.z>little.min.z+.04&&grid.max.z<little.max.z-.04);
+  assert.ok(grid.max.y<little.max.y);
+  assert.ok(!grid.intersectsBox(bounds('plonge','plonge-bonde-1')));
+  assert.ok(nozzle.min.y>plan.top+.19&&nozzle.max.y<hose.min.y);
+  near(bounds('plonge','nettoyant').min.y,plan.top);
+  near(worldBounds('plonge','plonge-plateau').min.z,plan.origin.z+3.35);
+  for(const part of ['faitout','eau','grilles-rangees'])near(bounds('meuble-bas',part).min.y,plan.top);
+  assert.ok(!worldBounds('meuble-bas','faitout').intersectsBox(worldBounds('rotissoire','manique')));
+  assert.ok(!worldBounds('plonge').intersectsBox(worldBounds('meuble-bas')));
+  assert.ok(!worldBounds('plonge').intersectsBox(worldBounds('hobart')));
+});
+
+test('four cart wheels, five sets of runners, ten pans and the actual upper board support the stack',()=>{
+  const cart=bounds('chariot','pieds-chariot');
+  near(cart.min.y,0);near(cart.max.y,.879);
+  const tyres=parts('chariot','pieds-chariot').filter(p=>p.box.min.y<.00001);
+  assert.equal(tyres.length,4);
+  let top=0;
+  for(const [i,count] of [3,1,2,2,2].entries()){
+    const rails=parts('chariot','niveau-'+i);
+    const pans=parts('chariot','bac-inox-'+i).sort((a,b)=>a.at.y-b.at.y);
+    assert.equal(pans.length,count);
+    const first=pans[0].box;
+    assert.ok(first.min.y>top);
+    const supports=rails.filter(p=>Math.abs(p.box.max.y-first.min.y)<.00001);
+    for(const side of [-1,1]){
+      assert.ok(supports.some(p=>p.at.x*side>0&&p.box.min.x<=side*.126&&p.box.max.x>=side*.126));
+    }
+    for(let j=1;j<count;j++){
+      const prev=pans[j-1].box,inner=pans[j].box;
+      assert.ok(inner.min.y<prev.max.y&&inner.max.y>prev.max.y);
+      assert.ok(inner.min.x>prev.min.x&&inner.max.x<prev.max.x);
+    }
+    top=pans.at(-1).box.max.y;
+  }
+  assert.ok(top<cart.max.y-.028);
+  for(const set of ['saladiers','ustensiles','planches'])near(bounds('chariot',set).min.y,cart.max.y);
+  assert.ok(bounds('chariot','couvercles').max.y<spec('chariot').height);
+  assert.ok(!worldBounds('chariot').intersectsBox(worldBounds('seau')));
+  assert.ok(!worldBounds('chariot').intersectsBox(worldBounds('extincteur')));
+});
+
+test('the folding steps, brush and supplies fit behind the washer and keep the through route open',()=>{
+  const side=worldBounds('armoire'),washer=worldBounds('hobart','caisson-hobart');
+  const fire=worldBounds('extincteur'),foot=worldBounds('hobart','poubelle-grise');
+  assert.ok(!foot.intersectsBox(fire)&&!foot.intersectsBox(washer));
+  for(const thing of ['escabeau','brosse','stockage-plonge']){
+    const obj=worldBounds('hobart',thing);
+    near(obj.min.y,0);
+    assert.ok(obj.min.x>washer.max.x&&obj.max.x<side.min.x);
+    assert.ok(!obj.intersectsBox(fire)&&!obj.intersectsBox(foot));
+    assert.ok(!space.clear(obj.getCenter(new Vector3())));
+  }
+  near(bounds('extincteur','bouteille-feu').min.y,bounds('extincteur','extincteur').min.y+.02);
+  assert.ok(bounds('hobart','levage').max.z>bounds('hobart','cloche-hobart').max.z);
+  assert.ok(bounds('hobart','commandes-hobart').max.y<=1.720001);
+  near(side.max.y,1.94);near(side.min.z,plan.origin.z+2.545);
+  near(worldBounds('armoire').min.x,plan.origin.x-.26);
+  for(let u=.997;u<=3.4;u+=.01){
+    const p=inTakeAway(plan,u,2.443);
+    assert.ok(editor.pathOpen(p.x,p.z)&&space.clear(new Vector3(p.x,1.57,p.z),true));
+  }
 });

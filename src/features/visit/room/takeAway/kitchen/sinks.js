@@ -1,5 +1,5 @@
-import { BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Path, Shape, Vector2 } from 'three';
-import { ball, cylinder, plane, tau } from '../../../model.js';
+import { BufferGeometry, SphereGeometry, ExtrudeGeometry, Float32BufferAttribute, Path, Shape, Vector2 } from 'three';
+import { ball, cylinder, lathe, plane, randomSource, tau } from '../../../model.js';
 import { bevel, disc, flat, hoop, line, soft } from './tools.js';
 
 export const handWash=[
@@ -143,4 +143,108 @@ export function frontSink(root,m,w,d,back) {
   towels(part.child([-.255,.401,back]),m,false);
   towels(part.child([-.046,.4,back]),m,true);
   cloths(part.child([-.447,0,-.368]),m);
+}
+
+export const scullery=[
+  {x:-.284,z:.044,w:.503,d:.518,r:.081,h:.231,drain:[-.046,-.13]},
+  {x:.304,z:.068,w:.343,d:.395,r:.047,h:.167,drain:[.083,-.072]},
+];
+
+function shower(part,m) {
+  const tap=part.part('emporter-douche');
+  for(const [r,h,y] of [[.027,.02,.01],[.023,.139,.089],[.019,.162,.236],[.014,.163,.387]]){
+    tap.put(cylinder,m.polished,[0,y,0],[r,h,r]);
+  }
+  for(const y of [.156,.24,.315,.423,.456])tap.put(cylinder,m.trim,[0,y,0],[.024,.014,.024]);
+  tap.rod(m.trim,[.016,.135,0],[.119,.135,0],.024);
+  tap.rod(m.polished,[.107,.138,.003],[.112,.229,-.007],.005);
+  tap.put(cylinder,m.dark,[0,.28,0],[.021,.024,.021]);
+  line(tap,m.polished,.013,[[0,.28,0],[0,.28,.059],[-.041,.301,.145],[-.066,.291,.22],
+    [-.07,.266,.239],[-.07,.194,.241]],26,12);
+  tap.put(cylinder,m.etched,[-.07,.187,.241],[.015,.027,.015]);
+  tap.put(cylinder,m.dark,[-.07,.173,.241],[.012,.003,.012]);
+  const arc=t=>{
+    const a=t*Math.PI;
+    return [.143*(1-Math.cos(a)),.461+.387*Math.sin(a),.081*(1-Math.cos(a))];
+  };
+  const hose=Array.from({length:46},(_,i)=>arc(i/45));
+  line(tap,m.etched,.0105,hose,0,11);
+  // A continuous helix, not alternating coloured segments on the centreline.
+  const spiral=[],steps=476;
+  for(let i=0;i<=steps;i++){
+    const t=.738*i/steps, angle=t*Math.PI, phase=tau*34*i/steps;
+    const [x,y,z]=arc(t),tx=.143*Math.sin(angle),ty=.387*Math.cos(angle),tz=.081*Math.sin(angle);
+    const length=Math.hypot(tx,ty,tz),r=.0195;
+    const sin=r*Math.sin(phase),cos=r*Math.cos(phase);
+    spiral.push([x-.493*cos+.87*ty/length*sin,y-Math.hypot(tx,tz)/length*sin,z+.87*cos+.493*ty/length*sin]);
+  }
+  line(tap.part('emporter-ressort'),m.polished,.0034,spiral,0,6);
+  const last=arc(.738),prev=arc(.716);
+  tap.rod(m.dark,prev,last,.023);
+  tap.rod(m.polished,[0,.43,0],[.286,.43,.162],.005);
+  tap.put(cylinder,m.inox,[.286,.43,.162],[.023,.037,.023]);
+  tap.rod(m.polished,[.286,.463,.162],[.286,.435,.162],.012);
+  const spray=tap.part('emporter-pommeau').child([.286,.442,.162],[-.044,0,-.035]);
+  spray.put(cylinder,m.dark,[0,-.083,0],[.021,.173,.021]);
+  spray.put(cylinder,m.trim,[0,-.183,0],[.024,.031,.024]);
+  spray.put(cylinder,m.dark,[0,-.205,0],[.033,.019,.033]);
+  spray.put(cylinder,m.etched,[0,-.216,0],[.028,.004,.028]);
+  for(let j=0;j<10;j++)spray.put(cylinder,m.dark,[.018*Math.sin(j*tau/10),-.219,.018*Math.cos(j*tau/10)],[.0017,.003,.0017]);
+  line(spray,m.trim,.004,[[.02,-.026,.002],[.036,-.027,.003],[.041,-.122,.011],[.033,-.156,.011]],14);
+}
+
+function cleaner(part,m) {
+  const bottle=part.part('emporter-nettoyant');
+  const plastic=lathe([[.001,0],[.035,0],[.041,.009],[.041,.104],[.039,.121],[.023,.17],
+    [.014,.185],[.014,.217],[.001,.217]],28);
+  bottle.put(plastic,m.polymer,[0,0,0],[1,1,.69],undefined,0xeeeef1);
+  bottle.put(cylinder,m.polymer,[0,.213,0],[.02,.019,.02],undefined,0xd82732);
+  bottle.put(soft,m.polymer,[0,.237,-.001],[.035,.037,.071],[.08,0,0],0xe32032);
+  bottle.put(bevel,m.polymer,[0,.206,.029],[.015,.049,.009],[-.453,0,0],0xc6242d);
+  bottle.put(bevel,m.polymer,[0,.116,.026],[.061,.021,.002],[0,0,-.23],0x784a99);
+  bottle.box(m.polymer,[0,.079,.028],[.039,.008,.002],undefined,0xa4a4ae);
+}
+
+function soapStation(dept,m) {
+  const block=dept.part('emporter-doseur-plonge');
+  block.put(soft,m.cream,[0,0,.064],[.143,.234,.128]);
+  block.put(bevel,m.etched,[0,-.103,.059],[.131,.107,.118]);
+  block.put(bevel,m.polymer,[0,-.044,.13],[.13,.013,.002],undefined,0x9bc448);
+  disc(block,m.inox,0,-.103,.127,.029,.027);
+  line(block,m.trim,.005,[[0,-.147,.06],[0,-.162,.06],[0,-.165,.137],[0,-.178,.212]],15);
+}
+
+function drops(root,m,w,d) {
+  const rand=randomSource(128);
+  const beads=root.part('emporter-gouttes');
+  const drop=new SphereGeometry(1,7,5);
+  for (let i=0;i<128;i++){
+    const x=(rand()-.5)*(w-.086),z=(rand()-.5)*(d-.1);
+    if(scullery.some(b=>Math.abs(b.x-x)<b.w/2+.009&&Math.abs(b.z-z)<b.d/2+.009))continue;
+    const r=.0015+.0045*rand();
+    beads.put(drop,m.pane,[x,.0004,z],[r,r*.63,r*1.17]);
+    beads.put(drop,m.polished,[x+r*.38,.0005+r*.35,z+r*.29],[r*.27,r*.25,r*.196]);
+  }
+}
+
+export function wallSink(deck,m,{w,d}) {
+  const back=-d/2;
+  sinkDeck(deck,m,w,d,scullery,'emporter-plonge');
+  for(const s of [-1,1])deck.box(m.inox,[s*(w/2-.006),.071,0],[.012,.154,d]);
+  deck.box(m.inox,[0,.066,back+.046],[w-.024,.132,.092]);
+  deck.box(m.trim,[0,.132,back+.046],[w-.025,.006,.092]);
+  shower(deck.child([-.201,0,-.245]),m);
+  shortTap(deck.part('emporter-robinet-plonge'),m,.293,-.194);
+  const insert=deck.part('emporter-grille-evier').child([.264,-scullery[1].h,.018],[0,.151,0]);
+  insert.put(soft,m.cream,[0,.004,0],[.141,.008,.151]);
+  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++) {
+    insert.put(cylinder,m.etched,[i*.012,.008,j*.012],[.003,.001,.003]);
+  }
+  cleaner(deck.child([.491,0,-.194],[0,-.52,0]),m);
+  cloths(deck.child([-.51,.135,back+.005]),m);
+  soapStation(deck.child([.064,.541,back]),m);
+  towels(deck.child([.389,.569,back]),m,true);
+  deck.rod(m.trim,[.201,.135,back+.015],[.201,.894,back+.015],.012);
+  for(const y of [.187,.437,.752])deck.put(cylinder,m.etched,[.201,y,back+.015],[.015,.014,.015]);
+  drops(deck,m,w,d);
 }

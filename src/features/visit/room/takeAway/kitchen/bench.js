@@ -102,13 +102,17 @@ export function cupboards(part,m,w,d,h,cuts,vents=[]) {
 
 // The raised shelf stops at the two mitres and is physically continuous
 // with the splashback. Depth is measured from the actual display rear.
-export function upstand(part,m,{w,d,depth},back) {
+export function upstand(part,m,{u,w,d,depth},back,prep) {
   const ledge=depth-d/2-back;
   const shape=new Shape();
   shape.moveTo(-w/2,0);shape.lineTo(w/2,0);
   shape.lineTo(w/2-ledge,ledge);shape.lineTo(-w/2+ledge,ledge);shape.closePath();
   const profile=new ExtrudeGeometry(shape,{depth:.121,bevelEnabled:false});
   part.put(profile,m.inox,[0,-.011,-d/2],undefined,flat);
+  for(const station of prep.filter(item=>item.id.startsWith('balance-'))) {
+    const x=u-station.u;
+    part.put(plane,m.shade,[x,.38,back-depth+.0088],[.615,.428,1]);
+  }
   part.box(m.trim,[0,.104,-d/2+.001],[w-.01,.012,.004]);
   // The existing shelf liner stays intact on the sales floor.
   part.part('emporter-retour-inox').box(m.polished,[-w/2+.003,.271,-d/2+.690],[.006,.701,1.38],undefined,0x737d89);

@@ -155,6 +155,11 @@ const steel = `
   inox*=1.-.69*chamber;
   float cabinet=(1.-smoothstep(.65,.875,p.y))*smoothstep(3.35,3.94,p.z);
   inox*=1.-.45*cabinet;
+  float trays=(1.-smoothstep(.77,.91,p.y))*smoothstep(2.5,2.585,p.z)*(1.-smoothstep(3.02,3.07,p.z));
+  trays*=(1.-smoothstep(.78,.93,p.x));
+  inox*=1.-trays*(.39+.175*(1.-N.y));
+  float endWall=(1.-smoothstep(.28,.42,p.x))*smoothstep(2.41,2.66,p.z);
+  inox*=1.-.29*endWall;
   outgoingLight=diffuseColor.rgb*inox*.78+.064*min(outgoingLight,vec3(.67));
 `;
 const glass = `
@@ -235,8 +240,15 @@ export function kitchenFinishes(stock, shared, finishes, plan) {
     return stock.material({map,roughness:.56,toneMapped:false,emissiveMap:map,emissive:0xffffff,
       emissiveIntensity:.29,...options});
   };
+  const shade=make('ombre',160,160,(c,w,h)=>{
+    const gradient=c.createRadialGradient(w/2,h/2,4,w/2,h/2,w/2);
+    gradient.addColorStop(0,'rgba(52,42,31,.37)');
+    gradient.addColorStop(.62,'rgba(41,35,27,.22)');
+    gradient.addColorStop(1,'rgba(46,38,29,0)');
+    c.fillStyle=gradient;c.fillRect(0,0,w,h);
+  },{emissiveIntensity:0,transparent:true,depthWrite:false});
   return {
-    ...shared,make, contact:finishes.contact, roast:skin(stock),
+    ...shared,make,shade, contact:finishes.contact, roast:skin(stock),
     inox:reflected(stock,uniforms,4.0), trim:reflected(stock,uniforms,2.56),
     polished:reflected(stock,uniforms,1.62), etched:reflected(stock,uniforms,4.6,1,0xb9b8b5),
     pane:reflected(stock,uniforms,.55,.106), smoked:reflected(stock,uniforms,2.19,.41,0x776f6a),

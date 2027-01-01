@@ -138,12 +138,24 @@ const units = [
     { w: 1.01, d: .788, height: 1.919 },
     { x: -.545, z: .105, w: .09, d: .31, base: 1.38, height: 1.81 },
   ]),
-  unit('meuble-bas', 2.724, 3.491, 3.35, wall, top),
+  unit('meuble-bas', 2.724, 3.491, 3.35, wall, 1.25, 0, [
+    { w: .767, d: .73, height: top },
+    { x: .016, z: -.17, w: .61, d: .32, base: top, height: 1.25 },
+    { x: .071, z: .158, w: .574, d: .316, base: top, height: 1.09 },
+  ]),
   unit('plonge', 1.447, 2.709, 3.35, wall, 1.81, 0, [
     { w: 1.262, d: .73, height: top },
-    { x: .2, z: -.067, w: .49, d: .44, base: top, height: 1.81 },
+    { x: -.14, z: -.15, w: .51, d: .42, base: top, height: 1.81 },
+    { x: .32, z: -.212, w: .461, d: .242, base: top, height: 1.2 },
+    { z: -.253, w: 1.262, d: .224, base: top, height: 1.665 },
+    { z: -.318, w: 1.262, d: .094, base: top, height: 1.81 },
+    ...[-1,1].map(side => ({ x: side*.625, w: .012, d: .73, base: top, height: 1.063 })),
   ]),
-  unit('hobart', .68, 1.432, 3.35, wall, 1.72),
+  unit('hobart', .68, 1.432, 3.35, wall, 1.72, 0, [
+    { w: .752, d: .73, height: 1.72 },
+    { x: -.587, z: .007, w: .415, d: .686, height: 1.31 },
+    { x: -.426, z: .497, w: .23, d: .222, height: .34 },
+  ]),
   // The steel cabinet ends almost flush with the heated case (17:06:16).
   unit('armoire', board - .245, board, end + .025, wall, hotHeight + .01, Math.PI / 2),
   unit('seau', board + .032, .699, 1.921, 2.413, .627, Math.PI / 2),
