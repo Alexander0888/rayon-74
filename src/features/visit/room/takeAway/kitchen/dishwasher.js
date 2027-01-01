@@ -26,6 +26,9 @@ function mineralWater(part, m) {
     24,
   );
   part.put(pet, m.pane, [0, 0, 0]);
+  for (const y of [0.019, 0.028, 0.037, 0.114, 0.121, 0.127]) {
+    part.put(hoop, m.pane, [0, y, 0], [0.029, 0.029, 0.029], [Math.PI / 2, 0, 0.093 * Math.cos(y * 135)]);
+  }
   part.put(pet, m.polymer, [0, 0.001, 0], [0.902, 0.987, 0.902], undefined, 0xb0c6d0);
   part.put(cylinder, m.trim, [0, 0.152, 0], [0.013, 0.01, 0.013]);
   part.put(cylinder, m.polymer, [0, 0.163, 0], [0.015, 0.015, 0.015], undefined, 0x5499b6);

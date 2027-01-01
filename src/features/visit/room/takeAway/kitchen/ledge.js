@@ -10,8 +10,8 @@ function smallScale(part, m) {
   base.put(plane, m.etched, [0.001, -0.083, 0.0171], [0.051, 0.019, 1]);
 }
 
-function cartonArt(m) {
-  const top = m.make('gants', 512, 276, (c, w, h) => {
+function cartonArt(m, size) {
+  const top = m.make('gants-' + size, 512, 276, (c, w, h) => {
     const grad = c.createLinearGradient(0, 0, 460, 241);
     grad.addColorStop(0, '#124596');
     grad.addColorStop(0.5, '#147dd0');
@@ -38,9 +38,9 @@ function cartonArt(m) {
     c.lineWidth = 3;
     c.stroke();
     c.font = 'bold 30px Arial';
-    c.fillText('L', 436, 71);
+    c.fillText(size, size === 'XL' ? 424 : 435, 71);
   });
-  const side = m.make('gants-face', 640, 166, (c, w, h) => {
+  const side = m.make('gants-face-' + size, 640, 166, (c, w, h) => {
     c.fillStyle = '#1853a6';
     c.fillRect(0, 0, w, h);
     c.fillStyle = '#d7e6fb';
@@ -54,14 +54,15 @@ function cartonArt(m) {
     c.font = '26px Arial';
     c.fillText('Usage unique', 23, 109);
     c.font = 'bold 49px Arial';
-    c.fillText('L', 447, 89);
+    c.fillText(size, 438, 89);
     c.fillText('100', 525, 89);
   });
   return { top, side };
 }
 
-function gloves(root, m, art, turn) {
-  const box = root.part('emporter-gants').child([0, 0, 0], [0, turn, 0]);
+function gloves(root, m, size, turn, id = 'emporter-gants') {
+  const art = cartonArt(m, size);
+  const box = root.part(id).child([0, 0, 0], [0, turn, 0]);
   shadow(box, m, 0, 0, 0, 0.24, 0.134);
   box.put(bevel, m.polymer, [0, 0.032, 0], [0.222, 0.064, 0.116], undefined, 0x1950a2);
   box.put(plane, art.top, [0, 0.0642, 0], [0.215, 0.114, 1], flat);
@@ -158,10 +159,11 @@ function cards(root, m) {
 // objects between them rest on the back ledge, leaving the steel strip free.
 export function supplies(deck, m, { u, depth }) {
   const at = (pos, d = 1.06) => deck.child([u - pos, 0.11, d - depth]);
-  const art = cartonArt(m);
   smallScale(at(3.21, 1.027), m);
-  gloves(at(2.948), m, art, -0.014);
-  gloves(at(2.716), m, art, 0.029);
+  gloves(at(2.948), m, 'M', -0.014);
+  gloves(at(2.716), m, 'L', 0.029);
+  // A spare single box stands by the film dispenser at the other scale.
+  gloves(at(1.429), m, 'XL', 0.013, 'emporter-reserve-gants');
   pens(at(2.368), m);
   labels(at(2.239), m, 3);
   cards(at(2.041), m);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import { Box3, Group, Matrix4, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { decemberVisit } from '../src/content/fr.js';
+import { overlapsFootprint } from '../src/features/visit/floorGeometry.js';
 import { createFixtureEditor } from '../src/features/visit/fixtureEditor.js';
 import { roomSpaceFactory } from '../src/features/visit/mobile/obstacles.js';
 import { roomFixtures } from '../src/features/visit/room/kit.js';
@@ -60,6 +61,13 @@ test('the juice cart, press, drawers and wheels leave the 910 mm entrance clear'
     press = spec('presse-agrumes');
   near(table.depth - table.d / 2 - bin.depth - bin.d / 2, 0.91);
   near(press.depth - press.d / 2, 3.554);
+  near(plan.wall - (press.depth + press.d / 2), 0.002);
+  const cartBack = worldBounds('presse-agrumes').max.z;
+  near(plan.origin.z + plan.wall - cartBack, 0.002);
+  for (const hit of press.hitBoxes) near(hit.d, press.d);
+  const contacts = editor.footprints().filter((p) => ['emporter-mur', 'emporter-presse-agrumes'].includes(p.id));
+  assert.equal(contacts.length, 2);
+  assert.ok(!overlapsFootprint(...contacts));
   for (const id of ['plancha', 'bac', 'presse-agrumes', 'four', 'rotissoire']) {
     const box = bounds(id),
       s = spec(id);
@@ -235,6 +243,7 @@ test('the small left hand basin and large right basin are open down to independe
     assert.ok(tap.min.x > box.min.x && tap.max.x < box.max.x && tap.max.z > box.min.z);
   }
   near(bounds('preparation', 'lingettes').min.y, plan.top);
+  near(bounds('preparation', 'reserve-gants').min.y, plan.top + 0.11);
   assert.ok(bounds('preparation', 'papier').max.y < 1.49);
   assert.ok(!bounds('preparation', 'papier').intersectsBox(bounds('preparation', 'savon')));
   near(bounds('bac', 'roues-bac').min.y, 0);

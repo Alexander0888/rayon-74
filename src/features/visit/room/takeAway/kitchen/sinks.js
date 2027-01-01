@@ -1,5 +1,5 @@
 import { BufferGeometry, SphereGeometry, ExtrudeGeometry, Float32BufferAttribute, Path, Shape, Vector2 } from 'three';
-import { ball, cylinder, lathe, plane, randomSource, tau } from '../../../model.js';
+import { ball, cylinder, lathe, plane, randomSource, tau, tubes } from '../../../model.js';
 import { bevel, disc, flat, hoop, line, soft } from './tools.js';
 
 export const handWash = [
@@ -277,6 +277,23 @@ function shower(part, m) {
     ]);
   }
   line(tap.part('emporter-ressort'), m.polished, 0.0034, spiral, 0, 6);
+  const ridges = Array.from({ length: 37 }, (_, i) => {
+    const t = 0.748 + i * 0.0067;
+    const [x, y, z] = arc(t),
+      a = t * Math.PI;
+    const angle = Math.atan2(0.164 * Math.sin(a), -0.387 * Math.cos(a));
+    return Array.from({ length: 11 }, (_, j) => {
+      const v = (tau * j) / 10,
+        s = 0.0107 * Math.sin(v),
+        c = 0.0107 * Math.cos(v);
+      return [
+        x - 0.493 * c + 0.87 * s * Math.cos(angle),
+        y + s * Math.sin(angle),
+        z + 0.87 * c + 0.493 * s * Math.cos(angle),
+      ];
+    });
+  });
+  tap.put(tubes(ridges, 0.0015, 4), m.trim, [0, 0, 0]);
   const last = arc(0.738),
     prev = arc(0.716);
   tap.rod(m.dark, prev, last, 0.023);

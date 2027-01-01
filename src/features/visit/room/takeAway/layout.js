@@ -15,6 +15,11 @@ const workBack = cut + rear * Math.tan(Math.PI / 8) + .005;
 const top = .915;
 const wall = 4.08;
 const juicerEnd = 7.53;
+// Retain the aisle edge. Seat the cart 2 mm short of the tile so the
+// two footprints stay disjoint after transforming into the hall.
+const juiceFront = 3.554;
+const juiceRear = wall - .002;
+const juiceDepth = juiceRear - juiceFront;
 const hotHeight = 1.93;
 
 export const counterLabels = [
@@ -124,9 +129,9 @@ const units = [
   unit('planning', board, board + .022, workBack, end, 1.565, Math.PI / 2),
   bench,
   unit('bac', 5.245, binSide - .012, 2.04, 2.548, .985, Math.PI),
-  unit('presse-agrumes', 6.846, juicerEnd, 3.554, wall, 1.83, 0, [
-    { w: .684, d: .526, height: .73 },
-    { w: .604, d: .526, base: .73, height: 1.83 },
+  unit('presse-agrumes', 6.846, juicerEnd, juiceFront, juiceRear, 1.83, 0, [
+    { w: .684, d: juiceDepth, height: .73 },
+    { w: .604, d: juiceDepth, base: .73, height: 1.83 },
   ]),
   unit('plancha', 5.455, 6.83, 3.458, wall, 1.135, 0, [
     { w: 1.375, d: .622, height: .906 },

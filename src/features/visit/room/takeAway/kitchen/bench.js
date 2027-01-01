@@ -73,15 +73,22 @@ function airGrille(m) {
         for (let j = 0; j < 16; j++) {
           const x = 16 + j * 31 + (i % 2 ? 15 : 0),
             y = 17 + i * 28;
-          for (const [dy, color, r] of [
-            [2, '#d1cfca', 11],
-            [-1, '#423f3c', 11],
-            [0, '#282627', 9.6],
-          ]) {
-            c.fillStyle = color;
-            c.beginPath();
-            c.arc(x, y + dy, r, 0, 6.284);
-            c.fill();
+          // The punched triangles alternate along each stamped row.
+          for (const side of [-1, 1]) {
+            for (const [dy, color] of [
+              [2, '#eae7db'],
+              [0, '#332e2d'],
+            ]) {
+              const cx = x + side * 7.75,
+                cy = y + dy;
+              c.fillStyle = color;
+              c.beginPath();
+              c.moveTo(cx - 12, cy - side * 10);
+              c.lineTo(cx + 12, cy - side * 10);
+              c.lineTo(cx, cy + side * 10.5);
+              c.closePath();
+              c.fill();
+            }
           }
         }
     },

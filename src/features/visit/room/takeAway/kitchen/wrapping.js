@@ -1,4 +1,4 @@
-import { ball, cylinder, lathe, plane, tau } from '../../../model.js';
+import { ball, cylinder, lathe, plane, tau, tubes } from '../../../model.js';
 import { across, bevel, line, shadow, soft } from './tools.js';
 
 function bottles(ledge, m) {
@@ -76,7 +76,19 @@ function film(root, m) {
   }
   dispenser.box(m.inox, [0, 0.05, 0.079], [0.379, 0.051, 0.013]);
   dispenser.rod(m.polished, [-0.194, 0.097, 0.084], [0.194, 0.097, 0.084], 0.007);
-  dispenser.rod(m.polymer, [-0.19, 0.103, -0.061], [0.19, 0.103, -0.061], 0.002);
+  for (const side of [-1, 1]) {
+    const strand = Array.from({ length: 155 }, (_, i) => {
+      const t = i / 154,
+        a = t * tau * 31;
+      return [
+        0.38 * t - 0.19,
+        0.103 - 0.012 * Math.sin(Math.PI * t) + side * 0.0011 * Math.cos(a),
+        -0.061 + side * 0.0011 * Math.sin(a),
+      ];
+    });
+    const color = side > 0 ? 0xc85251 : 0xe4d7bf;
+    dispenser.put(tubes([strand], 0.0012, 4), m.polymer, [0, 0, 0], undefined, undefined, color);
+  }
   dispenser.put(plane, m.pane, [0, 0.102, 0.041], [0.359, 0.094, 1], [-1.443, 0, 0]);
   for (let i = -4; i <= 4; i++) {
     const x = i * 0.034;
@@ -138,7 +150,11 @@ function powerBlocks(deck, m) {
   block.put(bevel, m.enamel, [0, 0.124, -0.077], [0.18, 0.027, 0.176]);
   for (const side of [-1, 1]) block.box(m.etched, [side * 0.082, 0.056, -0.096], [0.013, 0.112, 0.037]);
   block.put(soft, m.cream, [0.014, 0.175, -0.078], [0.053, 0.076, 0.069]);
-  block.put(soft, m.dark, [-0.049, 0.185, -0.076], [0.038, 0.095, 0.051], [0.096, 0, 0]);
+  const dock = block.child([-0.05, 0.138, -0.076], [0, -0.13, 0]);
+  dock.put(soft, m.dark, [0, 0.018, 0], [0.087, 0.035, 0.121]);
+  dock.put(soft, m.enamel, [0, 0.071, -0.018], [0.065, 0.129, 0.029], [-0.069, 0, 0]);
+  dock.put(bevel, m.etched, [0, 0.08, -0.001], [0.049, 0.056, 0.004], [-0.069, 0, 0]);
+  dock.box(m.polymer, [0, 0.038, 0.027], [0.009, 0.004, 0.006], undefined, 0xc5372c);
 }
 
 export function wrapping(root, m) {
