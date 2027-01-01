@@ -1,3 +1,5 @@
+import { kitchenFinishes } from './kitchen/finishes.js';
+import { spitDetail } from './kitchen/spits.js';
 import { Group, Vector3 } from 'three';
 import { createCollisionSpace } from '../../mobile/collision.js';
 import { fixtureVolumes, overheadObstacles } from '../../mobile/obstacles.js';
@@ -106,6 +108,7 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
   const m = takeAwaySurfaces(materials, shared);
   const finishes = counterMaterials(materials, shared);
   m.inscription = finishes.inscription;
+  m.kitchen = kitchenFinishes(materials, m, finishes, plan);
   const stock = fixedStock(finishes);
   function put(spec, model) {
     const { id, w, d, height, hitBoxes } = spec;
@@ -129,6 +132,13 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
       for(const mesh of node.children)if(mesh.material.transparent)mesh.renderOrder=10;
       stock(node,null,spec,hotStock());
       model=node;
+    } else if (id==='emporter-rotissoire' || id==='emporter-four') {
+      const node=model.finish(id,false);
+      for(const mesh of node.children) {
+        if(mesh.geometry.userData.detailOffsets) spitDetail(mesh);
+        if(mesh.material.transparent) mesh.renderOrder=mesh.material===m.kitchen.pane?9:5;
+      }
+      model=node;
     }
     if (spec.span || id==='emporter-vitrine-chaude')model.userData.opaquePanels=solidPanels(spec);
     place(id, model, pose, w, d, height, options);
@@ -136,7 +146,7 @@ export function placeTakeAway(materials, shared, place, overhead, room) {
   }
   for (const spec of plan.cases) put(spec, coldCounter(m, spec));
   for (const spec of plan.units) put(spec, cabinet(m, spec, plan));
-  const hood = canopy(m, plan, ceiling);
+  const hood = canopy(m.kitchen, plan, ceiling);
   overhead.add(hood);
 
   // Free drag, wheel zoom and keyboard travel do not use the walk/Vol

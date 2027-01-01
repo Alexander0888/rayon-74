@@ -79,5 +79,11 @@ export function takeAwayViews(plan, view) {
     fondAtelier: shot(4.60, 2.53, 1.57, board, 2.50, 1.13, 80),
     depuisAtelier: shot(2.47, 2.50, 1.92, 3.27, -.89, 1.11, 78),
     sortieAtelier: shot(3.80, 2.74, 1.57, right + 1.00, 3.06, 1.02, 76),
+    presseAtelier: counter(8.173,2.571,1.449,7.087,3.74,.953,72,1.14,[7.83,2.916]),
+    planchaAtelier: counter(6.324,2.805,1.41,5.902,3.666,.986,45,.94,[6.342,2.985]),
+    fourAtelier: counter(4.2,2.052,1.242,4.933,3.484,1.009,75,1.37,[4.529,2.501]),
+    rotissoireAtelier: counter(3.49,2.078,1.392,4.036,3.488,1.064,71,1.32,[3.92,2.495]),
+    pouletsBroche: counter(4.278,2.753,1.496,3.95,3.653,1.404,48,.845,[4.02,2.59]),
+    hotteAtelier: counter(5.249,2.11,1.59,5.816,3.4,2.388,58,2.37,[5.574,2.937]),
   };
 }

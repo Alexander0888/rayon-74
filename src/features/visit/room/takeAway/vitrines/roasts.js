@@ -24,7 +24,7 @@ const drumProfile=[[0,.15,.42],[.055,.61,.86],[.145,.934,.86],[.26,1,1.21],
   [.91,.402,.73],[.96,.38,.79],[1,.24,.61]];
 const folded=[[0,.27,.57],[.13,.79,.84],[.38,1,1.02],[.62,.85,1.09],[.84,.55,.86],[1,.17,.69]];
 
-function drum(g,from,to,size,color,curve) {
+export function drum(g,from,to,size,color,curve) {
   meat(g,from,to,size,drumProfile,color,skin.roast,curve,6);
   const tip=new Vector3(...to);
   const direction=tip.clone().sub(new Vector3(...from)).normalize();
@@ -41,7 +41,7 @@ function wing(g,side,tone) {
   meat(g,c,[side*56,48,-21],15,folded,0x9a4419,skin.roast,side*2);
 }
 
-function bird(g,variant,half=false) {
+export function bird(g,variant,half=false) {
   const color=browning[variant], deep=wingBrown[variant];
   const rings=[[0,.52,.51],[8,.76,.65],[23,.919,.86],[45,1,1],[61,.998,1.02],[81,.894,1.16],
     [97,.735,1.18],[106,.552,1.09],[111,.39,1.11],[115,.221,1.02],[116,.12,.8]];

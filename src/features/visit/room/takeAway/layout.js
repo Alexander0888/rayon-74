@@ -124,14 +124,18 @@ const units = [
   unit('bac', 5.245, binSide - .012, 2.04, 2.548, .985, Math.PI),
   unit('presse-agrumes', 6.846, juicerEnd, 3.554, wall, 1.83, 0, [
     { w: .684, d: .526, height: .73 },
-    { w: .531, d: .526, base: .73, height: 1.83 },
+    { w: .604, d: .526, base: .73, height: 1.83 },
   ]),
   unit('plancha', 5.455, 6.83, 3.458, wall, 1.135, 0, [
     { w: 1.375, d: .622, height: .906 },
-    { x: -.243, w: .48, d: .5, base: .906, height: 1.135 },
+    { x: -.349, w: .48, d: .5, base: .906, height: 1.135 },
+    { x: -.04, z: -.263, w: .245, d: .096, base: .906, height: 1.135 },
   ]),
   unit('four', 4.531, 5.44, 3.292, wall, 1.975),
-  unit('rotissoire', 3.506, 4.516, 3.292, wall, 1.919),
+  unit('rotissoire', 3.506, 4.516, 3.292, wall, 1.919, 0, [
+    { w: 1.01, d: .788, height: 1.919 },
+    { x: -.545, z: .105, w: .09, d: .31, base: 1.38, height: 1.81 },
+  ]),
   unit('meuble-bas', 2.724, 3.491, 3.35, wall, top),
   unit('plonge', 1.447, 2.709, 3.35, wall, 1.81, 0, [
     { w: 1.262, d: .73, height: top },
